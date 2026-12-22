@@ -1,0 +1,106 @@
+import outage from '../../../bench/results.json'
+import learning from '../../../bench/learning.json'
+import overload from '../../../bench/overload.json'
+
+const find = (name) => outage.results.find((r) => r.case === name)
+const quick = (name) => {
+  const { success_pct: answered, slower_than_1s_pct: slow } = find(name).outage
+  return (answered * (100 - slow)) / 100
+}
+const overhead = find('overhead').added_p50_ms
+
+const strong = learning.results['always strong'].settled
+const small = learning.results['always small'].settled
+const learned = learning.results.learned.settled
+const saving = Math.floor(100 * (1 - learned.usd_per_1000 / strong.usd_per_1000))
+
+const percent = (value) => `${Number(value.toFixed(1))}%`
+
+function Bars({ caption, rows, format = percent, max = 100 }) {
+  return (
+    <table className="bars">
+      <caption>{caption}</caption>
+      <tbody>
+        {rows.map(([label, value, best]) => (
+          <tr key={label} className={best ? 'best' : ''}>
+            <th scope="row">{label}</th>
+            <td><span className="bar" style={{ width: `${Math.max(0.6, (value / max) * 100)}%` }} /></td>
+            <td className="value">{format(value)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+export default function Results() {
+  return (
+    <section id="results" className="results">
+      <h2>What the load tests showed</h2>
+      <p className="lead">
+        All providers and votes in these tests are simulated, and everything ran on one 2-core machine.
+        The scripts are in the repository, so you can run them yourself.
+      </p>
+
+      <article>
+        <div>
+          <h3>A provider stops answering for 10 seconds</h3>
+          <p>
+            A backup alone is not enough: every user first waits for the timeout. The breaker stops asking a dead
+            provider. Hedging asks the backup as soon as an answer is later than usual.
+          </p>
+        </div>
+        <Bars
+          caption="Requests answered within 1 second during the outage"
+          rows={[
+            ['One provider', quick('outage: one provider, no backup')],
+            ['With a backup', quick('outage: backup only')],
+            ['And circuit breaker', quick('outage: backup + breaker')],
+            ['And hedging', quick('outage: backup + breaker + hedging'), true],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>{saving}% lower cost with the learning router</h3>
+          <p>
+            It saw votes on 3 answers in 10 and worked out which model is good enough for each kind of task.
+            Good answers were {learned.good_pct}%, against {strong.good_pct}% for always using the strongest model
+            and {small.good_pct}% for always using the cheapest.
+          </p>
+        </div>
+        <Bars
+          caption="Cost of 1,000 requests"
+          max={strong.usd_per_1000}
+          format={(v) => `$${v.toFixed(3)}`}
+          rows={[
+            ['Strongest model', strong.usd_per_1000],
+            ['Learning router', learned.usd_per_1000, true],
+            ['Cheapest model', small.usd_per_1000],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>150 requests a second, with room for 100</h3>
+          <p>
+            Without protection nobody gets an answer, although the provider is busy the whole time: each reply
+            arrives after its user has given up. The gateway lets live users go before background jobs.
+          </p>
+        </div>
+        <Bars
+          caption="Live users who got an answer"
+          rows={[
+            ['No protection', overload.results[0].live.answered_pct],
+            ['Circuit breaker only', overload.results[1].live.answered_pct],
+            ['With overload control', overload.results[2].live.answered_pct, true],
+          ]}
+        />
+      </article>
+
+      <p className="lead">The gateway itself adds about {overhead} ms to each request.</p>
+    </section>
+  )
+}

@@ -8,6 +8,8 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from .script import scripted_reply
+
 app = FastAPI()
 state: dict[str, dict] = {}
 MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest")
@@ -65,7 +67,8 @@ async def chat(name: str, req: Request):
     async with s["gate"] or contextlib.nullcontext():
         await asyncio.sleep(s["latency_ms"] / 1000)
     prompt = body["messages"][-1]["content"]
-    words = f"This is a simulated answer from {name}. You asked: {prompt[:300]}".split(" ")
+    answer = scripted_reply(body["messages"]) or f"This is a simulated answer from {name}. You asked: {prompt[:300]}"
+    words = answer.split(" ")
     usage = {"prompt_tokens": sum(len(m["content"]) for m in body["messages"]) // 4 + 1,
              "completion_tokens": len(words)}
     if not body.get("stream"):

@@ -1,0 +1,72 @@
+export const repo = 'https://github.com/hemanthkumar1012/LLM-Gateway'
+const file = (path) => `${repo}/blob/main/${path}`
+
+const journey = [
+  ['Check the key', 'Each team has its own key, limits and budget.', 'gateway/main.py'],
+  ['Hide personal data', 'Emails, phone numbers, Aadhaar, PAN and card numbers become markers such as [EMAIL_1].', 'gateway/privacy.py'],
+  ['Look in the cache', 'If the same question is already on its way, this request waits for that answer.', 'gateway/cache.py'],
+  ['Hold the money', 'The highest possible cost is set aside in Redis, so a burst cannot overspend.', 'gateway/lua/budget_reserve.lua'],
+  ['Choose the order', 'The learning router puts the cheapest provider that is good enough first.', 'gateway/learner.py'],
+  ['Run the race', 'Ask the first provider. If it fails or is late, ask the next one. The first answer wins.', 'gateway/router.py'],
+  ['Settle the bill', 'The real cost replaces the amount set aside, and personal data goes back into the answer.', 'gateway/main.py'],
+]
+
+const decisions = [
+  ['Can hedging hide a dead provider?',
+    'Yes. A slow call is cancelled before it can time out, so the circuit breaker would never see a failure. Here an overtaken call counts as a failure, and the breaker still opens.'],
+  ['Why hold the budget before the call?',
+    'If 200 requests check the balance at the same moment, all of them see enough money. Holding the cost first, in one atomic Redis step, lets only as many through as the budget allows.'],
+  ['Why does a stream not switch provider halfway?',
+    'The user has already read the first words. Another model would write a different answer, so the gateway reports the break instead of joining two answers together.'],
+  ['What if Redis goes down?',
+    'Requests are refused, because spending can no longer be checked. One setting changes this for teams that prefer to stay available.'],
+  ['Why is LangChain not inside the gateway?',
+    'The gateway needs exact control over timeouts, cancelling and streaming, so it calls providers directly. LangGraph runs the agent, where steps, state and loops are the real problem.'],
+]
+
+export default function HowItWorks() {
+  return (
+    <section id="how" className="how">
+      <h2>The journey of one request</h2>
+      <ol className="journey">
+        {journey.map(([title, text, path]) => (
+          <li key={title}>
+            <h3>{title}</h3>
+            <p>{text}</p>
+            <a href={file(path)}>{path}</a>
+          </li>
+        ))}
+      </ol>
+
+      <div className="decisions">
+        <h2>Why it is built this way</h2>
+        <div>
+          {decisions.map(([question, answer]) => (
+            <details key={question}>
+              <summary>{question}</summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+
+      <div className="use">
+        <div>
+          <h2>Use it from your own code</h2>
+          <p>It speaks the OpenAI format. Change the address and keep the rest of your code.</p>
+          <a className="button primary" href={repo}>View the code on GitHub</a>
+        </div>
+        <pre><code>{`from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:8000/v1",
+    api_key="demo-search",
+)
+client.chat.completions.create(
+    model="demo",
+    messages=[{"role": "user", "content": "Hello"}],
+)`}</code></pre>
+      </div>
+    </section>
+  )
+}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Public demo: simulated providers only. The keys are shown on the page on purpose.
 set -euo pipefail
-export DEMO_MODE=true ADMIN_KEY=demo-admin TEAM_SEARCH_KEY=demo-search TEAM_SUPPORT_KEY=demo-support
+export DEMO_MODE=true AGENT_DEMO=true ADMIN_KEY=demo-admin TEAM_SEARCH_KEY=demo-search TEAM_SUPPORT_KEY=demo-support
 export SIMULATOR_URL=http://127.0.0.1:9000 SIM_RESET_S=120 REDIS_URL=redis://127.0.0.1:6379
 export SIM_ALPHA_URL=$SIMULATOR_URL/alpha SIM_BETA_URL=$SIMULATOR_URL/beta SIM_GAMMA_URL=$SIMULATOR_URL/gamma
 unset GEMINI_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY OLLAMA_URL
