@@ -1,7 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
+import chaos from '../../../bench/chaos.json'
 import outage from '../../../bench/results.json'
 import speed from '../../../bench/speed.json'
+import ChaosTimeline from '../charts/ChaosTimeline'
 import { ask, demoKeys } from '../api'
 import Snippet from '../components/Snippet'
 import Path from '../components/Path'
@@ -144,6 +146,16 @@ export default function Home() {
         <Snippet />
       </section>
 
+      <section className="band dark">
+        <h2>We broke five things on purpose</h2>
+        <p>
+          A killed server, a silent provider, a frozen Redis, a killed Redis, and every gateway replaced under load.
+          {' '}{chaos.all.answered_pct}% of {chaos.all.requests.toLocaleString()} requests were answered, and the bill stayed inside the budget.
+        </p>
+        <ChaosTimeline />
+        <Link className="button on-dark" to="/architecture">See how it is built</Link>
+      </section>
+
       <section className="band measured">
         <h2>Measured, not promised</h2>
         <dl>
@@ -159,6 +171,8 @@ export default function Home() {
         <ul>
           <li><strong>Limits that hold</strong>Budgets and rate limits for each key. The cost is held before the call, so a burst cannot overspend.</li>
           <li><strong>Personal data stays home</strong>E-mail addresses, phone numbers, Aadhaar, PAN and card numbers are hidden from providers.</li>
+          <li><strong>Reliability targets</strong>Say how many requests must be good. Alerts come when the error budget is used too fast.</li>
+          <li><strong>A design studio</strong>Every order of your providers, compared on your own traffic, with cost and waiting time.</li>
           <li><strong>Roles</strong>Owners, editors and viewers, with a log of who changed what.</li>
           <li><strong>Alerts</strong>A message in Slack, Discord or Google Chat when a line closes or a budget runs low.</li>
           <li><strong>Answers that fit</strong>JSON is checked against your schema. If it does not fit, the next model is asked.</li>

@@ -247,6 +247,11 @@ class Engineer:
         return {"facts": facts, "findings": find_causes(facts)}
 
     async def test(self, workspace_id, t, ready):
+        """One failed call can be bad luck, so a line is called broken only if the second try fails too."""
+        first = await self.call(workspace_id, t, ready)
+        return first if first["ok"] else await self.call(workspace_id, t, ready)
+
+    async def call(self, workspace_id, t, ready):
         """Goes around the circuit breaker on purpose: the question is whether the line works now."""
         target, t0 = Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id), time.monotonic()
         try:

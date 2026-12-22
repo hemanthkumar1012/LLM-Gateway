@@ -73,10 +73,13 @@ class Evidence:
             return np.zeros(n, bool), np.zeros(n, bool), np.full(n, rules.attempt_timeout_ms)
         ok, bad, skipped = np.sum(list(self.calls[name].values()), axis=0)
         usual_fail = bad / (ok + bad)
+        # 40 answers without a failure do not prove 100%. Half a failure is added, which hardly matters
+        # for 3000 calls and keeps a line that is not well known from being trusted alone.
+        doubt = .5 / (ok + bad + 1)
         fail, skip = {}, {}
         for m in set(minutes.tolist()):
             o, b, s = self.calls[name].get(m, (0, 0, 0))
-            fail[m] = (b + 2 * usual_fail) / (o + b + 2)  # few calls in this minute: lean towards the usual rate
+            fail[m] = doubt + (b + 2 * usual_fail) / (o + b + 2)  # few calls in this minute: lean towards the usual rate
             skip[m] = s / (o + b + s) if s else 0
         is_skipped = u[0] < np.array([skip[m] for m in minutes.tolist()])
         works = u[1] >= np.array([fail[m] for m in minutes.tolist()])

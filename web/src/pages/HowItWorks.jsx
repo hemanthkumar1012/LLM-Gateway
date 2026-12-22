@@ -18,6 +18,8 @@ const decisions = [
     'If 200 requests check the balance at the same moment, all of them see enough money. Holding the cost first, in one atomic Redis step, lets only as many through as the budget allows.'],
   ['Why does a stream not switch provider halfway?',
     'The user has already read the first words. Another model would write a different answer, so the gateway reports the break instead of joining two answers together.'],
+  ['What happens to the money when a gateway crashes?',
+    'Its hold expires and is charged in full, because the provider may already have written the answer. The first version gave it back. A model checker showed how that could cross the budget.'],
   ['What if Redis goes down?',
     'Requests are refused, because spending can no longer be checked. One setting changes this for teams that prefer to stay available.'],
   ['How do you stop the agent from inventing things?',

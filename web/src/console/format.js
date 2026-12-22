@@ -1,4 +1,4 @@
-export const dollars = (usd) => (usd >= 1 ? `$${usd.toFixed(2)}` : `$${usd.toFixed(4)}`)
+export const dollars = (usd) => (usd === 0 ? '$0' : usd >= 1 ? `$${usd.toFixed(2)}` : `$${usd.toFixed(4)}`)
 
 export function ago(seconds) {
   const passed = Math.max(0, Date.now() / 1000 - seconds)
