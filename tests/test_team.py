@@ -2,14 +2,16 @@
 import asyncio
 import csv
 import io
+import uuid
 
 from tests.test_workspaces import open_console, saved  # noqa: F401
 
+RUN = uuid.uuid4().hex[:8]  # a Postgres keeps the accounts of earlier runs
 PASSWORD = "correct horse"
 
 
 def account(name):
-    return {"email": f"{name}-{id(name)}@example.com", "password": PASSWORD}
+    return {"email": f"{name}-{RUN}@example.com", "password": PASSWORD}
 
 
 async def with_account(open_console, name):
@@ -60,9 +62,10 @@ async def test_one_account_in_two_workspaces(open_console):
     token = (await a("POST", "/invites", {"role": "editor"}))["token"]
     await b("POST", "/join", {"token": token, "new": False, **b.account})
     spaces = (await b("GET", "/me"))["workspaces"]
-    assert [w["role"] for w in spaces] == ["owner", "editor"]
-    assert (await b("POST", "/switch", {"id": spaces[0]["id"]}))["role"] == "owner"
-    await a("POST", "/switch", {"id": spaces[0]["id"]}, expect=404)
+    id_of = {w["role"]: w["id"] for w in spaces}
+    assert len(spaces) == 2 and set(id_of) == {"owner", "editor"}
+    assert (await b("POST", "/switch", {"id": id_of["owner"]}))["role"] == "owner"
+    await a("POST", "/switch", {"id": id_of["owner"]}, expect=404)
     stranger = await open_console()
     await stranger("POST", "/invites", {"role": "owner"}, expect=409)
 

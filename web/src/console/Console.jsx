@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
-import { get } from './api'
+import { get, post } from './api'
 import Entrance from './Entrance'
 
 const places = [
   ['/console', 'Overview'],
+  ['/console/engineer', 'AI engineer'],
   ['/console/routes', 'Routes'],
+  ['/console/replays', 'Replays'],
   ['/console/providers', 'Providers'],
   ['/console/keys', 'Keys'],
   ['/console/playground', 'Playground'],
   ['/console/requests', 'Requests'],
+  ['/console/alerts', 'Alerts'],
+  ['/console/team', 'Team'],
+  ['/console/activity', 'Activity'],
   ['/console/settings', 'Settings'],
 ]
 
@@ -39,7 +44,13 @@ export default function Console() {
   return (
     <div className="console">
       <nav className="rail" aria-label="Console">
-        <strong>{workspace.name}</strong>
+        {workspace.workspaces.length > 1
+          ? (
+            <select aria-label="Workspace" value={workspace.id} onChange={(e) => post('/switch', { id: e.target.value }).then(setWorkspace)}>
+              {workspace.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+          )
+          : <strong>{workspace.name}</strong>}
         {places.map(([path, title]) => <NavLink key={path} to={path} end={path === '/console'}>{title}</NavLink>)}
       </nav>
       <div className="room">
@@ -50,7 +61,8 @@ export default function Console() {
               : <>This workspace is tied to this browser and is removed after 7 quiet days. <Link to="/console/settings">Add an account to keep it</Link>.</>}
           </p>
         )}
-        <Outlet context={{ workspace, setWorkspace }} />
+        {workspace.role === 'viewer' && <p className="notice">You are a viewer here. You can look at everything, but changes are refused.</p>}
+        <Outlet key={workspace.id} context={{ workspace, setWorkspace, isOwner: workspace.role === 'owner', mayEdit: workspace.role !== 'viewer' }} />
       </div>
     </div>
   )

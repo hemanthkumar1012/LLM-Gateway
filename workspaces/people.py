@@ -44,7 +44,7 @@ async def create_workspace(service, name="My workspace", person_id=None):
 async def workspaces_of(service, person_id):
     m, w = db.members.c, db.workspaces.c
     return await service.rows(select(w.id, w.name, m.role).select_from(
-        db.members.join(db.workspaces, w.id == m.workspace_id)).where(m.person_id == person_id).order_by(m.created_at))
+        db.members.join(db.workspaces, w.id == m.workspace_id)).where(m.person_id == person_id).order_by(m.created_at, w.name, w.id))
 
 
 async def describe(service, workspace):

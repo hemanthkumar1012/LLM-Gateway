@@ -6,10 +6,10 @@
     {
       "case": "nothing",
       "replies": {
-        "200": 555,
-        "503": 3945
+        "200": 553,
+        "503": 3947
       },
-      "load_script_cpu_pct": 6,
+      "load_script_cpu_pct": 7,
       "live": {
         "answered_pct": 0.0,
         "p50_ms": null,
@@ -25,40 +25,40 @@
     {
       "case": "breaker only",
       "replies": {
-        "200": 1690,
-        "503": 2810
+        "200": 1687,
+        "503": 2813
       },
-      "load_script_cpu_pct": 6,
+      "load_script_cpu_pct": 7,
       "live": {
-        "answered_pct": 30.4,
-        "p50_ms": 1044,
-        "p99_ms": 1987
+        "answered_pct": 30.2,
+        "p50_ms": 1034,
+        "p99_ms": 1985
       },
       "batch": {
-        "answered_pct": 30.4,
-        "p50_ms": 1035,
-        "p99_ms": 1987
+        "answered_pct": 30.2,
+        "p50_ms": 1042,
+        "p99_ms": 1991
       },
-      "answers_per_s": 45.6
+      "answers_per_s": 45.3
     },
     {
       "case": "breaker + overload control",
       "replies": {
-        "200": 3116,
-        "503": 1384
+        "200": 3062,
+        "503": 1438
       },
-      "load_script_cpu_pct": 6,
+      "load_script_cpu_pct": 7,
       "live": {
         "answered_pct": 100.0,
-        "p50_ms": 398,
-        "p99_ms": 699
+        "p50_ms": 399,
+        "p99_ms": 771
       },
       "batch": {
-        "answered_pct": 52.3,
-        "p50_ms": 1395,
-        "p99_ms": 1678
+        "answered_pct": 50.7,
+        "p50_ms": 1386,
+        "p99_ms": 1733
       },
-      "answers_per_s": 102.3
+      "answers_per_s": 100.7
     }
   ]
 }

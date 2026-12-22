@@ -1,190 +1,176 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { ask, demoKeys, sendFeedback } from '../api'
-import Junction from '../components/Junction'
+import outage from '../../../bench/results.json'
+import speed from '../../../bench/speed.json'
+import { ask, demoKeys } from '../api'
+import Snippet from '../components/Snippet'
 import Path from '../components/Path'
-import Tour from '../components/Tour'
+import TrackMap from '../components/TrackMap'
 import { useGateway } from '../gateway'
-import { money, titleOf } from '../providers'
+import { lineState, providers } from '../providers'
 
-const examples = {
-  plain: 'Explain what a circuit breaker does, in two lines.',
-  personal: 'Write to ravi@example.in. My Aadhaar is 2345 6789 0124 and my phone is +91 98765 43210.',
-}
-const kinds = { EMAIL: 'email', AADHAAR: 'Aadhaar number', PHONE: 'phone number', PAN: 'PAN', CARD: 'card number' }
+const Yard = lazy(() => import('../scene/Yard'))
+
+const EVERY_MS = 3200
+const PATIENCE = 40 // trains without any click, then the yard rests, because every train is a real request
+const questions = ['Is my order on the way?', 'What is a circuit breaker?', 'Write a short thank-you note.', 'How do I reset my password?']
+
+const chapters = [
+  ['One line goes dark. The request arrives anyway.',
+    'A line that fails or answers late is overtaken by the next one, often before anyone notices. After a few failures its signal turns red, and no train is sent there until a test run succeeds.'],
+  ['An engineer who is already awake.',
+    'When a line closes, the AI engineer reads the log, tests every line, names the cause and suggests one change. You say yes or no. Then it checks that the change helped, and takes it back if it did not.'],
+  ['New models wait on the siding.',
+    'Replay the questions of last week on a new model and compare the answers. Then give it 5% of the traffic. If it is worse than the old one, it is taken off by itself.'],
+]
+const links = [null, ['/console/engineer', 'Practise with an outage'], ['/console/replays', 'Replay some questions']]
+
+const case_ = (name) => outage.results.find((r) => r.case === name)
+const before = case_('outage: one provider, no backup').outage
+const after = case_('outage: backup + breaker + hedging').outage
 
 export default function Home() {
-  const { status, learned, hasGemini, refresh } = useGateway()
-  const [prompt, setPrompt] = useState(examples.plain)
-  const [route, setRoute] = useState('demo')
-  const [hideData, setHideData] = useState(true)
-  const [useCache, setUseCache] = useState(false)
+  const { status, modes, changeMode } = useGateway()
   const [runs, setRuns] = useState([])
-  const [waiting, setWaiting] = useState(0)
-  const [voted, setVoted] = useState('')
+  const [last, setLast] = useState(null)
+  const [flat, setFlat] = useState(false) // true when the device cannot draw the 3D yard
+  const [chapter, setChapter] = useState(0)
+  const film = useRef(null)
   const number = useRef(0)
-  const greeted = useRef(false)
+  const left = useRef(PATIENCE)
+  const inSight = useRef(true)
 
-  const gemini = route === 'smart'
-  // The support and visitor teams have personal data masking switched on in the gateway's config.
-  const key = gemini ? demoKeys.visitor : hideData ? demoKeys.support : demoKeys.search
-  const latest = runs.at(-1)
+  const lines = useMemo(() => providers.map((p) => ({
+    breaker: status?.targets.find((t) => t.id === p.target)?.breaker,
+    working: (modes[p.name] ?? 'ok') === 'ok',
+  })), [status, modes])
+
+  async function send() {
+    let result
+    try {
+      result = await ask({ key: demoKeys.search, route: 'demo', prompt: questions[number.current % questions.length], maxTokens: 40 })
+    } catch (error) {
+      result = { attempts: error.attempts ?? [], error: error.message }
+    }
+    const run = { ...result, number: ++number.current, stops: result.attempts }
+    run.attempts = result.attempts.map((a) => ({ ...a, line: providers.findIndex((p) => p.target === a.target) }))
+    setRuns((all) => [...all, run].slice(-40))
+  }
+
+  const connected = Boolean(status)
+  useEffect(() => {
+    if (!connected) return
+    send()
+    const timer = setInterval(() => {
+      if (document.hidden || !inSight.current || left.current <= 0) return
+      left.current -= 1
+      send()
+    }, EVERY_MS)
+    return () => clearInterval(timer)
+  }, [connected])
 
   useEffect(() => {
-    if (status && !greeted.current) {
-      greeted.current = true
-      send(1)
+    const follow = () => {
+      const { top, height } = film.current.getBoundingClientRect()
+      const step = height / (chapters.length + 1)
+      setChapter(Math.min(chapters.length, Math.max(0, -top / step)))
+      inSight.current = top + height > 0
     }
-  }, [status])
+    follow()
+    window.addEventListener('scroll', follow, { passive: true })
+    return () => window.removeEventListener('scroll', follow)
+  }, [])
 
-  async function send(count, options = { key, route, prompt, useCache }) {
-    setWaiting((n) => n + count)
-    setVoted('')
-    const one = async () => {
-      let result
-      try {
-        result = await ask(options)
-      } catch (error) {
-        result = { error: error.message, attempts: error.attempts ?? [] }
-      }
-      setRuns((all) => [...all, { ...result, ...options, number: ++number.current }].slice(-40))
-      setWaiting((n) => n - 1)
-    }
-    await Promise.all(Array.from({ length: count }, one))
-    refresh()
+  function burst() {
+    left.current = PATIENCE
+    for (let i = 0; i < 8; i++) setTimeout(send, i * 60)
   }
 
-  // The tour and the crowd always use the simulated providers.
-  const sendSimulated = (count) => send(count, { key: demoKeys.search, route: 'demo', prompt, useCache: false, maxTokens: 200 })
-
-  async function vote(good) {
-    setVoted('Saving')
-    try {
-      await sendFeedback(latest.key, latest.id, good)
-      setVoted('Saved. The next choice will use your vote.')
-    } catch (error) {
-      setVoted(error.message)
-    }
-    refresh()
+  async function toggle(name, working) {
+    left.current = PATIENCE
+    await changeMode(name, working ? 'error' : 'ok').catch(() => {})
+    send()
   }
 
-  const canVote = latest && !latest.error && status?.learn_routes.includes(latest.route)
-  const hidden = Object.entries(latest?.masked ?? {}).map(([kind, n]) => `${n} ${kinds[kind] ?? kind}${n > 1 ? 's' : ''}`)
+  const controls = providers.map((p, i) => (
+    <div key={p.name} className="line-control" style={{ '--line': p.color }}>
+      <strong>{p.title}</strong>
+      <span className={`state ${lines[i].working ? lines[i].breaker ?? '' : 'open'}`}>{lines[i].working ? lineState[lines[i].breaker] ?? 'Connecting' : lines[i].breaker === 'open' ? 'Line closed' : 'Not answering'}</span>
+      <button onClick={() => toggle(p.name, lines[i].working)} disabled={!status}>{lines[i].working ? 'Cut the line' : 'Repair'}</button>
+    </div>
+  ))
 
   return (
-    <section className="live">
-      <div className="intro">
-        <h1>When an AI provider fails, your users should not notice.</h1>
-        <p>LLM Gateway sits between an app and its AI providers. Set Alpha to “No answer”, send a request, and watch it still arrive.</p>
-        <p className={status ? 'connection on' : 'connection'} role="status">
-          {status ? 'Connected to the live gateway' : 'Waking up the free server. This can take a minute.'}
-        </p>
-      </div>
-
-      <Tour send={sendSimulated} />
-      <Junction runs={runs} />
-
-      <div className="desk">
-        <form onSubmit={(e) => { e.preventDefault(); send(1) }}>
-          <label htmlFor="prompt">Your request</label>
-          <textarea id="prompt" value={prompt} maxLength={1000} required onChange={(e) => setPrompt(e.target.value)} />
-          <div className="examples">
-            <button type="button" onClick={() => setPrompt(examples.plain)}>Simple question</button>
-            <button type="button" onClick={() => { setPrompt(examples.personal); setHideData(true) }}>With personal data</button>
-          </div>
-          <label htmlFor="route">Who answers?</label>
-          <select id="route" value={route} onChange={(e) => setRoute(e.target.value)}>
-            <option value="demo">Simulated providers, Alpha first</option>
-            <option value="demo-auto">Simulated, the router learns from votes</option>
-            <option value="smart" disabled={!hasGemini}>{hasGemini ? 'Real Gemini' : 'Real Gemini (not connected)'}</option>
-          </select>
-          <label className="check"><input type="checkbox" checked={hideData || gemini} disabled={gemini} onChange={(e) => setHideData(e.target.checked)} /> Hide personal data from providers</label>
-          <label className="check"><input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} /> Reuse the answer to a repeated question</label>
-          <div className="actions">
-            <button className="primary" disabled={waiting > 0 || !status}>{waiting > 0 ? 'Waiting for the answer' : 'Send request'}</button>
-            {!gemini && <button type="button" disabled={waiting > 0 || !status} onClick={() => sendSimulated(30)}>Send 30 at once</button>}
-          </div>
-        </form>
-
-        <div className="answer" aria-live="polite">
-          <h2>Answer</h2>
-          {!latest && <p className="quiet">Your answer will appear here.</p>}
-          {latest?.error && <p className="problem">{latest.error}</p>}
-          {latest?.text && <p className="text">{latest.text}</p>}
-          {hidden.length > 0 && <p className="hidden-data">The provider never saw {hidden.join(', ')}.</p>}
-          {canVote && (
-            <div className="vote">
-              <button onClick={() => vote(true)} disabled={!!voted}>Good answer</button>
-              <button onClick={() => vote(false)} disabled={!!voted}>Poor answer</button>
-              <span role="status">{voted}</span>
-            </div>
-          )}
-          <p className="quiet small">
-            {gemini
-              ? 'Real answers from Google Gemini. All visitors share a small limit, so please do not enter private details.'
-              : 'Simulated providers only repeat your text. The routing is real.'}
-          </p>
+    <div className="home">
+      <div className="film" ref={film}>
+        <div className={chapter > 0.5 ? 'scene story' : 'scene'}>
+          {flat
+            ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} row={84} fast />{controls}</div>
+            : <Suspense fallback={null}><Yard lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
         </div>
+
+        <section className="opening">
+          <h1>When an AI provider fails, your users should not notice.</h1>
+          <p>One address for every AI model. LLM Gateway finds another way when a line is down, keeps costs in check, and repairs itself with your approval.</p>
+          <div className="actions">
+            <Link className="button primary large" to="/console">Open a workspace</Link>
+            <button className="large" onClick={burst} disabled={!status}>Send 8 requests</button>
+          </div>
+          <p className="telegraph" role="status">
+            {!status ? 'Waking up the free server. This can take a minute.'
+              : !last ? 'Every train is a real request to the running gateway. Cut a line and watch.'
+                : last.error ? last.error
+                  : <><Path stops={last.stops} /> <span>{last.ms} ms</span></>}
+          </p>
+        </section>
+
+        {chapters.map(([title, text], i) => (
+          <section key={title} className="chapter">
+            <div>
+              <h2>{title}</h2>
+              <p>{text}</p>
+              {links[i] && <Link to={links[i][0]}>{links[i][1]}</Link>}
+              {i === 0 && <button onClick={() => toggle('alpha', lines[0].working)} disabled={!status}>{lines[0].working ? 'Cut the Alpha line' : 'Repair the Alpha line'}</button>}
+            </div>
+          </section>
+        ))}
       </div>
 
-      <Board runs={runs} />
-      {learned.length > 0 && <Learned rows={learned} />}
+      <section className="band plug">
+        <div>
+          <h2>Change one address, keep your code</h2>
+          <p>It speaks the OpenAI format, so the libraries you already use keep working, with streaming, tool calls and checked JSON. Behind it you can use Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek.</p>
+        </div>
+        <Snippet />
+      </section>
 
-      <div className="invite">
-        <h2>Now do it with your own providers</h2>
-        <p>Open a workspace, connect Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek, and draw your own route. Then point your app at it.</p>
-        <Link className="button primary large" to="/console">Open a workspace</Link>
-      </div>
+      <section className="band measured">
+        <h2>Measured, not promised</h2>
+        <dl>
+          <div><dt>of requests answered while the main provider was down. Without the gateway it was {before.success_pct}%.</dt><dd>{after.success_pct}%</dd></div>
+          <div><dt>added to a typical request</dt><dd>{outage.results[0].added_p50_ms} ms</dd></div>
+          <div><dt>requests a second on one processor core, after a rewrite that made it four times faster</dt><dd>{Math.round(speed.after.requests_per_second_per_core / 10) * 10}</dd></div>
+        </dl>
+        <p className="quiet">Simulated providers on a 2-core machine. <Link to="/results">All tests and how to repeat them</Link></p>
+      </section>
+
+      <section className="band kit">
+        <h2>What a team gets</h2>
+        <ul>
+          <li><strong>Limits that hold</strong>Budgets and rate limits for each key. The cost is held before the call, so a burst cannot overspend.</li>
+          <li><strong>Personal data stays home</strong>E-mail addresses, phone numbers, Aadhaar, PAN and card numbers are hidden from providers.</li>
+          <li><strong>Roles</strong>Owners, editors and viewers, with a log of who changed what.</li>
+          <li><strong>Alerts</strong>A message in Slack, Discord or Google Chat when a line closes or a budget runs low.</li>
+          <li><strong>Answers that fit</strong>JSON is checked against your schema. If it does not fit, the next model is asked.</li>
+          <li><strong>A router that learns</strong>Votes from users send simple work to cheaper models that are good enough.</li>
+        </ul>
+      </section>
 
       <div className="more">
+        <Link to="/live"><strong>Try the live map</strong> Write your own request, choose a failure, and follow it step by step.</Link>
         <Link to="/agent"><strong>Talk to the agent</strong> It checks orders and policies, and asks you before it gives a refund.</Link>
         <Link to="/monitor"><strong>Watch the numbers</strong> Send traffic, break a provider, and see what users would feel.</Link>
-        <Link to="/results"><strong>Read the test results</strong> What each protection adds, measured under load.</Link>
       </div>
-    </section>
-  )
-}
-
-function Board({ runs }) {
-  const rows = runs.slice(-6).reverse()
-  return (
-    <div className="board">
-      <h2>Latest requests</h2>
-      <table>
-        <thead><tr><th>No.</th><th>Route taken</th><th>Time</th><th>Cost</th></tr></thead>
-        <tbody>
-          {rows.length === 0 && <tr><td colSpan="4">No requests yet</td></tr>}
-          {rows.map((run) => (
-            <tr key={run.number}>
-              <td>{run.number}</td>
-              <td>{run.attempts.length ? <Path stops={run.attempts} /> : run.error}</td>
-              <td>{run.ms ? `${run.ms} ms` : 'Failed'}</td>
-              <td>{run.cost === undefined ? 'None' : money(run.cost)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>Trains are slowed down so that you can follow them. Times on the board are real, from your browser and back.</p>
-    </div>
-  )
-}
-
-function Learned({ rows }) {
-  return (
-    <div className="learned">
-      <h2>What the router has learned</h2>
-      <p>It sends work to the cheapest provider that stays above 85% good answers, separately for each kind of task.</p>
-      <table>
-        <thead><tr><th>Team</th><th>Task</th><th>Provider</th><th>Good answers</th><th>Votes</th></tr></thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.team + row.route + row.kind + row.target}>
-              <td>{row.team}</td><td>{row.kind}</td><td>{titleOf(row.target)}</td>
-              <td>{Math.round(row.good_share * 100)}%</td><td>{Math.round(row.votes)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   )
 }

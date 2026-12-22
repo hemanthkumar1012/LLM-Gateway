@@ -202,6 +202,7 @@ class Engineer:
     async def look(self, state):
         incident = state["incident"]
         id_ = incident["workspace_id"]
+        await asyncio.sleep(0.6)  # the request log is written in groups, a moment after the answers
         r = db.requests.c
         rows = await self.s.rows(select(r.status, r.route, r.key_id, r.ms, r.attempts).where(
             (r.workspace_id == id_) & (r.at_ms > (time.time() - MINUTES * 60) * 1000)).order_by(r.at_ms.desc()).limit(3000))

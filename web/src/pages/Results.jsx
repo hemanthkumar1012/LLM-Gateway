@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import outage from '../../../bench/results.json'
 import learning from '../../../bench/learning.json'
 import overload from '../../../bench/overload.json'
+import speed from '../../../bench/speed.json'
 import releases from '../../../bench/releases.json'
 
 const find = (name) => outage.results.find((r) => r.case === name)
@@ -116,6 +117,25 @@ export default function Results() {
           rows={[
             ['Usual test', 100 * releases.cases[0].usual.stopped],
             ['This gateway', 100 * releases.cases[0].ours.stopped, true],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>Four times more requests on the same machine</h3>
+          <p>
+            Processor time of one gateway for each request, before and after the rewrite of the hot path.
+            It fell from {speed.before.cpu_ms_per_request} ms to {speed.after.cpu_ms_per_request} ms.
+          </p>
+        </div>
+        <Bars
+          caption="Requests a second on one processor core"
+          max={speed.after.requests_per_second_per_core}
+          format={(v) => Math.round(v)}
+          rows={[
+            ['Before', speed.before.requests_per_second_per_core],
+            ['Now', speed.after.requests_per_second_per_core, true],
           ]}
         />
       </article>
