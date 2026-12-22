@@ -635,3 +635,13 @@ footer a { color: var(--ink); font-weight: 700; }
   html { scroll-behavior: auto; }
   * { transition: none !important; }
 }
+@media (max-width: 700px) {
+  /* 16px stops iPhones from zooming into a field; 40px is a comfortable tap */
+  select, textarea, input:not([type='checkbox']), .controls select, .terminals select { font-size: 16px; }
+  .terminals select, .controls select { padding-inline: 2px; }
+  button:not(.link), .button, select { min-height: 40px; }
+  .button { display: inline-flex; align-items: center; justify-content: center; }
+  .choices button { padding-inline: 9px; }
+  .examples button { min-height: 38px; }
+  .top nav a { padding-block: 8px; }
+}
