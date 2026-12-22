@@ -10,6 +10,12 @@ One address for every LLM call. It gives each team a budget and a rate limit, mo
 
 ![The start page: every train is a real request. Alpha's line is cut, so the train goes to Beta](docs/demo.png)
 
+## Failure drills
+
+The [live map](https://llm-gateway-lac.vercel.app/live#drills) has five drills. Each one says what must happen, breaks the simulated providers behind the running gateway, sends real requests, and then shows expected against measured. Before a drill starts it waits until every line is open again, because a provider that is still switched off would make the drill pass without testing anything.
+
+The result is drawn as a train graph, the diagram that railways plan with. The rules and the judging are in `web/src/drills.js` and are tested with `npm test`.
+
 ## The console
 
 Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with one click and run a gateway of their own.

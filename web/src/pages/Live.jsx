@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { ask, demoKeys, sendFeedback } from '../api'
+import Drills from '../components/Drills'
 import Junction from '../components/Junction'
 import Path from '../components/Path'
 import Tour from '../components/Tour'
+import Why from '../components/Why'
 import { useGateway } from '../gateway'
 import { money, titleOf } from '../providers'
 
@@ -126,7 +128,9 @@ export default function Live() {
         </div>
       </div>
 
+      {latest && <Why run={latest} />}
       <Board runs={runs} />
+      <div id="drills"><Drills /></div>
       {learned.length > 0 && <Learned rows={learned} />}
 
     </section>

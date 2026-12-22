@@ -65,12 +65,14 @@ function Header() {
 }
 
 function PageTitle() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   useEffect(() => {
-    window.scrollTo(0, 0)
+    const place = hash && document.getElementById(hash.slice(1))
+    if (place) place.scrollIntoView()
+    else window.scrollTo(0, 0)
     const title = pathname.startsWith('/console') ? 'Console' : pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
     document.title = pathname === '/' ? 'LLM Gateway by V. Hemanth Kumar' : `${title} | LLM Gateway by V. Hemanth Kumar`
-  }, [pathname])
+  }, [pathname, hash])
   return null
 }
 

@@ -7,6 +7,7 @@ import ChaosTimeline from '../charts/ChaosTimeline'
 import { ask, demoKeys } from '../api'
 import Snippet from '../components/Snippet'
 import Path from '../components/Path'
+import ServiceLevel from '../components/ServiceLevel'
 import TrackMap from '../components/TrackMap'
 import { useGateway } from '../gateway'
 import { lineState, providers } from '../providers'
@@ -48,13 +49,14 @@ export default function Home() {
   })), [status, modes])
 
   async function send() {
+    const began = performance.now()
     let result
     try {
       result = await ask({ key: demoKeys.search, route: 'demo', prompt: questions[number.current % questions.length], maxTokens: 40 })
     } catch (error) {
       result = { attempts: error.attempts ?? [], error: error.message }
     }
-    const run = { ...result, number: ++number.current, stops: result.attempts }
+    const run = { ...result, number: ++number.current, began, stops: result.attempts }
     run.attempts = result.attempts.map((a) => ({ ...a, line: providers.findIndex((p) => p.target === a.target) }))
     setRuns((all) => [...all, run].slice(-40))
   }
@@ -137,6 +139,8 @@ export default function Home() {
           </section>
         ))}
       </div>
+
+      <ServiceLevel runs={runs} />
 
       <section className="band plug">
         <div>

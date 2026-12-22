@@ -43,6 +43,7 @@ export async function ask({ key, route, prompt, useCache, maxTokens }) {
     attempts: data.gateway.attempts,
     masked: data.gateway.masked ?? {},
     cost: data.gateway.cost_usd,
+    fromCache: data.gateway.attempts[0]?.target === 'cache',
     ms: Math.round(performance.now() - started),
   }
 }
