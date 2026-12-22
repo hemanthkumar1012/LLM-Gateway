@@ -5,31 +5,23 @@ from pathlib import Path
 
 from redis.asyncio import Redis
 
+from .batch import Batch
+
 LUA = Path(__file__).parent / "lua"
 BUDGET_TTL_S = 40 * 24 * 3600
 
 
 class Store:
     def __init__(self, redis: Redis, settings):
-        self.r, self.s = redis, settings
+        self.r, self.s, self.batch = redis, settings, Batch(redis)
         for f in LUA.glob("*.lua"):
-            setattr(self, "_" + f.stem, redis.register_script(f.read_text()))
+            setattr(self, "_" + f.stem, self.batch.script(f.read_text()))
 
-    # ---- rate limits
+    # ---- rate limits and budgets
     @staticmethod
     def _buckets(team):
         return [f"rl:{{{team.name}}}:req", f"rl:{{{team.name}}}:tok"]
 
-    async def take(self, team, tokens: int):
-        ok, wait_ms, left = await self._bucket_take(
-            keys=self._buckets(team), args=[team.rpm, team.tpm, tokens])
-        return bool(ok), wait_ms / 1000, left
-
-    async def adjust_tokens(self, team, delta: int):
-        if delta:
-            await self._bucket_adjust(keys=self._buckets(team)[1:], args=[team.tpm, delta])
-
-    # ---- budgets
     @staticmethod
     def month() -> str:
         return datetime.now(timezone.utc).strftime("%Y-%m")
@@ -39,15 +31,14 @@ class Store:
         base = f"budget:{{{team.name}}}:{month}"
         return [f"{base}:spent", f"{base}:holds", f"{base}:expiry"]
 
-    async def reserve(self, team, month, request_id, amount, hold_s):
-        ok, spent, held = await self._budget_reserve(
-            keys=self._budget(team, month),
-            args=[team.budget_micro, amount, request_id, int(hold_s * 1000), BUDGET_TTL_S])
-        return bool(ok), spent, held
+    async def open(self, team, month, request_id, tokens, amount, hold_s):
+        """Charges the rate limit and holds the worst-case cost. Returns (verdict, two numbers), see open.lua."""
+        return await self._open(keys=self._buckets(team) + self._budget(team, month), args=[
+            team.rpm, team.tpm, tokens, team.budget_micro, amount, request_id, int(hold_s * 1000), BUDGET_TTL_S])
 
-    async def settle(self, team, month, request_id, actual):
-        return await self._budget_settle(
-            keys=self._budget(team, month), args=[request_id, actual, BUDGET_TTL_S])
+    async def close(self, team, month, request_id, tokens_back, actual):
+        return await self._close(keys=self._buckets(team)[1:] + self._budget(team, month),
+                                 args=[team.tpm, tokens_back, request_id, actual, BUDGET_TTL_S])
 
     async def has_spending(self, team):
         return await self.r.exists(self._budget(team, self.month())[0])

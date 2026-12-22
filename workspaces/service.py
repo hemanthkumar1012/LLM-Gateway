@@ -22,11 +22,11 @@ KEEP_GUESTS_S = 7 * 86400    # a workspace without an account is removed after a
 
 
 class Service:
-    def __init__(self, store, client, ask, refused):
+    def __init__(self, store, client, http, ask, refused):
         self.engine, self.safe, self.store = db.make_engine(), Safe(), store
         # ask(team, request) sends a request through the gateway itself, with all its protections.
         # It raises Refused when the gateway says no.
-        self.client, self.ask, self.Refused, self.releases = client, ask, refused, None
+        self.client, self.http, self.ask, self.Refused, self.releases = client, http, ask, refused, None
         self.engineer = Engineer(self)
         self.temporary = self.engine.dialect.name == "sqlite"
         self.teams, self.spaces = {}, {}
