@@ -4,6 +4,7 @@ import contextlib
 import json
 import os
 import time
+import zlib
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -41,6 +42,20 @@ async def show():
 @app.get("/{name}/last")
 async def last(name: str):
     return get(name).get("last_body")
+
+
+hooks = []
+
+
+@app.post("/hooks/{rest:path}")
+async def hook(rest: str, req: Request):
+    """Stands in for Slack in the tests."""
+    hooks.append(await req.json())
+
+
+@app.get("/hooks")
+async def show_hooks():
+    return hooks[-50:]
 
 
 @app.post("/{name}/control")
@@ -85,6 +100,9 @@ async def chat(name: str, req: Request):
                                  "finish_reason": "tool_calls"}], "usage": usage}
         return StreamingResponse(call_events(calls, usage), media_type="text/event-stream")
     answer = text or scripted_reply(body["messages"]) or f"This is a simulated answer from {name.split("-")[-1]}. You asked: {prompt[:300]}"
+    # Gamma is the small local model of the workspaces: now and then it gives up.
+    if name.endswith("-gamma") and not text and zlib.crc32(prompt.encode()) % 4 == 0:
+        answer = "Sorry, I cannot help with that."
     words = answer.split(" ")
     usage = {"prompt_tokens": sum(len(m["content"] or "") for m in body["messages"]) // 4 + 1,
              "completion_tokens": len(words)}

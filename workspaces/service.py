@@ -3,6 +3,7 @@ import asyncio
 import calendar
 import logging
 import time
+from dataclasses import replace
 
 from redis.exceptions import RedisError
 from sqlalchemy import delete, func, insert, select, update
@@ -10,7 +11,8 @@ from sqlalchemy import delete, func, insert, select, update
 from gateway.config import Provider, Space, Target, Team
 from gateway.releases import Release, reason
 
-from . import catalog, db
+from . import alerts, catalog, db, engineer, replay
+from .engineer import Engineer
 from .secrets import Safe, fingerprint
 
 log = logging.getLogger("gateway")
@@ -20,8 +22,12 @@ KEEP_GUESTS_S = 7 * 86400    # a workspace without an account is removed after a
 
 
 class Service:
-    def __init__(self, store):
+    def __init__(self, store, client, ask, refused):
         self.engine, self.safe, self.store = db.make_engine(), Safe(), store
+        # ask(team, request) sends a request through the gateway itself, with all its protections.
+        # It raises Refused when the gateway says no.
+        self.client, self.ask, self.Refused, self.releases = client, ask, refused, None
+        self.engineer = Engineer(self)
         self.temporary = self.engine.dialect.name == "sqlite"
         self.teams, self.spaces = {}, {}
         self.queue = asyncio.Queue(maxsize=10000)
@@ -29,10 +35,12 @@ class Service:
 
     async def start(self):
         await db.create_tables(self.engine)
-        self.jobs = [asyncio.create_task(self._write_requests()), asyncio.create_task(self._clean_up())]
+        self.jobs = [asyncio.create_task(self._write_requests()), asyncio.create_task(self._clean_up()),
+                     asyncio.create_task(alerts.watch(self, self.client))]
 
     async def stop(self):
-        self.jobs[1].cancel()
+        for job in (*self.jobs[1:], *replay.running, *engineer.working):
+            job.cancel()
         await self.queue.put(None)
         await asyncio.wait([self.jobs[0]], timeout=5)
         await self.engine.dispose()
@@ -55,14 +63,8 @@ class Service:
         if cached and cached[0] > time.monotonic():
             return cached[1]
         workspace = await self.one(select(db.workspaces).where(db.workspaces.c.id == workspace_id))
-        ready = {}
-        for p in await self.rows(select(db.providers).where(db.providers.c.workspace_id == workspace_id)):
-            if p["kind"] in catalog.SIMULATED:
-                ready[p["id"]] = Provider(p["name"], "openai", catalog.simulator_url(workspace_id, p["kind"]))
-            elif key := self.safe.open(p["sealed_key"], workspace_id):
-                kind = catalog.KINDS[p["kind"]]
-                ready[p["id"]] = Provider(p["name"], kind["type"], kind["url"], key,
-                                          kind.get("max_tokens_field", "max_tokens"))
+        ready = await self.ready_providers(workspace_id)
+
         def line(t):
             return Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id)
 
@@ -80,6 +82,18 @@ class Service:
         space = Space(workspace_id, chains, named("hedge"), named("cache"), named("learn"), workspace["keep_text"], releases)
         self.spaces[workspace_id] = (time.monotonic() + CONFIG_TTL_S, space)
         return space
+
+    async def ready_providers(self, workspace_id):
+        """The providers whose keys can be read, by id."""
+        ready = {}
+        for p in await self.rows(select(db.providers).where(db.providers.c.workspace_id == workspace_id)):
+            if p["kind"] in catalog.SIMULATED:
+                ready[p["id"]] = Provider(p["name"], "openai", catalog.simulator_url(workspace_id, p["kind"]))
+            elif key := self.safe.open(p["sealed_key"], workspace_id):
+                kind = catalog.KINDS[p["kind"]]
+                ready[p["id"]] = Provider(p["name"], kind["type"], kind["url"], key,
+                                          kind.get("max_tokens_field", "max_tokens"))
+        return ready
 
     # ---- releases
     async def end_release(self, workspace_id, route_id, release_id, state, checks, why=""):
@@ -112,6 +126,19 @@ class Service:
         self.spaces.pop(workspace_id, None)
         self.teams = {k: v for k, v in self.teams.items() if v[1].space.id != workspace_id}
 
+    async def console_team(self, workspace_id, lines=None):
+        """The console's own key. `lines` adds private routes, such as the model on test in a replay.
+        Nothing here races, learns or answers from the cache: a comparison must not be mixed up."""
+        team = await self.playground_team(workspace_id)
+        ready = await self.ready_providers(workspace_id) if lines else {}
+        extra = {name: [Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id) for t in chain]
+                 for name, chain in (lines or {}).items()}
+        none = frozenset()
+        return replace(team, quiet=True, space=replace(team.space, routes={**team.space.routes, **extra}, hedge=none, cache=none, learn=none, releases={}))
+
+    async def team_by_id(self, key_id):
+        return await self._team(db.keys.c.id == key_id, f"id {key_id}")
+
     async def team_for_key(self, key):
         return await self._team(db.keys.c.key_hash == fingerprint(key), key)
 
@@ -137,12 +164,15 @@ class Service:
         self.teams[cache_key] = (time.monotonic() + CONFIG_TTL_S, team)
         return team
 
+    def month_start_ms(self):
+        return calendar.timegm(time.strptime(self.store.month(), "%Y-%m")) * 1000
+
     async def _restore_budget(self, team):
         """Redis counts the spending. If it was emptied, start from what the request log says."""
         try:
             if await self.store.has_spending(team):
                 return
-            start = calendar.timegm(time.strptime(self.store.month(), "%Y-%m")) * 1000
+            start = self.month_start_ms()
             r = db.requests.c
             spent = await self.one(select(func.sum(r.cost).label("cost")).where(
                 (r.key_id == team.key_id) & (r.workspace_id == team.space.id) & (r.at_ms >= start)))
@@ -183,8 +213,8 @@ class Service:
                     log.exception("could not save %s requests, try %s", len(batch), attempt + 1)
                     await asyncio.sleep(1)
 
-    async def add_event(self, workspace_id, kind, text):
-        await self.write(insert(db.events).values(workspace_id=workspace_id, kind=kind, text=text[:300]))
+    async def add_event(self, workspace_id, kind, text, who="Gateway"):
+        await self.write(insert(db.events).values(workspace_id=workspace_id, kind=kind, text=text[:300], who=who))
 
     async def _clean_up(self):
         while True:
@@ -193,7 +223,7 @@ class Service:
                 await self.write(
                     delete(db.requests).where(db.requests.c.created_at < db.now() - KEEP_REQUESTS_S),
                     delete(db.sessions).where(db.sessions.c.expires_at < db.now()),
-                    delete(db.workspaces).where(w.email.is_(None) & (w.seen_at < db.now() - KEEP_GUESTS_S)))
+                    delete(db.workspaces).where(w.id.not_in(select(db.members.c.workspace_id)) & (w.seen_at < db.now() - KEEP_GUESTS_S)))
             except Exception:
                 log.exception("clean-up failed")
             await asyncio.sleep(6 * 3600)

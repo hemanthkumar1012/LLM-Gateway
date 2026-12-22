@@ -66,6 +66,7 @@ class Team:
     max_tokens: int = 0  # 0 = no extra limit on answer length
     space: Space = None
     key_id: str = ""
+    quiet: bool = False  # the console's own work: paid and logged, but kept apart from users' traffic
 
     @property
     def owner(self) -> str:

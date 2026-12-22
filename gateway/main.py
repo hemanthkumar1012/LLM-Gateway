@@ -7,6 +7,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal
 
 import httpx
@@ -135,12 +136,14 @@ def create_app() -> FastAPI:
     # Workspaces need the simulator, because every new one starts with simulated providers.
     service_wanted = os.getenv("WORKSPACES") == "true"
     if service_wanted:
-        from workspaces.api import Problem, router as workspace_router, show_problem
+        from workspaces import alerts, api as console_api, engineer, people, replay
+        from workspaces.common import Problem, show_problem
         from workspaces.service import Service
 
     async def line_closed(target):
         if target.scope:
             await service.add_event(target.scope, "line_closed", f"{target.id} kept failing, so its line was closed")
+            await service.engineer.line_closed(target)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -161,11 +164,11 @@ def create_app() -> FastAPI:
             app.state.activity = Activity(redis)
             app.state.client = client
             if service_wanted:
-                service = Service(app.state.store)
+                service = Service(app.state.store, client, ask, ApiError)
                 await service.start()
                 app.state.service, app.state.answer, app.state.vote = service, answer, vote
                 app.state.router.on_open = line_closed
-                app.state.releases = Releases(app.state.store, service.release_verdict)
+                app.state.releases = service.releases = Releases(app.state.store, service.release_verdict)
             log.info("routes=%s teams=%s providers not set up=%s", list(conf.routes),
                      [t.name for t in conf.teams], conf.skipped)
             yield
@@ -221,6 +224,11 @@ def create_app() -> FastAPI:
     async def chat(body: ChatRequest, request: Request, team=Depends(team_auth)):
         return await answer(body, request, team)
 
+    async def ask(team, body):
+        """For the console's own work, such as replays: a request without a network round trip."""
+        response = await answer(body, SimpleNamespace(headers={}), team)
+        return json.loads(response.body)
+
     async def answer(body, request, team):
         t0 = time.monotonic()
         if body.model not in allowed(team):
@@ -257,7 +265,7 @@ def create_app() -> FastAPI:
                 if hit:
                     first = team.space.routes[body.model][0]
                     note(team, body, masker, answer=hit["text"], tokens_in=hit["in"], tokens_out=hit["out"],
-                         question=req["messages"][-1]["content"], status="ok", target="cache", ms=since(t0), cost=0, rescued=False,
+                         req=req, status="ok", target="cache", ms=since(t0), cost=0, rescued=False,
                          saved=first.cost(hit["in"], hit["out"]), attempts=[])
                     tm.REQUESTS.labels(team.label, route_label(team, body), "ok").inc()
                     tm.DURATION.labels(route_label(team, body)).observe(time.monotonic() - t0)
@@ -289,11 +297,17 @@ def create_app() -> FastAPI:
     def since(t0):
         return round((time.monotonic() - t0) * 1000)
 
-    def note(team, body, masker, question, answer, tokens_in, tokens_out, **request):
+    def whole(req):
+        """The masked request as the caller could send it again. Very long ones are not kept."""
+        kept = {k: req[k] for k in ("messages", "tools", "tool_choice", "response_format", "temperature", "max_tokens") if req.get(k) is not None}
+        return kept if len(json.dumps(kept)) < 30000 else None
+
+    def note(team, body, masker, req, answer, tokens_in, tokens_out, **request):
         if team.space.id:
             keep = team.space.keep_text
-            service.record(team, route=body.model, streamed=body.stream, masked=masker.summary,
-                           question=question[:4000] if keep else None, answer=answer[:4000] if keep else None,
+            service.record(team, route=console_api.INTERNAL if team.quiet else body.model, streamed=body.stream, masked=masker.summary,
+                           question=req["messages"][-1]["content"][:4000] if keep else None, answer=answer[:4000] if keep else None,
+                           body=whole(req) if keep else None,
                            tokens_in=tokens_in, tokens_out=tokens_out, **request)
             return
 
@@ -361,7 +375,7 @@ def create_app() -> FastAPI:
             if target:
                 cost += target.cost(*tokens)
                 saved = max(0, team.space.routes[body.model][0].cost(*tokens) - cost)
-            note(team, body, masker, question=req["messages"][-1]["content"], answer=text,
+            note(team, body, masker, req=req, answer=text,
                  tokens_in=tokens[0], tokens_out=tokens[1], status=status, target=target.id if target else None, ms=since(t0), cost=cost, saved=saved,
                  rescued=any(a["outcome"] != "ok" for a in attempts),
                  attempts=[(a["target"], a["outcome"], a["ms"], a["at"]) for a in attempts])
@@ -611,7 +625,8 @@ def create_app() -> FastAPI:
         return {"ok": True}
 
     if service_wanted:
-        app.include_router(workspace_router)
+        for part in (people, console_api, replay, engineer, alerts):
+            app.include_router(part.router)
         app.add_exception_handler(Problem, show_problem)
 
     if os.getenv("AGENT_DEMO") == "true":  # optional, needs requirements-agent.txt

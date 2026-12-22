@@ -75,6 +75,9 @@ class Store:
             s.breaker_failure_rate, int(s.breaker_open_s * 1000),
             int(force_open_s * 1000)]))
 
+    async def breaker_reset(self, target_id):
+        await self.r.delete(f"cb:{target_id}")
+
     async def breaker_state(self, target_id) -> str:
         until = await self.r.hget(f"cb:{target_id}", "open_until")
         if not until:
