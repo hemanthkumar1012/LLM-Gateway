@@ -92,6 +92,7 @@ export default function Agent() {
   function decide(approved) {
     setRequest(null)
     setChat((all) => [...all, { from: 'note', text: approved ? 'You approved the refund.' : 'You refused the refund.' }])
+    setLog((all) => [...all, { step: 'approve', status: 'finished', text: approved ? 'Refund approved' : 'Refund refused' }])
     follow((signal, show) =>
       answerAgent({ conversation: conversation.current, approved, note, route }, signal, show))
     setNote('')
@@ -199,7 +200,7 @@ function LogItem({ item }) {
           {item.policies.length > 0 && `Policies: ${item.policies.join(', ')}.`}
         </p>
       )}
-      {item.step === 'check' && <p>{item.text}</p>}
+      {(item.step === 'check' || item.step === 'approve') && <p>{item.text}</p>}
     </li>
   )
 }
