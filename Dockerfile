@@ -4,6 +4,7 @@ COPY web/package*.json ./
 RUN npm ci
 COPY web ./
 COPY bench/*.json ../bench/
+COPY evals/baselines ../evals/baselines
 COPY docs/decisions.md ../docs/
 RUN npm run build
 

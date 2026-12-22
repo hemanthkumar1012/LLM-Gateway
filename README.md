@@ -102,6 +102,8 @@ Providers are simulated (80 ms each) and everything ran on one 2-core machine. R
 
 Then the cheapest model silently gets worse at chat. Quality drops to 83% over the next 500 requests, and is back at 94.5% after that. (`python bench/learning.py`)
 
+These savings come from a simulation in which a table decides how often each model is right. They are not evidence about real providers. To measure real ones, with a hard budget, use the [routing evaluation](evals/README.md): `python -m evals simulate` works without network, `python -m evals live` asks real models. **No real run has been done yet.**
+
 **Predictions of the design studio.** From the log of one route it predicted six other designs, and then each was really run with 3000 requests. In two runs of this test, the share of answered requests was off by at most 1.4 points, cost by 7%, and the slowest 5% by 15%. (`python bench/design.py`)
 
 **Trials of a new model.** Two equally good models, compared after every request, 400 times over. (`python bench/releases.py`)
@@ -272,6 +274,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `web/src/scene/` | The 3D railway yard, driven by real requests |
 | `simulator/` | Fake providers that can be broken on purpose |
 | `bench/` | Load tests |
+| `evals/` | Compares routing policies on graded tasks, with a hard budget for real calls |
 
 ## Author
 

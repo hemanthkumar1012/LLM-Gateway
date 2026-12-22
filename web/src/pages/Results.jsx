@@ -5,6 +5,8 @@ import overload from '../../../bench/overload.json'
 import design from '../../../bench/design.json'
 import speed from '../../../bench/speed.json'
 import releases from '../../../bench/releases.json'
+import routing from '../../../evals/baselines/simulation-v1.json'
+import { repo } from './HowItWorks'
 
 const find = (name) => outage.results.find((r) => r.case === name)
 const quick = (name) => {
@@ -82,6 +84,27 @@ export default function Results() {
             ['Strongest model', strong.usd_per_1000],
             ['Learning router', learned.usd_per_1000, true],
             ['Cheapest model', small.usd_per_1000],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>Checking the answers, not only the bill</h3>
+          <p>
+            A second test asks every model the same {routing.split.train + routing.split.test} tasks and compares four ways to choose between them.
+            After only {routing.split.train} tasks to learn from, the router costs {Math.round(100 * (1 - routing.policies.learned.usd_per_1000 / routing.policies.strongest.usd_per_1000))}% less
+            than the strongest model, but gives fewer good answers. These models are simulated too, and {routing.policies.learned.graded} graded tasks are few, so take it as a rough picture.
+          </p>
+          <p><a href={`${repo}/blob/main/evals/README.md`}>Run it with real models and a fixed budget</a></p>
+        </div>
+        <Bars
+          caption="Good answers on tasks the router had not seen"
+          rows={[
+            ['Strongest model', 100 * routing.policies.strongest.quality],
+            ['Learning router', 100 * routing.policies.learned.quality, true],
+            ['Simple rules', 100 * routing.policies.rules.quality],
+            ['Cheapest model', 100 * routing.policies.cheapest.quality],
           ]}
         />
       </article>

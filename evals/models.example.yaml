@@ -1,0 +1,21 @@
+# Copy this file, open each price_source, compare the prices, and write the day into price_checked.
+# Live runs are refused while it is empty or older than 30 days. The strongest model comes first.
+models:
+  - name: gemini
+    type: gemini
+    base_url: https://generativelanguage.googleapis.com
+    api_key_env: GEMINI_API_KEY   # the name of the variable, never the key
+    model: gemini-3.8-flash
+    input_per_m: 1.50
+    output_per_m: 7.50
+    price_source: https://ai.google.dev/gemini-api/docs/pricing
+    price_checked:
+  - name: gemini
+    type: gemini
+    base_url: https://generativelanguage.googleapis.com
+    api_key_env: GEMINI_API_KEY
+    model: gemini-3.5-flash-lite
+    input_per_m: 0.30
+    output_per_m: 2.50
+    price_source: https://ai.google.dev/gemini-api/docs/pricing
+    price_checked:
