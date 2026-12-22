@@ -2,6 +2,8 @@
 import asyncio
 import contextlib
 import json
+import os
+import time
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -16,8 +18,14 @@ def get(name):
                                    "capacity": 0, "gate": None})
 
 
+RESET_S = float(os.getenv("SIM_RESET_S", "0"))  # public demo: one visitor's breakage must not stay
+
+
 def public(s):
-    return {k: v for k, v in s.items() if k != "gate"}
+    if RESET_S and s["mode"] != "ok" and time.monotonic() - s.get("since", 0) > RESET_S:
+        s["mode"] = "ok"
+
+    return {k: v for k, v in s.items() if k not in ("gate", "since")}
 
 
 @app.get("/control")
@@ -31,6 +39,7 @@ async def control(name: str, req: Request):
     if body.get("mode", "ok") not in MODES:
         return JSONResponse({"error": f"mode must be one of {MODES}"}, 400)
     get(name).update({k: body[k] for k in ("mode", "latency_ms", "calls", "slow_every", "capacity") if k in body})
+    get(name)["since"] = time.monotonic()
     if "capacity" in body:  # only this many calls are worked on at once, the rest queue inside
         get(name)["gate"] = asyncio.Semaphore(body["capacity"]) if body["capacity"] else None
     return public(get(name))
@@ -40,6 +49,7 @@ async def control(name: str, req: Request):
 async def chat(name: str, req: Request):
     s, body = get(name), await req.json()
     s["calls"] += 1
+    public(s)
     mode = s["mode"]
     if mode == "error":
         return JSONResponse({"error": "simulated outage"}, 503)

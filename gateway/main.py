@@ -459,13 +459,17 @@ def create_app() -> FastAPI:
             raise ApiError(503, "limits_unavailable", "Redis is not reachable")
 
     if sim_url:  # failure switches exist only in demo mode
+        class SimMode(BaseModel):
+            model_config = ConfigDict(extra="forbid")
+            mode: Literal["ok", "slow", "error", "hang", "ratelimit", "cut"]
+
         @app.get("/admin/simulator", dependencies=[Depends(admin_auth)])
         async def sim_state():
             return (await app.state.client.get(f"{sim_url}/control")).json()
 
         @app.post("/admin/simulator/{name}", dependencies=[Depends(admin_auth)])
-        async def sim_set(name: Literal["alpha", "beta", "gamma"], request: Request):
-            r = await app.state.client.post(f"{sim_url}/{name}/control", json=await request.json())
+        async def sim_set(name: Literal["alpha", "beta", "gamma"], body: SimMode):
+            r = await app.state.client.post(f"{sim_url}/{name}/control", json=body.model_dump())
             return JSONResponse(r.json(), r.status_code)
 
     @app.get("/metrics")
