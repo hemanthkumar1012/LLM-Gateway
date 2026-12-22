@@ -63,23 +63,26 @@ class Router:
     def __init__(self, client, store, settings):
         self.client, self.store, self.s = client, store, settings
         self.recent = defaultdict(lambda: deque(maxlen=100))  # answer times, per target
-        self.allowance = float(settings.hedge_burst)
+        self.allowance = defaultdict(lambda: float(settings.hedge_burst))
+        self.on_open = None  # told when a breaker opens
         self.background = set()
         self.limits = defaultdict(lambda: Limiter(settings) if settings.adaptive_limits else NoLimit())
 
     # ---- breaker
     async def _acquire(self, target) -> int:
         try:
-            return await self.store.breaker_acquire(target.id)
+            return await self.store.breaker_acquire(target.key)
         except RedisError:
             tm.REDIS_ERRORS.labels("breaker").inc()
             return 1  # without shared state, try the target rather than block it
 
     async def _report(self, target, ok, probe=False, force=0.0):
         try:
-            if await self.store.breaker_report(target.id, ok, probe, force):
-                tm.OPENED.labels(target.id).inc()
+            if await self.store.breaker_report(target.key, ok, probe, force):
+                tm.OPENED.labels(target.label).inc()
                 log.warning("breaker opened for %s", target.id)
+                if self.on_open:
+                    self._later(self.on_open(target))
         except RedisError:
             tm.REDIS_ERRORS.labels("breaker").inc()
 
@@ -88,10 +91,18 @@ class Router:
         self.background.add(task)
         task.add_done_callback(self.background.discard)
 
+    def _tidy(self):
+        """Forget idle workspaces, so memory does not grow with every visitor."""
+        if len(self.limits) > 3000:
+            for key in [k for k, limit in self.limits.items() if not limit.in_use]:
+                del self.limits[key]
+            self.recent.clear()
+            self.allowance.clear()
+
     # ---- hedging
     def hedge_delay(self, target, streaming) -> float:
         """1.5 x the 90th percentile of recent answers: normal requests rarely reach it."""
-        times = sorted(self.recent[target.id, streaming])
+        times = sorted(self.recent[target.key, streaming])
         if len(times) < 10:
             return self.s.hedge_default_s
         return max(self.s.hedge_min_s, 1.5 * times[int(len(times) * 0.9)])
@@ -128,19 +139,19 @@ class Router:
                 span.set_status(trace.StatusCode.ERROR, rec["outcome"])
             span.set_attribute("gateway.outcome", rec["outcome"])
             span.end()
-            tm.ATTEMPTS.labels(target.id, rec["outcome"]).inc()
-            tm.ATTEMPT_TIME.labels(target.id).observe(took)
+            tm.ATTEMPTS.labels(target.label, rec["outcome"]).inc()
+            tm.ATTEMPT_TIME.labels(target.label).observe(took)
 
         if error is None:
-            self.recent[target.id, streaming].append(took)
+            self.recent[target.key, streaming].append(took)
             # Long answers take longer without any overload, so judge time against size.
             # Starting up counts as 50 tokens. For streams this is the first token alone.
             size = 50 if streaming else 50 + (result.tokens_out or 0)
-            self.limits[target.id].record(took / size)
+            self.limits[target.key].record(took / size)
             await self._report(target, True, probe)
             return result
         if error.kind in ("timeout", "network", "rate_limited") or error.kind.startswith("http_5"):
-            self.limits[target.id].record(None)
+            self.limits[target.key].record(None)
         # A 400 means the provider is healthy: it read the request and said no.
         await self._report(target, not error.failover, probe, min(error.retry_after, 300))
         if error.failover:
@@ -157,28 +168,32 @@ class Router:
             pass
 
     # ---- the whole request
-    async def run(self, chain, req, route, ctx, streaming, priority=INTERACTIVE):
+    async def run(self, chain, req, route, ctx, streaming, priority=INTERACTIVE, may_hedge=False):
         """Returns (target, attempts, result, losers). The result is a Chunk, or for streaming
         an async generator whose first real chunk has already arrived. Losers are targets that
         were still working when another one won; they may charge for the prompt."""
         attempts, queue, running, busy = [], iter(chain), {}, []
-        end = time.monotonic() + self.s.route_deadline_s
-        may_hedge = route in self.s.hedge_routes
+        began, scope = time.monotonic(), chain[0].scope
+        end = began + self.s.route_deadline_s
+        self._tidy()
         if may_hedge:  # every request earns a fraction of a hedge, so hedges stay a small share
-            self.allowance = min(self.s.hedge_burst, self.allowance + self.s.hedge_ratio)
+            self.allowance[scope] = min(self.s.hedge_burst, self.allowance[scope] + self.s.hedge_ratio)
+
+        def passed():
+            return round((time.monotonic() - began) * 1000)
 
         async def start_next() -> bool:
             for target in queue:
                 left = end - time.monotonic()
                 if left <= 0:
-                    attempts.append({"target": target.id, "outcome": "deadline", "ms": 0})
+                    attempts.append({"target": target.id, "outcome": "deadline", "ms": 0, "at": passed()})
                     return False
-                rec = {"target": target.id, "outcome": "busy", "ms": 0}
+                rec = {"target": target.id, "outcome": "busy", "ms": 0, "at": passed()}
                 attempts.append(rec)
-                slot = self.limits[target.id].try_enter(priority)
+                slot = self.limits[target.key].try_enter(priority)
                 if slot is None:
                     busy.append(target)
-                    tm.ATTEMPTS.labels(target.id, "busy").inc()
+                    tm.ATTEMPTS.labels(target.label, "busy").inc()
                     continue
                 if await launch(target, slot, rec, left):
                     return True
@@ -189,10 +204,10 @@ class Router:
             while busy:
                 target, t0 = busy.pop(0), time.monotonic()
                 wait = min(self.s.queue_wait_s, end - t0)
-                slot = await self.limits[target.id].enter(priority, wait) if wait > 0 else None
+                slot = await self.limits[target.key].enter(priority, wait) if wait > 0 else None
                 if slot is None:
                     return False
-                rec = {"target": target.id, "outcome": "cancelled", "ms": 0}
+                rec = {"target": target.id, "outcome": "cancelled", "ms": 0, "at": passed()}
                 attempts.append(rec)
                 if await launch(target, slot, rec, end - time.monotonic()):
                     return True
@@ -206,7 +221,7 @@ class Router:
                 rec["outcome"] = "cancelled"
                 if not permit:
                     rec["outcome"] = "breaker_open"
-                    tm.ATTEMPTS.labels(target.id, "breaker_open").inc()
+                    tm.ATTEMPTS.labels(target.label, "breaker_open").inc()
                     return False
                 task = asyncio.create_task(
                     self._attempt(target, permit == 2, rec, req, ctx, streaming, left, slot))
@@ -233,8 +248,8 @@ class Router:
                 done, _ = await asyncio.wait(running, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
                 if not done:  # slower than usual: ask the next target too
                     may_hedge = False
-                    if self.allowance >= 1 and await start_next():
-                        self.allowance -= 1
+                    if self.allowance[scope] >= 1 and await start_next():
+                        self.allowance[scope] -= 1
                         tm.HEDGES.labels(route).inc()
                     continue
 
@@ -249,7 +264,7 @@ class Router:
                         raise error
                     losers = self._settle_race(running, won_t0)
                     if target.id != chain[0].id:
-                        tm.FAILOVERS.labels(route, target.id).inc()
+                        tm.FAILOVERS.labels(route, target.label).inc()
                     return target, attempts, task.result(), losers
         finally:
             for task in running:  # only on errors, a race that was won leaves this empty
@@ -269,7 +284,7 @@ class Router:
                 # Without this, hedging would hide a hanging provider from the breaker, because
                 # no call would ever live long enough to time out.
                 rec["outcome"] = "overtaken"
-                self.limits[target.id].record(None)
+                self.limits[target.key].record(None)
                 task.cancel()
                 self._later(self._report(target, False))
             else:
@@ -300,7 +315,7 @@ class Router:
             async for chunk in gen:
                 yield chunk
         except ProviderError:
-            tm.ATTEMPTS.labels(target.id, "broke_mid_stream").inc()
+            tm.ATTEMPTS.labels(target.label, "broke_mid_stream").inc()
             await self._report(target, False)
             raise
         finally:

@@ -21,6 +21,16 @@ class Target:
     model: str
     input_per_m: float
     output_per_m: float
+    scope: str = ""  # workspace id; workspaces never share breakers or limits
+
+    @property
+    def key(self) -> str:
+        return f"{self.scope}:{self.id}" if self.scope else self.id
+
+    @property
+    def label(self) -> str:
+        """For metrics. Users can type any model name, so workspaces share one label."""
+        return "workspace" if self.scope else self.id
 
     @property
     def id(self) -> str:
@@ -33,6 +43,17 @@ class Target:
 
 
 @dataclass(frozen=True)
+class Space:
+    """The routes one customer can use. The config file is one space, each workspace is another."""
+    id: str
+    routes: dict
+    hedge: frozenset = frozenset()
+    cache: frozenset = frozenset()
+    learn: frozenset = frozenset()
+    keep_text: bool = False
+
+
+@dataclass(frozen=True)
 class Team:
     name: str
     rpm: int
@@ -42,6 +63,17 @@ class Team:
     mask_personal_data: bool = False
     batch: bool = False
     max_tokens: int = 0  # 0 = no extra limit on answer length
+    space: Space = None
+    key_id: str = ""
+
+    @property
+    def owner(self) -> str:
+        """Who shares cached answers and learned scores: one team, or all keys of a workspace."""
+        return self.space.id or self.name
+
+    @property
+    def label(self) -> str:
+        return "workspace" if self.space.id else self.name
 
     @property
     def budget_micro(self) -> int:
@@ -122,6 +154,9 @@ def load(path: str) -> Config:
         if usable:
             routes[route] = usable
 
+    settings = Settings(**raw.get("settings", {}))
+    space = Space("", routes, frozenset(settings.hedge_routes), frozenset(settings.cache_routes),
+                  frozenset(settings.learn_routes))
     teams = {}
     for t in raw["teams"]:
         key = os.getenv(t["key_env"], "")
@@ -132,5 +167,5 @@ def load(path: str) -> Config:
             raise ValueError(f"team {t['name']}: same key as team {teams[digest].name}")
         teams[digest] = Team(t["name"], t["rpm"], t["tpm"], t["monthly_budget_usd"],
                              tuple(t.get("routes", ())), t.get("mask_personal_data", False),
-                             t.get("priority", "interactive") == "batch", t.get("max_tokens", 0))
-    return Config(Settings(**raw.get("settings", {})), routes, teams, skipped)
+                             t.get("priority", "interactive") == "batch", t.get("max_tokens", 0), space)
+    return Config(settings, routes, teams, skipped)

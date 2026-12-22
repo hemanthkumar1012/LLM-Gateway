@@ -49,6 +49,12 @@ class Store:
         return await self._budget_settle(
             keys=self._budget(team, month), args=[request_id, actual, BUDGET_TTL_S])
 
+    async def has_spending(self, team):
+        return await self.r.exists(self._budget(team, self.month())[0])
+
+    async def set_spending(self, team, amount):
+        await self.r.set(self._budget(team, self.month())[0], amount, nx=True, ex=BUDGET_TTL_S)
+
     async def usage(self, team):
         spent, holds, _ = self._budget(team, self.month())
         return int(await self.r.get(spent) or 0), int(await self.r.hget(holds, "_total") or 0)

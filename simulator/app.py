@@ -12,10 +12,13 @@ from .script import scripted_reply
 
 app = FastAPI()
 state: dict[str, dict] = {}
+MAX_PROVIDERS = 5000
 MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest")
 
 
 def get(name):
+    while len(state) > MAX_PROVIDERS:
+        state.pop(next(iter(state)))  # the oldest; it starts again as working
     return state.setdefault(name, {"mode": "ok", "latency_ms": 80, "calls": 0, "slow_every": 0, "last_prompt": "",
                                    "capacity": 0, "gate": None})
 
@@ -24,7 +27,7 @@ RESET_S = float(os.getenv("SIM_RESET_S", "0"))  # public demo: one visitor's bre
 
 
 def public(s):
-    if RESET_S and s["mode"] != "ok" and time.monotonic() - s.get("since", 0) > RESET_S:
+    if RESET_S and not s.get("private") and s["mode"] != "ok" and time.monotonic() - s.get("since", 0) > RESET_S:
         s["mode"] = "ok"
 
     return {k: v for k, v in s.items() if k not in ("gate", "since")}
@@ -40,7 +43,7 @@ async def control(name: str, req: Request):
     body = await req.json()
     if body.get("mode", "ok") not in MODES:
         return JSONResponse({"error": f"mode must be one of {MODES}"}, 400)
-    get(name).update({k: body[k] for k in ("mode", "latency_ms", "calls", "slow_every", "capacity") if k in body})
+    get(name).update({k: body[k] for k in ("mode", "latency_ms", "calls", "slow_every", "capacity", "private") if k in body})
     get(name)["since"] = time.monotonic()
     if "capacity" in body:  # only this many calls are worked on at once, the rest queue inside
         get(name)["gate"] = asyncio.Semaphore(body["capacity"]) if body["capacity"] else None
@@ -68,7 +71,7 @@ async def chat(name: str, req: Request):
     async with s["gate"] or contextlib.nullcontext():
         await asyncio.sleep(s["latency_ms"] / 1000)
     prompt = body["messages"][-1]["content"]
-    answer = scripted_reply(body["messages"]) or f"This is a simulated answer from {name}. You asked: {prompt[:300]}"
+    answer = scripted_reply(body["messages"]) or f"This is a simulated answer from {name.split("-")[-1]}. You asked: {prompt[:300]}"
     words = answer.split(" ")
     usage = {"prompt_tokens": sum(len(m["content"]) for m in body["messages"]) // 4 + 1,
              "completion_tokens": len(words)}
