@@ -66,7 +66,8 @@ nav a:hover { text-decoration: underline; }
 .terminals strong { font-size: 1.25rem; font-weight: 800; line-height: 1.2; }
 .terminals .note { font-size: 0.88rem; line-height: 1.3; }
 .terminals select { margin: 5px 0 3px; }
-.terminals .state { font-size: 0.88rem; font-weight: 600; color: #075c37; }
+.terminals .state { font-size: 0.88rem; font-weight: 600; color: var(--muted); }
+.terminals .state.closed { color: #075c37; }
 .terminals .state.open { color: #9c1b13; }
 .terminals .state.half_open { color: #6d4a00; }
 
