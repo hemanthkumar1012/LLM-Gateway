@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Literal
 
 import httpx
+import orjson
 from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -23,6 +24,7 @@ from redis.exceptions import RedisError
 from . import config as cfg, telemetry as tm
 from .activity import Activity
 from .cache import Cache
+from .http import Http
 from .learner import KINDS, Learner, kind_of, owner_scores
 from .limiter import BATCH, INTERACTIVE
 from .privacy import Masker, StreamRestorer
@@ -38,6 +40,14 @@ from .website import Website
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("gateway")
+
+
+class Json(Response):
+    """An answer. orjson is several times faster than the standard library."""
+    media_type = "application/json"
+
+    def render(self, content):
+        return orjson.dumps(content)
 
 
 class ApiError(Exception):
@@ -79,19 +89,19 @@ class Ledger:
             raise ApiError(400, "request_too_large",
                            f"needs up to {self.est_tokens} tokens but the team limit is {team.tpm} per minute")
         try:
-            ok, wait, left = await self.store.take(team, self.est_tokens)
-            if not ok:
+            verdict, *numbers = await self.store.open(team, self.month, self.id, self.est_tokens, self.est_cost, self.hold_s)
+            if verdict == 0:
+                wait, left = numbers[0] / 1000, numbers[1]
                 tm.REJECTED.labels(team.label, "rate_limit").inc()
                 raise ApiError(429, "rate_limit_exceeded", f"team limit reached, try again in {wait:.1f}s",
                                {"retry-after": str(int(wait) + 1), "x-ratelimit-remaining-requests": str(left)})
-            ok, spent, held = await self.store.reserve(team, self.month, self.id, self.est_cost, self.hold_s)
-            if not ok:
-                await self.store.adjust_tokens(team, self.est_tokens)
+            if verdict == 2:
+                spent, held = numbers
                 tm.REJECTED.labels(team.label, "budget").inc()
                 raise ApiError(402, "budget_exceeded", "this request could cross the team's monthly budget",
                                spent_usd=spent / 1e6, held_usd=held / 1e6, limit_usd=team.monthly_budget_usd)
             self.active = True
-            return left
+            return numbers[0]
         except RedisError as e:
             tm.REDIS_ERRORS.labels("limits").inc()
             if fail_open:
@@ -119,8 +129,7 @@ class Ledger:
         if not self.active:
             return
         try:
-            await self.store.settle(self.team, self.month, self.id, cost)
-            await self.store.adjust_tokens(self.team, self.est_tokens - tokens_in - tokens_out)
+            await self.store.close(self.team, self.month, self.id, self.est_tokens - tokens_in - tokens_out, cost)
         except RedisError:
             tm.REDIS_ERRORS.labels("settle").inc()
             log.error("could not settle request %s: team=%s cost_micro_usd=%s", self.id, self.team.name, cost)
@@ -151,20 +160,17 @@ def create_app() -> FastAPI:
         tracing = tm.setup_tracing()
         redis = Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"), decode_responses=True,
                                socket_timeout=2, socket_connect_timeout=2)
-        # Drop idle connections before servers do (often after 5 s). Otherwise a request can be
-        # sent on a connection that is just being closed, and looks like a provider failure.
-        limits = httpx.Limits(max_connections=500, max_keepalive_connections=100, keepalive_expiry=4)
-        timeout = httpx.Timeout(s.attempt_timeout_s, connect=3)
-        async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
+        http = Http(s.attempt_timeout_s)  # for providers
+        async with httpx.AsyncClient(timeout=10) as client:
             app.state.store = Store(redis, s)
-            app.state.router = Router(client, app.state.store, s)
+            app.state.router = Router(http, app.state.store, s)
             app.state.cache = Cache(app.state.store, s.cache_ttl_s, s.attempt_timeout_s + 5)
             app.state.learner = Learner(app.state.store, s)
             app.state.signatures = Signatures(redis)
             app.state.activity = Activity(redis)
             app.state.client = client
             if service_wanted:
-                service = Service(app.state.store, client, ask, ApiError)
+                service = Service(app.state.store, client, http, ask, ApiError)
                 await service.start()
                 app.state.service, app.state.answer, app.state.vote = service, answer, vote
                 app.state.router.on_open = line_closed
@@ -176,6 +182,7 @@ def create_app() -> FastAPI:
                 await service.stop()
             if left := background | app.state.router.background:
                 await asyncio.wait(left, timeout=5)
+        await http.close()
         await redis.aclose()
         if tracing:
             tracing.shutdown()
@@ -227,7 +234,7 @@ def create_app() -> FastAPI:
     async def ask(team, body):
         """For the console's own work, such as replays: a request without a network round trip."""
         response = await answer(body, SimpleNamespace(headers={}), team)
-        return json.loads(response.body)
+        return orjson.loads(response.body)
 
     async def answer(body, request, team):
         t0 = time.monotonic()
@@ -460,7 +467,7 @@ def create_app() -> FastAPI:
             await asyncio.shield(ledger.close(target, tin, tout, losers))
             await remember(key, target, result, result.text, tin, tout)
             finish("ok", target, attempts, (tin, tout), losers, written)
-            return JSONResponse({**base, "object": "chat.completion",
+            return Json({**base, "object": "chat.completion",
                                  "choices": [{"index": 0, "finish_reason": result.finish, "message": {
                                      "role": "assistant", "content": restored(result.text) if result.text or not result.tool_calls else None,
                                      **({"tool_calls": open_calls(result.tool_calls)} if result.tool_calls else {})}}],

@@ -111,10 +111,10 @@ async def test_hold_of_a_crashed_gateway_expires(api, stack):
     port = stack["redis"].connection_pool.connection_kwargs["port"]
     s = Store(Redis(port=port, decode_responses=True), Settings())
     t = Team("crash", 10, 10, 1.0)
-    assert (await s.reserve(t, "m", "a", 900_000, 0.2))[0]
-    assert not (await s.reserve(t, "m", "b", 900_000, 5))[0]
+    assert (await s.open(t, "m", "a", 1, 900_000, 0.2))[0] == 1
+    assert await s.open(t, "m", "b", 1, 900_000, 5) == [2, 0, 900_000]
     await asyncio.sleep(0.3)
-    assert await s.reserve(t, "m", "c", 900_000, 5) == (True, 0, 900_000)
+    assert await s.open(t, "m", "c", 1, 900_000, 5) == [1, 8]  # a refused request is not counted
     await s.r.aclose()
 
 
@@ -171,7 +171,7 @@ async def test_a_free_model_gives_its_hold_back(stack, api):
     from gateway.store import Store
     redis = Redis.from_url(stack["redis_url"], decode_responses=True)
     store, team = Store(redis, Settings()), Team("free", 10, 1000, 5)
-    await store.reserve(team, "2026-12", "one", 0, 60)
-    await store.settle(team, "2026-12", "one", 0)
+    await store.open(team, "2026-12", "one", 10, 0, 60)
+    await store.close(team, "2026-12", "one", 0, 0)
     assert await redis.hgetall("budget:{free}:2026-12:holds") == {"_total": "0"}
     await redis.aclose()

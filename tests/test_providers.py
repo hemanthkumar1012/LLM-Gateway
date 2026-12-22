@@ -1,7 +1,8 @@
 """Gemini and Anthropic adapters against replies shaped like their public API documentation."""
 import json
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
 
-import httpx
 import pytest
 
 from gateway import providers
@@ -18,11 +19,24 @@ def target(kind):
 
 
 def client(status, body, seen=None):
-    def handler(request):
-        if seen is not None:
-            seen.append(request)
-        return httpx.Response(status, text=body if isinstance(body, str) else json.dumps(body))
-    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    """Stands in for gateway.http.Http and answers with one fixed reply."""
+    class Reply:
+        status_code, headers = status, {}
+
+        async def read(self):
+            return (body if isinstance(body, str) else json.dumps(body)).encode()
+
+        async def lines(self):
+            for line in (await self.read()).split(b"\n"):
+                yield line
+
+    class Fake:
+        @asynccontextmanager
+        async def send(self, url, headers, sent):
+            if seen is not None:
+                seen.append(SimpleNamespace(url=url, headers=headers, content=json.dumps(sent)))
+            yield Reply()
+    return Fake()
 
 
 async def test_gemini_request_and_thinking_tokens():

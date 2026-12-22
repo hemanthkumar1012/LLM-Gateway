@@ -2,4 +2,3 @@
 -r requirements-agent.txt
 pytest
 pytest-asyncio==1.5.0
-aiohttp

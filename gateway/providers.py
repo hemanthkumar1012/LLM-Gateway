@@ -5,7 +5,9 @@ import re
 import uuid
 from dataclasses import dataclass, field
 
-import httpx
+import orjson
+
+from .http import NetworkProblem
 
 
 class ProviderError(Exception):
@@ -281,11 +283,6 @@ def sort_error(resp, body: str) -> ProviderError:
     return ProviderError("bad_request", short, failover=False)
 
 
-def _network(e) -> ProviderError:
-    return ProviderError("timeout" if isinstance(e, httpx.TimeoutException) else "network",
-                         type(e).__name__)
-
-
 def _for_shape(error, req):
     """Providers accept different parts of JSON schema, so one may refuse what another can do."""
     if error.kind == "bad_request" and ("tools" in req or "response_format" in req):
@@ -293,17 +290,18 @@ def _for_shape(error, req):
     return error
 
 
-async def complete(client, target, req) -> Chunk:
+async def complete(http, target, req) -> Chunk:
     ad = ADAPTERS[target.provider.type]
     url, headers, body = ad.build(target.provider, target.model, req, False)
     try:
-        resp = await client.post(url, headers=headers, json=body)
-    except httpx.HTTPError as e:
-        raise _network(e) from e
+        async with http.send(url, headers, body) as resp:
+            raw = await resp.read()
+    except NetworkProblem as e:
+        raise ProviderError(e.kind, str(e)) from e
     if resp.status_code != 200:
-        raise _for_shape(sort_error(resp, resp.text), req)
+        raise _for_shape(sort_error(resp, raw.decode(errors="replace")), req)
     try:
-        out = CallBuilder().add(ad.read(resp.json()))
+        out = CallBuilder().add(ad.read(orjson.loads(raw)))
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise ProviderError("bad_reply", "provider sent an unreadable reply") from e
     if not out.finish:
@@ -311,28 +309,28 @@ async def complete(client, target, req) -> Chunk:
     return out
 
 
-async def stream(client, target, req):
+async def stream(http, target, req):
     ad = ADAPTERS[target.provider.type]
     url, headers, body = ad.build(target.provider, target.model, req, True)
     finished, calls = False, CallBuilder()
     try:
-        async with client.stream("POST", url, headers=headers, json=body) as resp:
+        async with http.send(url, headers, body) as resp:
             if resp.status_code != 200:
-                raise _for_shape(sort_error(resp, (await resp.aread()).decode(errors="replace")), req)
-            async for line in resp.aiter_lines():
-                if not line.startswith("data:"):
+                raise _for_shape(sort_error(resp, (await resp.read()).decode(errors="replace")), req)
+            async for line in resp.lines():
+                if not line.startswith(b"data:"):
                     continue
                 data = line[5:].strip()
-                if not data or data == "[DONE]":
+                if not data or data == b"[DONE]":
                     continue
-                event = json.loads(data)
+                event = orjson.loads(data)
                 if "error" in event:
                     raise ProviderError("stream_error", str(event["error"])[:300])
                 chunk = calls.add(ad.read(event))
                 finished = finished or bool(chunk.finish)
                 yield chunk
-    except httpx.HTTPError as e:
-        raise _network(e) from e
+    except NetworkProblem as e:
+        raise ProviderError(e.kind, str(e)) from e
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise ProviderError("bad_reply", "provider sent an unreadable stream") from e
     if not finished:  # a clean socket close is not proof that the answer is complete

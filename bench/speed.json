@@ -1,0 +1,1 @@
+{"before": {"cpu_ms_per_request": 3.86, "requests_per_second_per_core": 259}, "after": {"cpu_ms_per_request": 0.96, "requests_per_second_per_core": 1042}}

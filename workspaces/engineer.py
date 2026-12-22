@@ -250,7 +250,7 @@ class Engineer:
         target, t0 = Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id), time.monotonic()
         try:
             async with asyncio.timeout(6):
-                await providers.complete(self.s.client, target, PROBE)
+                await providers.complete(self.s.http, target, PROBE)
             why = None
         except TimeoutError:
             why = WHY["timeout"]
