@@ -331,6 +331,7 @@ fieldset input { width: 84px !important; padding: 5px 8px 3px !important; }
 .facts .stop.good { color: var(--good-text); }
 .reply .vote { margin-top: 10px; }
 .requests td { white-space: nowrap; }
+.requests td:first-child, .requests td:nth-child(3) { white-space: normal; }
 .requests .bad { color: var(--bad-text); font-weight: 600; }
 .link { padding: 0; border: 0; background: none; color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 dialog { width: min(760px, 100vw); max-width: none; height: 100dvh; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--white); color: var(--ink); }
