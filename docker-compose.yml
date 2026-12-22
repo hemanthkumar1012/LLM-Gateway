@@ -10,7 +10,7 @@ services:
       SIM_BETA_URL: http://simulator:9000/beta
       SIM_GAMMA_URL: http://simulator:9000/gamma
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
-    volumes: ["./config.yaml:/app/config.yaml:ro"]
+    volumes: ["./config.yaml:/app/config.yaml:ro", "workspaces:/data"]
     depends_on: [redis, simulator]
   simulator:
     build: .
@@ -37,3 +37,4 @@ services:
     ports: ["127.0.0.1:16686:16686"]
 volumes:
   redis:
+  workspaces:

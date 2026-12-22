@@ -1,10 +1,13 @@
 """Tables for workspaces. Postgres when DATABASE_URL is set, otherwise a local SQLite file."""
+import asyncio
 import os
+import random
 import time
 import uuid
 
-from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, MetaData, String, Table, Text, event
+from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, MetaData, String, Table, Text, event, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.schema import CreateSchema
 
@@ -106,7 +109,6 @@ def make_engine():
         @event.listens_for(engine.sync_engine, "connect")
         def setup(connection, _):
             connection.execute("PRAGMA foreign_keys=ON")
-            connection.execute("PRAGMA journal_mode=WAL")
         return engine
     url = make_url(raw).set(drivername="postgresql+asyncpg")
     ssl = url.query.get("sslmode", "prefer")
@@ -120,7 +122,21 @@ def make_engine():
 
 
 async def create_tables(engine):
-    async with engine.begin() as c:
-        if engine.dialect.name == "postgresql":
+    """Several gateways may start together, so only one at a time looks for missing tables."""
+    if engine.dialect.name == "postgresql":
+        async with engine.begin() as c:
+            await c.execute(text("SELECT pg_advisory_xact_lock(hashtext('llm_gateway tables'))"))
             await c.execute(CreateSchema(SCHEMA, if_not_exists=True))
-        await c.run_sync(meta.create_all)
+            await c.run_sync(meta.create_all)
+        return
+    for attempt in range(20):
+        try:
+            async with engine.connect() as c:
+                await c.exec_driver_sql("PRAGMA journal_mode=WAL")  # stays on for this file
+            async with engine.begin() as c:
+                await c.run_sync(meta.create_all)
+            return
+        except OperationalError:  # another gateway is creating the same tables right now
+            if attempt == 19:
+                raise
+            await asyncio.sleep(0.1 + random.random() / 5)

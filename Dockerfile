@@ -16,7 +16,8 @@ COPY workspaces workspaces
 COPY simulator simulator
 COPY --from=website /app/web/dist web/dist
 COPY config.yaml .
-RUN useradd -r app
+RUN useradd -r app && mkdir /data && chown app /data
+ENV SQLITE_PATH=/data/workspaces.db
 USER app
 EXPOSE 8000
 CMD ["uvicorn", "--factory", "gateway.main:create_app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--timeout-keep-alive", "75"]
