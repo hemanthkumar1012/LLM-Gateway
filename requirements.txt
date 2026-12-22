@@ -1,0 +1,8 @@
+fastapi==0.168.4
+uvicorn[standard]
+httpx==0.29.0
+redis==8.2.1
+PyYAML
+prometheus-client==0.27.0
+opentelemetry-sdk==1.46.2
+opentelemetry-exporter-otlp-proto-http==1.46.2

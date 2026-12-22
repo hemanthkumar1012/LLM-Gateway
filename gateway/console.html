@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Gateway console</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#17211d;--dim:#5a6862;--line:#d5dcd8;--ok:#0b7a4b;--bad:#b3261e;--wait:#8a5a00;--accent:#134e3a}
+@media(prefers-color-scheme:dark){:root{--bg:#101513;--card:#18201d;--ink:#e6ece9;--dim:#9aa8a2;--line:#2c3833;--ok:#4cc38a;--bad:#ff8a80;--wait:#e8b04a;--accent:#2f8f6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:24px 16px 48px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 12px}
+.top{display:flex;gap:12px 20px;flex-wrap:wrap;align-items:end;justify-content:space-between;margin-bottom:20px}
+.keys{display:flex;gap:12px;flex-wrap:wrap}
+label{font-size:13px;color:var(--dim);display:block}
+input,textarea,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{width:100%;min-height:76px;resize:vertical;display:block;margin-top:4px}
+button{cursor:pointer}button.go{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}
+.col{display:grid;gap:16px;min-width:0}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:12px}
+#answer{white-space:pre-wrap;overflow-wrap:anywhere;min-height:72px;margin:0}
+.hop,.item{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.hop:first-child,.item:first-child{border-top:0}
+.id{font-family:ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.wait{color:var(--wait)}.dim{color:var(--dim)}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ok)}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body><main>
+<div class="top">
+  <div><h1>LLM Gateway</h1><span class="dim" id="conn">Connecting</span></div>
+  <div class="keys">
+    <label>Team key<br><input id="team" type="password" autocomplete="off" value="demo-search"></label>
+    <label>Admin key<br><input id="admin" type="password" autocomplete="off" value="demo-admin"></label>
+  </div>
+</div>
+<div class="grid">
+  <div class="col">
+    <section>
+      <label>Prompt<textarea id="prompt">Explain what a circuit breaker does, in two lines.</textarea></label>
+      <div class="row">
+        <label>Route<br><select id="route"></select></label>
+        <button class="go" id="send">Send</button>
+        <button id="burst">Send 30 at once</button>
+        <button id="private">Use private data example</button>
+        <label style="align-self:center;color:inherit"><input type="checkbox" id="cache"> Use cache</label>
+      </div>
+    </section>
+    <section><h2>Answer</h2><p id="answer" class="dim">Send a prompt to see the answer here.</p>
+      <div class="row" id="vote" hidden><button id="good">Good answer</button><button id="poor">Poor answer</button><span class="dim" id="voted" role="status"></span></div></section>
+    <section><h2>Path this request took</h2><div id="path" class="dim">Each provider tried is listed here in order.</div></section>
+  </div>
+  <div class="col">
+    <section><h2>Providers</h2><div id="targets"></div></section>
+    <section id="simbox" hidden><h2>Break a simulated provider</h2><div id="sims"></div></section>
+    <section id="learnbox" hidden><h2>What the router has learned</h2><div id="learned"></div></section>
+    <section><h2>Team budgets this month</h2><div id="teams"></div></section>
+  </div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), auth=k=>({authorization:'Bearer '+$(k).value,'content-type':'application/json'});
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const LABEL={ok:'answered',busy:'full',breaker_open:'skipped, breaker open',overtaken:'too slow, overtaken',still_checking:'still checking',cancelled:'not needed',timeout:'no answer in time',rate_limited:'rate limited',cut_off:'stopped part-way',auth:'key rejected'};
+const usd=x=>'$'+x.toFixed(x>0&&x<.01?6:2);
+
+function row(id,cls,text){const r=el('div','item');r.append(el('span','id',id),el('span',cls+' num',text));return r}
+function showPath(list){$('path').className='';$('path').replaceChildren(...list.map(a=>{
+  const c=a.outcome==='ok'?'ok':a.outcome==='breaker_open'?'wait':'bad';
+  return row(a.target,c,(LABEL[a.outcome]||a.outcome)+(a.outcome==='breaker_open'?'':', '+a.ms+' ms'))}))}
+function fail(e){$('answer').className='bad';$('answer').textContent=e.message;if(e.attempts)showPath(e.attempts)}
+
+let lastId=null,learnRoutes=[];
+async function vote(good){
+  $('good').disabled=$('poor').disabled=true;
+  try{const r=await fetch('/v1/feedback',{method:'POST',headers:auth('team'),body:JSON.stringify({id:lastId,good})});
+    $('voted').textContent=r.ok?'Saved. Future choices will use it.':(await r.json()).error.message}
+  catch{$('voted').textContent='Not saved. The gateway did not respond.'}
+  refresh();
+}
+async function send(){
+  $('vote').hidden=true;$('voted').textContent='';const teach=learnRoutes.includes($('route').value);
+  $('send').disabled=true;$('answer').className='';$('answer').textContent='';$('path').replaceChildren();
+  try{
+    const r=await fetch('/v1/chat/completions',{method:'POST',headers:{...auth('team'),'cache-control':$('cache').checked?'max-age=300':'no-cache'},body:JSON.stringify({model:$('route').value,stream:true,messages:[{role:'user',content:$('prompt').value}]})});
+    if(!r.ok)return fail((await r.json()).error);
+    const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf='';
+    for(;;){const{value,done}=await rd.read();if(done)break;buf+=value;let i;
+      while((i=buf.indexOf('\n\n'))>=0){const d=buf.slice(6,i);buf=buf.slice(i+2);if(d==='[DONE]')continue;
+        const e=JSON.parse(d);lastId=e.id||lastId;if(e.error){$('answer').append(el('span','bad','\n['+e.error.message+']'));continue}
+        if(e.gateway?.attempts){showPath(e.gateway.attempts);const m=Object.entries(e.gateway.masked||{});if(m.length)$('path').append(row('Hidden from provider','ok',m.map(([k,v])=>v+' '+k).join(', ')))}
+        $('answer').append(e.choices?.[0]?.delta?.content||'');
+        if(e.gateway&&'cost_usd'in e.gateway){$('path').append(row('Cost','',usd(e.gateway.cost_usd)));if(teach){$('vote').hidden=false;$('good').disabled=$('poor').disabled=false}}}}
+  }catch(e){fail({message:'The gateway did not respond. Check that it is running.'})}
+  finally{$('send').disabled=false;refresh()}
+}
+async function burst(){
+  $('burst').disabled=true;const n={};
+  await Promise.all(Array.from({length:30},async()=>{let k;try{
+    const r=await fetch('/v1/chat/completions',{method:'POST',headers:{...auth('team'),'cache-control':$('cache').checked?'max-age=300':'no-cache'},body:JSON.stringify({model:$('route').value,messages:[{role:'user',content:$('prompt').value}]})});
+    const d=await r.json();k=r.ok?'answered by '+d.model:d.error.message.replace(/, try again.*/,'')}catch{k='no response'}n[k]=(n[k]||0)+1}));
+  $('answer').className='';$('answer').textContent=Object.entries(n).map(([k,v])=>v+' '+k).join('\n');
+  $('path').className='dim';$('path').textContent='Shown for single requests only.';
+  $('burst').disabled=false;refresh();
+}
+let simsReady=false;
+async function refresh(){
+  try{
+    const r=await fetch('/admin/status',{headers:auth('admin')});
+    if(!r.ok){$('conn').textContent=(await r.json()).error.message;$('conn').className='bad';return}
+    const d=await r.json();$('conn').textContent='Connected';$('conn').className='ok';
+    const s=$('route'),names=Object.keys(d.routes);
+    if([...s.options].map(o=>o.value).join()!==names.join())s.replaceChildren(...names.map(n=>new Option(n,n)));
+    $('targets').replaceChildren(...d.targets.map(t=>row(t.id,{closed:'ok',half_open:'wait',open:'bad'}[t.breaker],{closed:'healthy',half_open:'testing recovery',open:'breaker open'}[t.breaker]+(t.limit?', '+t.in_use+' of '+t.limit+' places used':''))));
+    $('teams').replaceChildren(...d.teams.map(t=>{const w=el('div','item');w.style.display='block';
+      const line=el('div');line.style.cssText='display:flex;justify-content:space-between;gap:12px';
+      line.append(el('span','',t.name),el('span','num dim',usd(t.spent_usd)+' of '+usd(t.limit_usd)));
+      const b=el('div','bar'),i=el('i');i.style.width=Math.min(100,100*t.spent_usd/t.limit_usd)+'%';b.append(i);w.append(line,b);return w}));
+    learnRoutes=d.learn_routes;
+    if(learnRoutes.length){$('learnbox').hidden=false;
+      const l=await(await fetch('/admin/learned',{headers:auth('admin')})).json();
+      $('learned').replaceChildren(...(l.length?l.map(x=>row(x.kind+': '+x.target,x.good_share>=.85?'ok':'bad',Math.round(x.good_share*100)+'% good, '+Math.round(x.votes)+(Math.round(x.votes)===1?' vote':' votes'))):[el('span','dim','No votes yet. Choose route demo-auto, send a prompt and rate the answer.')]))}
+    if(d.demo&&!simsReady){simsReady=true;$('simbox').hidden=false;
+      const st=await(await fetch('/admin/simulator',{headers:auth('admin')})).json();
+      $('sims').replaceChildren(...['alpha','beta','gamma'].map(n=>{const w=el('div','item'),q=el('select');w.style.alignItems='center';
+        q.setAttribute('aria-label','State of '+n);
+        for(const[v,t]of[['ok','Working'],['error','Down (503)'],['slow','Slow (1.5 s)'],['hang','Hanging'],['ratelimit','Rate limited'],['cut','Cuts off mid-answer']])q.add(new Option(t,v));
+        q.value=st[n]?.mode||'ok';
+        q.onchange=()=>fetch('/admin/simulator/'+n,{method:'POST',headers:auth('admin'),body:JSON.stringify({mode:q.value})}).then(refresh);
+        w.append(el('span','id','sim-'+n),q);return w}))}
+  }catch{$('conn').textContent='Gateway not reachable';$('conn').className='bad'}
+}
+$('private').onclick=()=>{$('team').value='demo-support';$('prompt').value='Write to ravi@example.in. My Aadhaar is 2345 6789 0124 and my phone is +91 98765 43210.'};
+$('good').onclick=()=>vote(true);$('poor').onclick=()=>vote(false);
+$('send').onclick=send;$('burst').onclick=burst;$('admin').onchange=refresh;refresh();setInterval(refresh,2000);
+</script>
+</body></html>

@@ -1,0 +1,144 @@
+# LLM Gateway with smart fallbacks
+
+[![tests](https://github.com/hemanthkumar1012/LLM-Gateway/actions/workflows/test.yml/badge.svg)](https://github.com/hemanthkumar1012/LLM-Gateway/actions/workflows/test.yml)
+
+One address for every LLM call. It gives each team a budget and a rate limit, moves requests to a backup when a provider fails or is slow, hides personal data, answers repeated questions from a cache, learns which cheaper model is good enough, and protects live users when providers are full. It speaks the OpenAI chat format, so existing OpenAI client code works by changing the base URL.
+
+```
+app ──> gateway ──> 1. gemini-3.8-flash
+          │         2. gemini-3.5-flash-lite
+          │         3. Ollama (local)
+        Redis: rate limits, budgets, breaker state (shared by all gateway copies)
+        Prometheus + Grafana: metrics      OpenTelemetry + Jaeger: traces
+```
+
+## Measured results
+
+Providers are simulated (80 ms each) and everything ran on one 2-core machine. Raw numbers are in `bench/*.json`; run it yourself with `python bench/run.py`.
+
+**Outage.** 50 requests a second. The main provider hangs for 10 seconds. Figures are for those 10 seconds.
+
+| | Answered | Slower than 1 s | 99th percentile |
+|---|---|---|---|
+| One provider, no backup | 0.2% | – | – |
+| Backup only | 100% | 99.8% | 2103 ms |
+| Backup + circuit breaker and call limits | 100% | 5.8% | 2090 ms |
+| **All of these + hedging** | **100%** | **0%** | **211 ms** |
+
+**Slow tail.** The provider is healthy, but 1 answer in 25 takes 1.5 s longer. Hedging cuts the 99th percentile from 1588 ms to 212 ms and makes 4% more provider calls.
+
+**Cache.** 200 identical requests at the same moment make 1 provider call, not 200.
+
+**Learning router.** 6000 requests of four kinds go to three simulated models. The gateway sees only votes, and only on 30% of answers. After the first 1000 requests:
+
+| | Good answers | Cost per 1000 requests |
+|---|---|---|
+| Always the strongest model | 97.0% | $0.111 |
+| Always the cheapest model | 70.1% | $0.006 |
+| **Learned** | **94.5%** | **$0.044 (60% less)** |
+
+Then the cheapest model silently gets worse at chat. Quality drops to 83% over the next 500 requests, and is back at 94.5% after that. (`python bench/learning.py`)
+
+**Overload.** One provider that can do 100 calls a second is asked for 150: 50 from live users and 100 from background jobs. (`python bench/overload.py`)
+
+| | Live users answered | Batch answered | Answers per second |
+|---|---|---|---|
+| No protection | 0% | 0% | 0 |
+| Circuit breaker only | 30.4% | 30.4% | 46 |
+| **Breaker + overload control** | **100%** | **52.3%** | **102** |
+
+Without protection nobody gets an answer, although the provider is busy the whole time: every reply arrives after its caller has given up.
+
+The gateway itself adds about 4.4 ms to a request (median).
+
+## Run it
+
+```bash
+cp .env.example .env          # add GEMINI_API_KEY for real answers
+docker compose up --build
+```
+
+| Page | Address |
+|---|---|
+| Console | http://localhost:8000 |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+| Traces (Jaeger) | http://localhost:16686 |
+
+Without Docker: start Redis, run `pip install -r requirements.txt`, then `./run_local.sh`.
+
+Without any API key the `demo` route works with simulated providers. With `GEMINI_API_KEY` set, a `smart` route appears.
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="demo-search")
+client.chat.completions.create(model="smart", messages=[{"role": "user", "content": "Hello"}])
+```
+
+**Demo:** open the console, choose route `demo`, set alpha to "Hanging" and press Send. Beta overtakes it. Send a few more: the breaker opens and alpha is skipped at once. "Use private data example" shows what is hidden from the provider.
+
+## How it works, and why
+
+**Budgets use hold and settle.** Checking "is there money left?" and adding the cost afterwards fails when 200 requests arrive together, because all of them see the same balance. Here each request first holds its estimated worst-case cost in one atomic Redis step. After the answer, the hold is replaced by the real cost. If a gateway crashes, its holds expire.
+
+**Two token buckets per team.** One counts requests and one counts tokens. A single Lua script checks both, so either both are charged or neither is. It uses the Redis clock, so gateway copies with different clocks agree.
+
+**The circuit breaker is shared.** When one gateway finds that a provider is down, every copy stops calling it. After 5 seconds exactly one request tests it. The first version doubled the wait after each failed test. The load test showed this only delayed recovery, so the wait is now constant.
+
+The breaker judges the last 20 calls, not the last 10 seconds. In a time window, hundreds of old successes can hide a provider that has just died.
+
+**Hedging.** If the first provider takes longer than 1.5 × its usual 90th percentile, the next one is asked too, and the first answer wins. Three details matter:
+- *Hedging can blind the breaker.* The slow call is cancelled before it can time out, so a dead provider would never be counted as failing. An overtaken call is therefore reported as a failure.
+- *A recovery probe is never cancelled*, even if it loses. Otherwise a provider that came back a little slower would stay blocked for ever.
+- *Hedges cost money.* The budget holds enough for two calls, the loser's prompt is charged, and hedges are capped at 10% of requests over time, with a burst of 50.
+
+**Personal data.** Emails, phone numbers, PAN, Aadhaar and card numbers become markers such as `[EMAIL_1]` before the prompt leaves, and are put back in the answer. Aadhaar and card numbers are checked by their checksum, so an order number is left alone. In a stream a marker can arrive in pieces, so an unfinished one is held back. Turn it on per team with `mask_personal_data`.
+
+**Cache.** Only exact repeats match, separately for each team. When identical requests arrive together, one does the work and the rest wait, even across gateway copies. If that one fails, the others go on their own instead of failing one after another. The cache holds masked text, so two people asking the same question about different email addresses share one answer, and each sees their own address.
+
+**Learning router.** A route in `learn_routes` lists models from most trusted to least. Callers send `POST /v1/feedback {"id": "...", "good": true}` after an answer. For each team and kind of task (code, maths, rewrite, chat) the gateway keeps good and bad counts per model and uses Thompson sampling: it draws one plausible quality for each model and picks the cheapest one above `quality_floor`. A model with few votes gets wide draws, so it is still tried sometimes. Old votes fade, so a model that changes is noticed. Without any votes, most traffic stays on the trusted model.
+
+**Overload control.** The gateway learns how many calls each provider can take at once, the way TCP does: up slowly when all goes well, down quickly on slowness or losses. When a provider is full, the request tries the next one, then waits up to a second. Live teams go first, and batch teams can use at most 75% of the places.
+- *A long answer is not overload.* Time is judged against the number of tokens, or by the first token for streams, and by the median, so a few slow answers change nothing.
+- *A place must never leak.* If a caller vanishes before reading a stream, its place is still returned. There are tests for this, because a leak would slowly stop the whole gateway.
+
+**Not every error causes a fallback.** Timeouts, 5xx, 429 and bad credentials do. A 400 does not, because the request itself is wrong. Gemini returns 400 for an invalid API key, so that case is recognised separately.
+
+**Streaming falls back only before the first word.** After that the user has already seen text, and a second model would write a different answer. The gateway sends a clear error instead. A stream that closes without a finish reason is treated as cut off, not as complete.
+
+**If Redis is down, requests are refused** (`on_redis_failure: closed`), because spending cannot be checked. Set it to `open` if staying available matters more.
+
+## Tests
+
+`pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
+
+48 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, and that a client leaving mid-stream is still charged.
+
+## Known limits
+
+- Text chat only. Tools and images are refused with a clear error, not silently dropped.
+- Holds use an estimate of input tokens (bytes ÷ 3). A prompt with unusually dense tokens can go slightly past a budget.
+- A provider may still charge for a call that timed out here. That cost is not counted.
+- OpenAI and Anthropic adapters are included but have been tested only against sample replies.
+- Masking finds patterns, not meaning. Names, addresses and numbers written in words are not hidden.
+- Hedge timing is learned from recent answers whatever their length, so a route that mixes very short and very long answers will hedge more than it needs to.
+- Learning needs votes. The kind of task is guessed from English keywords; send `x-gateway-task` for other languages or to be exact.
+- Votes are trusted as they are. A team that votes badly harms only its own routing.
+- Concurrency limits are learned by each gateway copy separately.
+- Cached answers do not count towards the rate limit.
+- Prices in `config.yaml` are typed by hand and must be updated when providers change them.
+
+## Files
+
+| Path | What it does |
+|---|---|
+| `gateway/main.py` | API, holding and settling money, streaming |
+| `gateway/router.py` | Failover and hedging |
+| `gateway/privacy.py` | Hides and restores personal data |
+| `gateway/cache.py` | Shared cache |
+| `gateway/learner.py` | Learns which model is good enough |
+| `gateway/limiter.py` | Overload control and priorities |
+| `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
+| `gateway/lua/` | Atomic Redis scripts |
+| `simulator/` | Fake providers that can be broken on purpose |
+| `bench/` | Load tests |

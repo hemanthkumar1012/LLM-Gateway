@@ -1,0 +1,180 @@
+{
+  "requests": 6000,
+  "vote_share": 0.3,
+  "results": {
+    "learned": {
+      "learning (first 1000)": {
+        "good_pct": 93.6,
+        "usd_per_1000": 0.0522
+      },
+      "settled": {
+        "good_pct": 94.5,
+        "usd_per_1000": 0.0439
+      },
+      "just after the change (500)": {
+        "good_pct": 83.0,
+        "usd_per_1000": 0.0461
+      },
+      "settled again": {
+        "good_pct": 94.5,
+        "usd_per_1000": 0.056
+      }
+    },
+    "always strong": {
+      "learning (first 1000)": {
+        "good_pct": 97.1,
+        "usd_per_1000": 0.1112
+      },
+      "settled": {
+        "good_pct": 97.0,
+        "usd_per_1000": 0.1112
+      },
+      "just after the change (500)": {
+        "good_pct": 97.8,
+        "usd_per_1000": 0.1114
+      },
+      "settled again": {
+        "good_pct": 97.3,
+        "usd_per_1000": 0.1111
+      }
+    },
+    "always small": {
+      "learning (first 1000)": {
+        "good_pct": 72.3,
+        "usd_per_1000": 0.0061
+      },
+      "settled": {
+        "good_pct": 70.1,
+        "usd_per_1000": 0.0061
+      },
+      "just after the change (500)": {
+        "good_pct": 51.8,
+        "usd_per_1000": 0.0061
+      },
+      "settled again": {
+        "good_pct": 51.2,
+        "usd_per_1000": 0.006
+      }
+    }
+  },
+  "share_when_settled": {
+    "chat": {
+      "strong": 0.0,
+      "middle": 0.01,
+      "small": 0.99
+    },
+    "rewrite": {
+      "strong": 0.05,
+      "middle": 0.94,
+      "small": 0.0
+    },
+    "code": {
+      "strong": 0.99,
+      "middle": 0.0,
+      "small": 0.01
+    },
+    "maths": {
+      "strong": 0.96,
+      "middle": 0.02,
+      "small": 0.01
+    }
+  },
+  "scores_at_end": [
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "code",
+      "target": "sim-alpha/strong",
+      "good_share": 0.943,
+      "votes": 96.6
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "code",
+      "target": "sim-beta/middle",
+      "good_share": 0.333,
+      "votes": 3.0
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "code",
+      "target": "sim-gamma/small",
+      "good_share": 0.394,
+      "votes": 4.9
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "maths",
+      "target": "sim-alpha/strong",
+      "good_share": 0.946,
+      "votes": 80.2
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "maths",
+      "target": "sim-beta/middle",
+      "good_share": 0.571,
+      "votes": 6.8
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "maths",
+      "target": "sim-gamma/small",
+      "good_share": 0.398,
+      "votes": 4.9
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "rewrite",
+      "target": "sim-alpha/strong",
+      "good_share": 1.0,
+      "votes": 21.4
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "rewrite",
+      "target": "sim-beta/middle",
+      "good_share": 0.976,
+      "votes": 98.2
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "rewrite",
+      "target": "sim-gamma/small",
+      "good_share": 0.196,
+      "votes": 4.9
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "chat",
+      "target": "sim-alpha/strong",
+      "good_share": 1.0,
+      "votes": 14.9
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "chat",
+      "target": "sim-beta/middle",
+      "good_share": 0.954,
+      "votes": 94.7
+    },
+    {
+      "team": "bench",
+      "route": "auto",
+      "kind": "chat",
+      "target": "sim-gamma/small",
+      "good_share": 0.768,
+      "votes": 99.6
+    }
+  ]
+}
