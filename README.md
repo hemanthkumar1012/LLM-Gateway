@@ -2,7 +2,7 @@
 
 [![tests](https://github.com/hemanthkumar1012/LLM-Gateway/actions/workflows/test.yml/badge.svg)](https://github.com/hemanthkumar1012/LLM-Gateway/actions/workflows/test.yml)
 
-**[Live demo](https://llm-gateway-demo-vu6u.onrender.com)** (simulated providers; the free server may need a minute to wake up)
+**[Live demo](https://llm-gateway-lac.vercel.app)** (simulated providers; the free server may need a minute to wake up)
 
 One address for every LLM call. It gives each team a budget and a rate limit, moves requests to a backup when a provider fails or is slow, hides personal data, answers repeated questions from a cache, learns which cheaper model is good enough, and protects live users when providers are full. It speaks the OpenAI chat format, so existing OpenAI client code works by changing the base URL.
 
