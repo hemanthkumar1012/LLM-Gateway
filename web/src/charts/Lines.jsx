@@ -6,7 +6,7 @@ const HEIGHT = 230
 const LEFT = 66
 const BOTTOM = 26
 
-export default function Lines({ title, buckets, series }) {
+export default function Lines({ title, buckets, series, step = 10 }) {
   const [box, width] = useWidth()
   const [hover, setHover] = useState(null)
   const values = buckets.flatMap((b) => series.map((s) => b[s.key] ?? 0))
@@ -42,12 +42,12 @@ export default function Lines({ title, buckets, series }) {
             </g>
           ))}
           {buckets.map((b, i) => <rect key={b.start} x={LEFT + i * slot} width={slot} y="0" height={HEIGHT - BOTTOM} fill="transparent" onPointerEnter={() => setHover(i)} />)}
-          <text x={LEFT} y={HEIGHT - 5}>{timeLabel(buckets[0].start)}</text>
+          <text x={LEFT} y={HEIGHT - 5}>{timeLabel(buckets[0].start, step)}</text>
           <text x={width} y={HEIGHT - 5} textAnchor="end">Now</text>
         </svg>}
         {shown && (
           <div className="tip" style={{ left: Math.min(Math.max(0, x(hover) - 90), width - 180) }}>
-            <strong>{timeLabel(shown.start)}</strong>
+            <strong>{timeLabel(shown.start, step)}</strong>
             {series.map((s) => <span key={s.key}><i style={{ background: s.color }} />{s.name} {shown[s.key] == null ? 'none' : `${shown[s.key]} ms`}</span>)}
           </div>
         )}

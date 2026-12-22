@@ -7,6 +7,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     fs: { allow: ['..'] }, // the results page reads ../bench/*.json
-    proxy: { '/v1': gateway, '/admin': gateway, '/demo': gateway },
+    proxy: { '/v1': gateway, '/admin': gateway, '/demo': gateway, '/api': gateway },
   },
 })

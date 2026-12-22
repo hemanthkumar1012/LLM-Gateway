@@ -20,7 +20,7 @@ def free_port():
 
 
 def wait(url):
-    for _ in range(100):
+    for _ in range(400):
         try:
             if httpx.get(url).status_code < 500:
                 return

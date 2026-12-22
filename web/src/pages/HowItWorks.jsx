@@ -22,6 +22,10 @@ const decisions = [
     'Requests are refused, because spending can no longer be checked. One setting changes this for teams that prefer to stay available.'],
   ['How do you stop the agent from inventing things?',
     'The model only reads and writes. An order number counts only if the customer wrote it, the refund comes from a rule in code, every amount and policy in the reply is checked against the facts, and a person approves the money.'],
+  ['How do you keep customers apart?',
+    'Every query in the console carries the workspace id, and tests try to read, change and delete another workspace’s data. Limits, circuit breakers and the cache are separate too, so one customer’s failing provider never closes a line for another.'],
+  ['Where do provider keys live?',
+    'Encrypted with AES-GCM, bound to their workspace, and never sent back to the browser. A stolen database is useless without the master key, which is kept outside it.'],
   ['Why is LangChain not inside the gateway?',
     'The gateway needs exact control over timeouts, cancelling and streaming, so it calls providers directly. LangGraph runs the agent, where steps, state and loops are the real problem.'],
 ]
