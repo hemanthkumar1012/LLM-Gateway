@@ -26,7 +26,8 @@ Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with o
 - **Routes.** Drag the lines into the order they are tried, set prices, and see who answers and what it costs when each line fails.
 - **Keys.** Each app gets its own key with a rate limit, a monthly budget, an end date and personal data masking.
 - **Requests.** Every request has a timeline of which provider was asked, when, and how it ended.
-- **Playground.** Send one message to two routes and compare the answer, time and cost.
+- **Playground.** Send one message to two routes and compare the answer, time and cost. Ask for JSON that fits a schema, or play the tool yourself.
+- **Trials.** Give a new model a small share of the traffic. It is taken off by itself if it is clearly worse.
 
 How it is kept safe:
 
@@ -80,6 +81,17 @@ Providers are simulated (80 ms each) and everything ran on one 2-core machine. R
 | **Learned** | **94.5%** | **$0.044 (60% less)** |
 
 Then the cheapest model silently gets worse at chat. Quality drops to 83% over the next 500 requests, and is back at 94.5% after that. (`python bench/learning.py`)
+
+**Trials of a new model.** Two equally good models, compared after every request, 400 times over. (`python bench/releases.py`)
+
+| New model | Usual test (z-test at 5%) | This gateway |
+|---|---|---|
+| Just as good: thrown out by mistake | 27.8% of the time | **0%** |
+| Fails 50% instead of 2%: caught after | 10 requests | 15 requests |
+| Fails 10% instead of 2%: caught after | 16 requests | 222 requests |
+| Fails 5% instead of 2%: caught after | 58 requests | 1092 requests (92% caught within 2000) |
+
+The price of no false alarms is patience with small differences.
 
 **Overload.** One provider that can do 100 calls a second is asked for 150: 50 from live users and 100 from background jobs. (`python bench/overload.py`)
 
@@ -144,6 +156,16 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 
 **Cache.** Only exact repeats match, separately for each team. When identical requests arrive together, one does the work and the rest wait, even across gateway copies. If that one fails, the others go on their own instead of failing one after another. The cache holds masked text, so two people asking the same question about different email addresses share one answer, and each sees their own address.
 
+**Tool calls across providers.** The request uses the OpenAI format, and the gateway translates it for Gemini and Anthropic, streaming included. A conversation can start on one provider and continue on another in the middle of a tool call.
+- *Gemini 3 signs its tool calls* and refuses the next step without the signature. The OpenAI format has no place for it and most clients drop unknown fields, so the gateway keeps it in Redis under the id of the call.
+- *Tool results contain personal data too.* Values inside the JSON are masked and the structure is left alone, so a phone number written as a number does not break it.
+
+**JSON is checked, not hoped for.** Answers are compared with the caller's schema, and tool arguments with the schema of the tool. If they do not fit, the next provider is asked, and the useless answer is still counted as money spent. It does not count against the circuit breaker, because the provider is healthy. A code block around the JSON is simply removed. A 400 about the schema also moves on, because providers support different parts of JSON schema.
+
+Schemas come from strangers, so the checker ignores regular expressions (one bad pattern can block the server for hours), never fetches a `$ref` from the web, and stops counting after 20,000 references.
+
+**Trials may be watched all the time.** An ordinary significance test is made to be read once. Read after every request, it finds differences that are not there. The gateway uses "anytime valid" ranges (Robbins, 1970): the chance that the true failure rate is ever outside its range is at most 2.5% for each line, however often it is checked. A new line is taken off when its range lies completely above the old one, and called as good when it can be at most 5 points worse. The old route stays behind the new line the whole time, so its failures cost nobody an answer. The same `user` always gets the same line.
+
 **Learning router.** A route in `learn_routes` lists models from most trusted to least. Callers send `POST /v1/feedback {"id": "...", "good": true}` after an answer. For each team and kind of task (code, maths, rewrite, chat) the gateway keeps good and bad counts per model and uses Thompson sampling: it draws one plausible quality for each model and picks the cheapest one above `quality_floor`. A model with few votes gets wide draws, so it is still tried sometimes. Old votes fade, so a model that changes is noticed. Without any votes, most traffic stays on the trusted model.
 
 **Overload control.** The gateway learns how many calls each provider can take at once, the way TCP does: up slowly when all goes well, down quickly on slowness or losses. When a provider is full, the request tries the next one, then waits up to a second. Live teams go first, and batch teams can use at most 75% of the places.
@@ -160,14 +182,16 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-83 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
+109 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
 
 ## Known limits
 
 - The public demo has no permanent database yet, so its workspaces are lost when the free server restarts.
 - Accounts have no e-mail check and no password reset. One account owns one workspace; there are no team members or roles.
 - Real providers in the console have been tested only against sample replies, not with live keys.
-- Text chat only. Tools and images are refused with a clear error, not silently dropped.
+- Text only. Images and audio are refused with a clear error, not silently dropped.
+- An answer that must be JSON is sent in one piece even when streaming, because it can be checked only when it is complete.
+- Trials assume that requests are alike over time and do not depend on each other. A real outage breaks that a little: ten failures in a row count as ten pieces of evidence.
 - Holds use an estimate of input tokens (bytes ÷ 3). A prompt with unusually dense tokens can go slightly past a budget.
 - A provider may still charge for a call that timed out here. That cost is not counted.
 - OpenAI and Anthropic adapters are included but have been tested only against sample replies.
@@ -185,6 +209,9 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 |---|---|
 | `gateway/main.py` | API, holding and settling money, streaming |
 | `gateway/router.py` | Failover and hedging |
+| `gateway/structured.py` | Checks JSON answers and tool arguments |
+| `gateway/releases.py` | Trials of new models and their statistics |
+| `gateway/signatures.py` | Remembers Gemini's tool call signatures |
 | `gateway/privacy.py` | Hides and restores personal data |
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |

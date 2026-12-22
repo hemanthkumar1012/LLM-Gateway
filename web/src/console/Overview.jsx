@@ -1,20 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import Lines from '../charts/Lines'
 import StackedBars from '../charts/StackedBars'
 import { lineColors, titleOf } from '../providers'
-import { post } from './api'
 import RouteMap from './RouteMap'
 import { ago, dollars } from './format'
 import useData from './useData'
+import useTraffic from './useTraffic'
 
 const periods = [['15m', '15 minutes'], ['24h', '24 hours'], ['7d', '7 days'], ['30d', '30 days']]
 const waits = [
   { key: 'p95_ms', name: 'Slowest 5% take at least', color: 'var(--late)' },
   { key: 'median_ms', name: 'Half are faster than', color: 'var(--ink)' },
 ]
-const TRAFFIC_SECONDS = 60
-const EVERY_MS = 400
 
 export default function Overview() {
   const [period, setPeriod] = useState('15m')
@@ -25,37 +23,11 @@ export default function Overview() {
   const { data: events } = useData('/events', 6000)
   const [chosen, setChosen] = useState('')
   const [runs, setRuns] = useState([])
-  const [left, setLeft] = useState(0)
-  const timer = useRef(null)
   const number = useRef(0)
 
-  useEffect(() => () => clearInterval(timer.current), [])
-
   const route = routes?.find((r) => r.id === chosen) ?? routes?.[0]
-
-  function start() {
-    let sent = 0
-    setLeft(TRAFFIC_SECONDS)
-    timer.current = setInterval(async () => {
-      sent += 1
-      const remaining = TRAFFIC_SECONDS - Math.floor((sent * EVERY_MS) / 1000)
-      setLeft(remaining)
-      if (remaining <= 0) stop()
-      let attempts
-      try {
-        const answer = await post('/playground', { model: route.name, max_tokens: 100, messages: [{ role: 'user', content: 'Is my order on the way?' }] })
-        attempts = answer.gateway.attempts
-      } catch {
-        return
-      }
-      setRuns((all) => [...all, { number: ++number.current, attempts }].slice(-30))
-    }, EVERY_MS)
-  }
-
-  function stop() {
-    clearInterval(timer.current)
-    setLeft(0)
-  }
+  const { left, start, stop } = useTraffic(route?.name, 2.5, (attempts) =>
+    setRuns((all) => [...all, { number: ++number.current, attempts }].slice(-30)))
 
   if (!routes || !connected) return <p role="status">Loading your workspace.</p>
 
@@ -74,7 +46,7 @@ export default function Overview() {
     { name: 'Cache or old lines', color: 'var(--late)', value: (b) => Object.entries(b.answered).reduce((n, [t, c]) => n + (named.includes(t) ? 0 : c), 0) },
     { name: 'Failed or refused', color: 'var(--red)', value: (b) => b.failed + b.refused },
   ].filter((s) => named.length <= 4 || stats?.buckets.some(s.value))
-  const simulatedOnly = route?.targets.every((t) => connected.providers.find((p) => p.id === t.provider_id)?.simulated)
+  const simulatedOnly = route && [...route.targets, ...(route.release?.state === 'running' ? [route.release.target] : [])].every((t) => connected.providers.find((p) => p.id === t.provider_id)?.simulated)
   const totals = stats?.totals
 
   return (

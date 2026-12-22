@@ -25,7 +25,7 @@ UNKNOWN = (1.0, 1.0)   # the others have to earn it
 def kind_of(messages, asked=""):
     if asked in KINDS:
         return asked
-    text = next(m["content"] for m in reversed(messages) if m["role"] != "system")[:4000]
+    text = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")[:4000]
     return next((k for k, rx in RULES if rx.search(text)), "chat")
 
 

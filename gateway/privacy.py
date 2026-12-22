@@ -3,6 +3,7 @@
 "mail ravi@x.in" is sent as "mail [EMAIL_1]". The mapping stays in this process's memory for
 the length of one request. It is never logged and never written to Redis.
 """
+import json
 import re
 
 _D = [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 0, 6, 7, 8, 9, 5], [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
@@ -50,7 +51,7 @@ class Masker:
         self.value_of, self._token_of, self.counts = {}, {}, {}
 
     def hide(self, messages):
-        taken = set(TOKEN.findall(" ".join(m["content"] for m in messages)))
+        taken = set(TOKEN.findall(json.dumps(messages, ensure_ascii=False)))
 
         def swap(kind, check):
             def f(m):
@@ -67,13 +68,43 @@ class Masker:
                 return self._token_of[raw]
             return f
 
-        out = []
-        for m in messages:
-            text = m["content"]
+        def clean(text):
             for kind, rx, check in RULES:
                 text = rx.sub(swap(kind, check), text)
-            out.append({**m, "content": text})
+            return text
+
+        def clean_value(v):
+            """Inside JSON a phone number can be a number, not text."""
+            if type(v) is int:
+                found = clean(str(v))
+                return v if found == str(v) else found
+            return clean(v)
+
+        out = []
+        for m in messages:
+            m = {**m, "content": self._in_json(m["content"], clean_value) if m["role"] == "tool" else clean(m["content"])}
+            if m.get("tool_calls"):
+                m["tool_calls"] = [{**c, "function": {**c["function"], "arguments": self._in_json(c["function"]["arguments"], clean_value)}}
+                                   for c in m["tool_calls"]]
+            out.append(m)
         return [{"role": "system", "content": NOTE}, *out] if self.value_of else out
+
+    @staticmethod
+    def _in_json(text, change):
+        """Changes the values and leaves the structure alone, so the JSON stays valid."""
+        def walk(v):
+            if isinstance(v, dict):
+                return {k: walk(x) for k, x in v.items()}
+            if isinstance(v, list):
+                return [walk(x) for x in v]
+            return change(v) if type(v) in (str, int) else v
+        try:
+            return json.dumps(walk(json.loads(text)), ensure_ascii=False)
+        except (ValueError, RecursionError):
+            return change(text)
+
+    def restore_json(self, text):
+        return self._in_json(text, lambda v: self.restore(v) if isinstance(v, str) else v) if self.value_of else text
 
     @property
     def summary(self):

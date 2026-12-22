@@ -10,15 +10,17 @@ from redis.exceptions import RedisError
 from . import providers, telemetry as tm
 from .limiter import INTERACTIVE, Limiter, Slot
 from .providers import Chunk, ProviderError
+from .structured import Checker
 
 log = logging.getLogger("gateway")
+ANYTHING = Checker()
 
 NOT_A_FAILURE = ("ok", "cancelled", "still_checking", "breaker_open", "busy", "deadline")
 
 
 class AllFailed(Exception):
-    def __init__(self, attempts):
-        self.attempts = attempts
+    def __init__(self, attempts, spent=(), message=""):
+        self.attempts, self.spent, self.message = attempts, spent, message
 
 
 class BadRequest(Exception):
@@ -47,6 +49,10 @@ class LiveStream:
 
     def __del__(self):  # the caller can vanish before the first chunk is read
         self.slot.release()
+
+
+async def _once(answer):
+    yield answer
 
 
 class NoLimit:
@@ -108,21 +114,23 @@ class Router:
         return max(self.s.hedge_min_s, 1.5 * times[int(len(times) * 0.9)])
 
     # ---- one provider call
-    async def _attempt(self, target, probe, rec, req, ctx, streaming, left, slot):
+    async def _attempt(self, target, probe, rec, req, ctx, streaming, left, slot, checker):
         t0 = time.monotonic()
         span = tm.tracer.start_span(f"chat {target.model}", context=ctx, kind=trace.SpanKind.CLIENT,
                                     attributes={"gen_ai.operation.name": "chat",
                                                 "gen_ai.provider.name": target.provider.name,
                                                 "gen_ai.request.model": target.model,
                                                 "gateway.probe": probe})
-        error, outcome = None, None
+        error, outcome, live, sign = None, None, streaming and not checker.json, None
         try:
-            if streaming:
-                async with asyncio.timeout(min(left, self.s.first_token_timeout_s)):
-                    result = LiveStream(await self._open_stream(target, req), slot)
+            if live:
+                async with asyncio.timeout(min(left, self.s.first_token_timeout_s)) as clock:
+                    gen, sign = await self._open_stream(target, req, checker, clock, min(left, self.s.attempt_timeout_s))
+                    result = LiveStream(gen, slot)
             else:
+                # JSON can be checked only when it is complete, so a stream of it is sent in one piece.
                 async with asyncio.timeout(min(left, self.s.attempt_timeout_s)):
-                    result = await providers.complete(self.client, target, req)
+                    result = checker.check(await providers.complete(self.client, target, req))
             outcome = "ok"
         except TimeoutError:
             error = ProviderError("timeout", "no answer in time")
@@ -143,17 +151,17 @@ class Router:
             tm.ATTEMPT_TIME.labels(target.label).observe(took)
 
         if error is None:
-            self.recent[target.key, streaming].append(took)
+            self.recent[target.key, live].append(took)
             # Long answers take longer without any overload, so judge time against size.
             # Starting up counts as 50 tokens. For streams this is the first token alone.
-            size = 50 if streaming else 50 + (result.tokens_out or 0)
-            self.limits[target.key].record(took / size)
+            size = 50 if live else 50 + (result.tokens_out or 0)
+            self.limits[target.key].record(((sign - t0) if live else took) / size)
             await self._report(target, True, probe)
-            return result
+            return LiveStream(_once(result), slot) if streaming and not live else result
         if error.kind in ("timeout", "network", "rate_limited") or error.kind.startswith("http_5"):
             self.limits[target.key].record(None)
         # A 400 means the provider is healthy: it read the request and said no.
-        await self._report(target, not error.failover, probe, min(error.retry_after, 300))
+        await self._report(target, error.healthy, probe, min(error.retry_after, 300))
         if error.failover:
             log.info("%s failed: %s %s", target.id, error.kind, error.message)
         raise error
@@ -168,10 +176,12 @@ class Router:
             pass
 
     # ---- the whole request
-    async def run(self, chain, req, route, ctx, streaming, priority=INTERACTIVE, may_hedge=False):
+    async def run(self, chain, req, route, ctx, streaming, priority=INTERACTIVE, may_hedge=False, checker=ANYTHING):
         """Returns (target, attempts, result, losers). The result is a Chunk, or for streaming
-        an async generator whose first real chunk has already arrived. Losers are targets that
-        were still working when another one won; they may charge for the prompt."""
+        an async generator whose first real chunk has already arrived. Losers are pairs of a target
+        and its usage: answers that were no use, and calls that were still running when another one
+        won (usage None; they may charge for the prompt)."""
+        spent, message = [], ""
         attempts, queue, running, busy = [], iter(chain), {}, []
         began, scope = time.monotonic(), chain[0].scope
         end = began + self.s.route_deadline_s
@@ -224,7 +234,7 @@ class Router:
                     tm.ATTEMPTS.labels(target.label, "breaker_open").inc()
                     return False
                 task = asyncio.create_task(
-                    self._attempt(target, permit == 2, rec, req, ctx, streaming, left, slot))
+                    self._attempt(target, permit == 2, rec, req, ctx, streaming, left, slot, checker))
                 started = True
 
                 def done(t):  # runs even if the task is cancelled before its first step
@@ -240,11 +250,11 @@ class Router:
         try:
             while True:
                 if not running and not await start_next() and not await wait_for_place():
-                    raise AllFailed(attempts)
+                    raise AllFailed(attempts, spent, message)
                 timeout = None
                 if may_hedge and len(running) == 1:
                     target, _, _, t0 = next(iter(running.values()))
-                    timeout = max(0, t0 + self.hedge_delay(target, streaming) - time.monotonic())
+                    timeout = max(0, t0 + self.hedge_delay(target, streaming and not checker.json) - time.monotonic())
                 done, _ = await asyncio.wait(running, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
                 if not done:  # slower than usual: ask the next target too
                     may_hedge = False
@@ -259,10 +269,13 @@ class Router:
                     if isinstance(error, ProviderError):
                         if not error.failover:
                             raise BadRequest(error.message)
+                        message = error.message
+                        if error.usage:
+                            spent.append((target, error.usage))
                         continue
                     if error:
                         raise error
-                    losers = self._settle_race(running, won_t0)
+                    losers = spent + self._settle_race(running, won_t0)
                     if target.id != chain[0].id:
                         tm.FAILOVERS.labels(route, target.label).inc()
                     return target, attempts, task.result(), losers
@@ -274,7 +287,7 @@ class Router:
     def _settle_race(self, running, won_t0):
         losers = []
         for task, (target, probe, rec, t0) in list(running.items()):
-            losers.append(target)
+            losers.append((target, None))
             rec["ms"] = round((time.monotonic() - t0) * 1000)
             if probe:
                 # Let a recovery probe finish. It reports the truth about a provider that is
@@ -293,30 +306,35 @@ class Router:
         running.clear()
         return losers
 
-    async def _open_stream(self, target, req):
+    async def _open_stream(self, target, req, checker, clock, longest):
         """Wait for the first text. Until then nothing has reached the caller, so switching
-        provider is still invisible to them."""
-        gen = providers.stream(self.client, target, req)
-        early = []
+        provider is still invisible to them. A tool call is held back until it is complete."""
+        gen, sign = providers.stream(self.client, target, req), None
+        early, began = [], time.monotonic()
         try:
             async for chunk in gen:
                 early.append(chunk)
-                if chunk.text or chunk.finish:
+                if (chunk.text or chunk.pieces) and not sign:
+                    sign = time.monotonic()
+                    clock.reschedule(asyncio.get_running_loop().time() + longest - (sign - began))
+                if chunk.finish:
+                    checker.check(chunk)
+                if chunk.finish or (chunk.text and not checker.must_call):
                     break
         except BaseException:
             await gen.aclose()
             raise
-        return self._rest(target, gen, early)
+        return self._rest(target, gen, early, checker), sign or time.monotonic()
 
-    async def _rest(self, target, gen, early):
+    async def _rest(self, target, gen, early, checker):
         try:
             for chunk in early:
                 yield chunk
             async for chunk in gen:
-                yield chunk
-        except ProviderError:
+                yield checker.check(chunk) if chunk.finish else chunk
+        except ProviderError as e:
             tm.ATTEMPTS.labels(target.label, "broke_mid_stream").inc()
-            await self._report(target, False)
+            await self._report(target, e.healthy)
             raise
         finally:
             await gen.aclose()

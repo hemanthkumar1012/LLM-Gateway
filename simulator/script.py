@@ -48,3 +48,48 @@ def scripted_reply(messages):
         if f"Step: {step.__name__}." in system:
             return step(messages[-1]["content"])
     return None
+
+
+def fill(schema, text, name=""):
+    """The simplest value that fits a schema, using the numbers and names in the question."""
+    if "enum" in schema:
+        return next((v for v in schema["enum"] if str(v).lower() in text.lower()), schema["enum"][0])
+    kind = schema.get("type")
+    kind = kind[0] if isinstance(kind, list) else kind
+    if kind == "object" or "properties" in schema:
+        return {k: fill(v, text, k) for k, v in schema.get("properties", {}).items()}
+    if kind == "array":
+        return [fill(schema.get("items", {}), text, name)]
+    if kind in ("integer", "number"):
+        found = re.search(r"\d+", text)
+        return max(schema.get("minimum", 0), min(int(found.group()) if found else 1, schema.get("maximum", 10**12)))
+    if kind == "boolean":
+        return True
+    pattern = {"email": r"\S+@\S+\w|\[EMAIL_\d+\]", "id": r"\b\d{3,}\b"}
+    for word, rx in pattern.items():
+        if word in name.lower() and (found := re.search(rx, text)):
+            return found.group()
+    return text[:80] or "example"
+
+
+def structured_reply(body, broken=False):
+    """Returns (text, tool calls) when the request asks for JSON or offers tools."""
+    messages = body["messages"]
+    last, question = messages[-1], next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+    if last["role"] == "tool":
+        return f"I checked with the tool. It says: {last['content'][:300]}", None
+    choice = body.get("tool_choice", "auto")
+    for tool in body.get("tools") or ():
+        f = tool["function"]
+        words = [w for w in re.findall(r"[a-z]+", f["name"].lower()) if len(w) > 3]
+        if (choice == "required" or (isinstance(choice, dict) and choice["function"]["name"] == f["name"])
+                or (choice == "auto" and any(w in question.lower() for w in words))):
+            arguments = json.dumps(fill(f.get("parameters") or {"type": "object"}, question))
+            return None, [{"id": f"call_{abs(hash((question, len(messages)))):x}", "type": "function",
+                           "function": {"name": f["name"], "arguments": arguments[:-3] if broken else arguments}}]
+    form = body.get("response_format") or {}
+    if form.get("type") in ("json_schema", "json_object"):
+        schema = (form.get("json_schema") or {}).get("schema") or {"type": "object", "properties": {"answer": {"type": "string"}}}
+        text = json.dumps(fill(schema, question))
+        return (text[:-1] if broken else f"```json\n{text}\n```"), None  # many models add the code block
+    return None, None

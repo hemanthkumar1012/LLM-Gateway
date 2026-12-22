@@ -15,6 +15,7 @@ const statuses = {
   all_failed: 'No provider answered',
   overloaded: 'All lines were full',
   rate_limit_exceeded: 'Over the request limit',
+  broken_output: 'No answer had the right form',
   budget_exceeded: 'Over the budget',
   bad_request: 'Provider refused the request',
   broke_mid_stream: 'Cut off midway',

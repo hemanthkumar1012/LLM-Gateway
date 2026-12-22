@@ -8,12 +8,12 @@ import time
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .script import scripted_reply
+from .script import scripted_reply, structured_reply
 
 app = FastAPI()
 state: dict[str, dict] = {}
 MAX_PROVIDERS = 5000
-MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest")
+MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest", "badjson")
 
 
 def get(name):
@@ -30,12 +30,17 @@ def public(s):
     if RESET_S and not s.get("private") and s["mode"] != "ok" and time.monotonic() - s.get("since", 0) > RESET_S:
         s["mode"] = "ok"
 
-    return {k: v for k, v in s.items() if k not in ("gate", "since")}
+    return {k: v for k, v in s.items() if k not in ("gate", "since", "last_body")}
 
 
 @app.get("/control")
 async def show():
     return {n: public(s) for n, s in state.items()}
+
+
+@app.get("/{name}/last")
+async def last(name: str):
+    return get(name).get("last_body")
 
 
 @app.post("/{name}/control")
@@ -63,6 +68,7 @@ async def chat(name: str, req: Request):
     if mode == "badrequest":
         return JSONResponse({"error": "invalid request"}, 400)
     s["last_prompt"] = body["messages"][-1]["content"]
+    s["last_body"] = body
     s["last_max_tokens"] = body.get("max_tokens")
     if mode == "slow" or (s["slow_every"] and s["calls"] % s["slow_every"] == 0):
         await asyncio.sleep(1.5)
@@ -71,9 +77,16 @@ async def chat(name: str, req: Request):
     async with s["gate"] or contextlib.nullcontext():
         await asyncio.sleep(s["latency_ms"] / 1000)
     prompt = body["messages"][-1]["content"]
-    answer = scripted_reply(body["messages"]) or f"This is a simulated answer from {name.split("-")[-1]}. You asked: {prompt[:300]}"
+    text, calls = structured_reply(body, broken=mode == "badjson")
+    if calls:
+        usage = {"prompt_tokens": len(json.dumps(body["messages"])) // 4 + 1, "completion_tokens": 20}
+        if not body.get("stream"):
+            return {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": calls},
+                                 "finish_reason": "tool_calls"}], "usage": usage}
+        return StreamingResponse(call_events(calls, usage), media_type="text/event-stream")
+    answer = text or scripted_reply(body["messages"]) or f"This is a simulated answer from {name.split("-")[-1]}. You asked: {prompt[:300]}"
     words = answer.split(" ")
-    usage = {"prompt_tokens": sum(len(m["content"]) for m in body["messages"]) // 4 + 1,
+    usage = {"prompt_tokens": sum(len(m["content"] or "") for m in body["messages"]) // 4 + 1,
              "completion_tokens": len(words)}
     if not body.get("stream"):
         return {"choices": [{"message": {"role": "assistant", "content": " ".join(words)},
@@ -90,3 +103,19 @@ async def chat(name: str, req: Request):
         yield "data: " + json.dumps({"choices": [], "usage": usage}) + "\n\n"
         yield "data: [DONE]\n\n"
     return StreamingResponse(events(), media_type="text/event-stream")
+
+
+async def call_events(calls, usage):
+    """Real providers send the arguments of a tool call in small pieces."""
+    def event(delta, finish=None):
+        return "data: " + json.dumps({"choices": [{"delta": delta, "finish_reason": finish}]}) + "\n\n"
+    for i, c in enumerate(calls):
+        text = c["function"]["arguments"]
+        yield event({"tool_calls": [{"index": i, "id": c["id"], "type": "function",
+                                     "function": {"name": c["function"]["name"], "arguments": ""}}]})
+        for j in range(0, len(text), 9):
+            yield event({"tool_calls": [{"index": i, "function": {"arguments": text[j:j + 9]}}]})
+            await asyncio.sleep(0.01)
+    yield event({}, "tool_calls")
+    yield "data: " + json.dumps({"choices": [], "usage": usage}) + "\n\n"
+    yield "data: [DONE]\n\n"

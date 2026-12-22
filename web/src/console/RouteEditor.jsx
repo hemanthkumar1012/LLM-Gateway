@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router'
 import TrackMap from '../components/TrackMap'
 import { lineColors } from '../providers'
 import { put, remove } from './api'
-import useData from './useData'
+import PickLine from './PickLine'
+import Trial from './Trial'
 
 const options = [
   ['hedge', 'Race a backup when the first line is late', 'If an answer takes longer than usual, the next line is asked too. The first answer wins. It costs up to 10% more calls.'],
@@ -22,7 +23,8 @@ export default function RouteEditor({ route, providers, onSaved }) {
   const [error, setError] = useState('')
   const nameOf = (t) => providers.find((p) => p.id === t.provider_id)?.name ?? 'Removed provider'
   const colors = lineColors(form.targets, providers)
-  const changed = JSON.stringify(form) !== JSON.stringify(route)
+  const plain = ({ release, ...settings }) => JSON.stringify(settings)
+  const changed = plain(form) !== plain(route)
 
   const setTargets = (targets) => { setMessage(''); setForm({ ...form, targets }) }
   const edit = (i, change) => setTargets(form.targets.map((t, j) => (i === j ? { ...t, ...change } : t)))
@@ -37,9 +39,10 @@ export default function RouteEditor({ route, providers, onSaved }) {
     event.preventDefault()
     setError('')
     try {
-      const { id, ...body } = form
+      const { id, release, ...body } = form
       const numbers = body.targets.map((t) => ({ ...t, input_per_m: Number(t.input_per_m), output_per_m: Number(t.output_per_m) }))
-      setForm(await put(`/routes/${id}`, { ...body, targets: numbers }))
+      await put(`/routes/${id}`, { ...body, targets: numbers })
+      setForm({ ...form, targets: numbers })
       await onSaved()
       setMessage('Saved. New requests use it within 10 seconds.')
     } catch (e) {
@@ -109,10 +112,12 @@ export default function RouteEditor({ route, providers, onSaved }) {
         </ol>
       </div>
 
-      {form.targets.length < 8 && <AddLine providers={providers} taken={form.targets} onAdd={(t) => setTargets([...form.targets, t])} />}
+      {form.targets.length < 8 && <PickLine providers={providers} taken={form.targets} takenText="This model is already on the route." action="Add line" onPick={(t) => setTargets([...form.targets, t])} />}
 
       <h2>What happens if a line fails</h2>
       <WhatIf targets={form.targets} nameOf={nameOf} colors={colors} />
+
+      <Trial route={route} providers={providers} changed={changed} onSaved={onSaved} />
 
       <h2>How this route behaves</h2>
       <div className="switches">
@@ -124,40 +129,6 @@ export default function RouteEditor({ route, providers, onSaved }) {
         ))}
       </div>
     </form>
-  )
-}
-
-function AddLine({ providers, taken, onAdd }) {
-  const [providerId, setProviderId] = useState('')
-  const [model, setModel] = useState('')
-  const { data: models, error } = useData(providerId ? `/providers/${providerId}/models` : '/me')
-  const list = Array.isArray(models) ? models : []
-  const repeated = taken.some((t) => t.provider_id === providerId && t.model === model)
-
-  function add() {
-    const prices = list.find((m) => m.id === model)?.prices ?? [0, 0]
-    onAdd({ provider_id: providerId, model, input_per_m: prices[0], output_per_m: prices[1] })
-    setModel('')
-    setProviderId('')
-  }
-
-  return (
-    <div className="add-line">
-      <label>Provider
-        <select value={providerId} onChange={(e) => { setProviderId(e.target.value); setModel('') }}>
-          <option value="">Choose a provider</option>
-          {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </label>
-      <label>Model
-        <input type="text" list="models" value={model} disabled={!providerId} placeholder={providerId && !list.length && !error ? 'Loading models' : 'Type to search'} onChange={(e) => setModel(e.target.value)} />
-        <datalist id="models">{list.map((m) => <option key={m.id} value={m.id} />)}</datalist>
-      </label>
-      <button type="button" disabled={!providerId || !model || repeated} onClick={add}>Add line</button>
-      <p className="quiet small">
-        {error && providerId ? error : repeated ? 'This model is already on the route.' : <>Missing a provider? <Link to="/console/providers">Connect one</Link>. If a price stays at 0, type it in, or costs will be too low.</>}
-      </p>
-    </div>
   )
 }
 
