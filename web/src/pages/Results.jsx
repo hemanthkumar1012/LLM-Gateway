@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import outage from '../../../bench/results.json'
 import learning from '../../../bench/learning.json'
 import overload from '../../../bench/overload.json'
+import design from '../../../bench/design.json'
 import speed from '../../../bench/speed.json'
 import releases from '../../../bench/releases.json'
 
@@ -119,6 +120,26 @@ export default function Results() {
             ['This gateway', 100 * releases.cases[0].ours.stopped, true],
           ]}
         />
+      </article>
+
+      <article>
+        <div>
+          <h3>Predictions that came true</h3>
+          <p>
+            From the log of one route, the design studio predicted six other designs. Then each one was really run with {design.requests.toLocaleString()} requests.
+            The share of answered requests was off by up to {design.largest_error.answered_points} points, cost by up to {design.largest_error.cost_pct}%,
+            and the slowest 5% by up to {Math.round(design.largest_error.p95_pct)}%.
+          </p>
+        </div>
+        <table className="predictions">
+          <caption>Slowest 5% take at least, in ms</caption>
+          <thead><tr><th>Design</th><th>Predicted</th><th>Measured</th></tr></thead>
+          <tbody>
+            {design.designs.map((d) => (
+              <tr key={d.design}><td>{d.order.map((i) => 'ABC'[i]).join(', then ')}{d.hedge ? ', racing' : ''}</td><td>{Math.round(d.predicted.p95)}</td><td>{Math.round(d.real.p95)}</td></tr>
+            ))}
+          </tbody>
+        </table>
       </article>
 
       <article>

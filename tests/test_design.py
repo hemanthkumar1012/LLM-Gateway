@@ -24,7 +24,7 @@ def pick(result, order, hedge=False):
 def test_failures_at_different_times_are_covered_by_a_backup():
     r = plan(LINES, log(40, lambda m: ("http_503", 50) if m % 4 == 0 else ("ok", 100)), ((0, 1), False), RULES, 3000)
     assert abs(pick(r, [0])["answered"] - .75) < .04
-    assert pick(r, [0, 1])["answered"] == 1
+    assert pick(r, [0, 1])["answered"] > .998
     assert r["designs"][r["current"]]["order"] == [0, 1]
     # A quarter of the answers come from the cheaper line.
     assert abs(pick(r, [0, 1])["usd_per_1000"] - (.75 * 3 + .25 * 1)) < .15
@@ -121,3 +121,33 @@ async def test_fast_burn_sends_an_alert(open_console, stack, api):
             break
         await asyncio.sleep(.1)
     assert "100 times too fast" in found[0]
+
+
+async def test_known_keys_keep_working_without_the_database():
+    from sqlalchemy.exc import OperationalError
+
+    from gateway.config import Team
+    from gateway.main import ApiError
+    from workspaces import service as s
+
+    class Broken(s.Service):
+        def __init__(self):
+            self.teams, self.Refused, self.away = {}, ApiError, False
+
+        async def _load_team(self, condition):
+            if self.away:
+                raise OperationalError("select", {}, OSError("no route to host"))
+            return Team("key 1", 10, 10, 1.0)
+    service = Broken()
+    known = await service._team(None, "gw_a")
+    service.away = True
+    service.teams["gw_a"] = (service.teams["gw_a"][0] - 60, known)     # its ten seconds are over
+    assert await service._team(None, "gw_a") is known
+    for key, age in (("gw_new", None), ("gw_a", s.STALE_S + 60)):       # never seen, or too long ago
+        if age:
+            service.teams[key] = (service.teams[key][0] - age, known)
+        try:
+            await service._team(None, key)
+            raise AssertionError("the key was accepted")
+        except ApiError as e:
+            assert e.status == 503

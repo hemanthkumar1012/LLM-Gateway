@@ -15,13 +15,18 @@ from .script import scripted_reply, structured_reply
 app = FastAPI()
 state: dict[str, dict] = {}
 MAX_PROVIDERS = 5000
+PLAIN = (80, 0, 0)
+# In the demo, the three providers of a workspace differ the way real ones do: good and slow, cheap,
+# and small, fast and not very reliable. (Typical ms, spread, share of failures.) Tests need calm ones.
+CHARACTERS = {"alpha": (260, .35, .004), "beta": (170, .45, .02), "gamma": (90, .7, .05)} if os.getenv("SIM_CHARACTERS") == "true" else {}
 MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest", "badjson")
 
 
 def get(name):
     while len(state) > MAX_PROVIDERS:
         state.pop(next(iter(state)))  # the oldest; it starts again as working
-    return state.setdefault(name, {"mode": "ok", "latency_ms": 80, "calls": 0, "slow_every": 0, "fail_share": 0, "spread": 0, "billed": [0, 0], "last_prompt": "",
+    latency_ms, spread, fail_share = CHARACTERS.get(name.rpartition("-")[2], PLAIN) if "-" in name else PLAIN
+    return state.setdefault(name, {"mode": "ok", "latency_ms": latency_ms, "calls": 0, "slow_every": 0, "fail_share": fail_share, "spread": spread, "billed": [0, 0], "last_prompt": "",
                                    "capacity": 0, "gate": None})
 
 

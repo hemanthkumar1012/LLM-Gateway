@@ -21,6 +21,8 @@ Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with o
 - **Keys.** Each app gets its own key with a rate limit, a monthly budget, an end date and personal data masking.
 - **Requests.** Every request has a timeline of which provider was asked, when, and how it ended.
 - **Playground.** Send one message to two routes and compare the answer, time and cost. Ask for JSON that fits a schema, or play the tool yourself.
+- **Design studio.** Every order of your providers, with and without racing, played on the calls from your own log. Say how many requests must be good and how long the slowest may wait, imagine a provider being down, and use the cheapest design that fits.
+- **Reliability.** Set a target such as 99% within 3 seconds. See how much error budget is left, how fast it is used and which line used it. Trials are refused when it is gone.
 - **AI engineer.** When a line closes, it reads the log, tests every line, names the cause and suggests one change. You approve. It checks the result, and takes the change back if it did not help.
 - **Replays.** Ask a new model the questions of the past, and compare the answers side by side before any user sees them.
 - **Team, alerts and activity.** Owners, editors and viewers, invitation links, messages to Slack, Discord or Google Chat, a log of who changed what, and the request log as CSV.
@@ -35,6 +37,29 @@ How it is kept safe:
 - Users pick a service from a fixed list and cannot type an address, so the server cannot be used to reach private networks.
 - Every query carries the workspace id. Limits, budgets, breakers and the cache are separate too, so one customer's broken provider never closes a line for another.
 - The text of requests is not stored unless the owner switches it on.
+
+## Architecture
+
+The [architecture page](https://llm-gateway-lac.vercel.app/architecture) plays six stories on a plan of the system: a normal request, a silent provider, a dead server, a lost Redis, a new model and the AI engineer. The reasons are in [docs/decisions.md](docs/decisions.md): what was chosen, what was left out, and the price.
+
+![The architecture page: a server has died and the client's second try is answered by another one](docs/architecture.png)
+
+**Chaos test.** Three gateways take 60 requests a second while five things break. The client tries again up to two times, as the OpenAI library does. (`python bench/chaos.py`)
+
+| What was broken | Answered | On the first try |
+|---|---|---|
+| One gateway is killed | 100.0% | 94.44% |
+| The main provider hangs | 100.0% | 100.0% |
+| Redis freezes for 2 seconds | 100.0% | 100.0% |
+| Redis is killed and restarted | 100.0% | 28.36% |
+| Every gateway is replaced, one by one | 100.0% | 100.0% |
+| **All 84 seconds** | **100.0%** | 98.31% |
+
+A second team's budget of $0.2000 ran out while things were breaking. The provider simulator keeps its own books: it billed $0.1958, and the gateway had counted $0.1986. The count is higher because the requests of the killed gateway were charged at their highest possible price.
+
+**Checked models.** `spec/` describes the rules for budgets and for the shared circuit breaker in TLA+. A program tries every order of events (247,179 situations for the budget, on each push). It found a hole that no test had found: an expired hold was given back, although the provider could still bill it. Now it is charged.
+
+**Kubernetes.** `kubectl apply -k deploy/demo` starts three gateways that scale by themselves, Redis with its data on disk, and the simulator. On each push GitHub Actions replaces every gateway in a small cluster during a steady load, and one lost request fails the check.
 
 ## The LangGraph agent
 
@@ -76,6 +101,8 @@ Providers are simulated (80 ms each) and everything ran on one 2-core machine. R
 | **Learned** | **94.5%** | **$0.044 (60% less)** |
 
 Then the cheapest model silently gets worse at chat. Quality drops to 83% over the next 500 requests, and is back at 94.5% after that. (`python bench/learning.py`)
+
+**Predictions of the design studio.** From the log of one route it predicted six other designs, and then each was really run with 3000 requests. In two runs of this test, the share of answered requests was off by at most 1.4 points, cost by 7%, and the slowest 5% by 15%. (`python bench/design.py`)
 
 **Trials of a new model.** Two equally good models, compared after every request, 400 times over. (`python bench/releases.py`)
 
@@ -134,7 +161,7 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 
 ## How it works, and why
 
-**Budgets use hold and settle.** Checking "is there money left?" and adding the cost afterwards fails when 200 requests arrive together, because all of them see the same balance. Here each request first holds its estimated worst-case cost in one atomic Redis step. After the answer, the hold is replaced by the real cost. If a gateway crashes, its holds expire.
+**Budgets use hold and settle.** Checking "is there money left?" and adding the cost afterwards fails when 200 requests arrive together, because all of them see the same balance. Here each request first holds its estimated worst-case cost in one atomic Redis step. After the answer, the hold is replaced by the real cost. If a gateway crashes, its holds expire and are charged in full, because the provider may already have done the work.
 
 **Two token buckets per team.** One counts requests and one counts tokens. A single Lua script checks both, so either both are charged or neither is. It uses the Redis clock, so gateway copies with different clocks agree.
 
@@ -167,6 +194,12 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 **Where the time went.** A profile showed 41% in the HTTP client and 26% in six trips to Redis for each request. Now aiohttp carries the provider calls, the limit and the budget are checked in one script, and scripts of many requests travel together. A single request never waits for others: it leaves at once.
 
+**The design studio does not assume that failures are independent.** An outage hits many requests in the same minute, so all lines draw from the same minute of the log. A call that was overtaken in a race has no end time. Leaving it out would make slow lines look fast, so it counts as "at least this long" (the Kaplan-Meier method from medicine). 40 calls without a failure do not prove 100%, so half a failure is added.
+
+**Alerts watch the speed of failure.** The rule is taken from Google's SRE workbook: a long window shows that it matters, and a short one that it is still going on.
+
+**Without the database, known keys keep working.** Gateways use the last state they have seen for up to an hour. Nobody can change a route in that time anyway.
+
 **Learning router.** A route in `learn_routes` lists models from most trusted to least. Callers send `POST /v1/feedback {"id": "...", "good": true}` after an answer. For each team and kind of task (code, maths, rewrite, chat) the gateway keeps good and bad counts per model and uses Thompson sampling: it draws one plausible quality for each model and picks the cheapest one above `quality_floor`. A model with few votes gets wide draws, so it is still tried sometimes. Old votes fade, so a model that changes is noticed. Without any votes, most traffic stays on the trusted model.
 
 **Overload control.** The gateway learns how many calls each provider can take at once, the way TCP does: up slowly when all goes well, down quickly on slowness or losses. When a provider is full, the request tries the next one, then waits up to a second. Live teams go first, and batch teams can use at most 75% of the places.
@@ -183,13 +216,16 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-122 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
+131 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
 
 ## Known limits
 
 - The public demo has no permanent database yet, so its workspaces are lost when the free server restarts.
 - Accounts have no e-mail check and no password reset. Invitations are links that you send yourself.
 - Real providers in the console have been tested only against sample replies, not with live keys.
+- The design studio knows nothing about the quality of answers, and nothing about a line that was never asked.
+- Redis is a single point. Requests are refused while it is away.
+- The Kubernetes setup has been tested on one small cluster, not under real traffic.
 - The simulated judge only notices answers that give up. For a replay that means something, use a real model as the judge.
 - A replay runs inside one gateway. If that one restarts, the replay stops and must be started again.
 - Text only. Images and audio are refused with a clear error, not silently dropped.
@@ -225,6 +261,10 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
 | `gateway/lua/` | Atomic Redis scripts |
 | `workspaces/` | Console backend: accounts, encrypted keys, routes, request history |
+| `workspaces/planner.py` | Predicts how other designs of a route would behave |
+| `workspaces/objectives.py` | Reliability targets and error budgets |
+| `spec/` | TLA+ models of the budget and the breaker |
+| `deploy/` | Kubernetes setup |
 | `workspaces/engineer.py` | The AI engineer |
 | `workspaces/replay.py` | Replays and the judge |
 | `agent/` | LangGraph agent that runs through the gateway |

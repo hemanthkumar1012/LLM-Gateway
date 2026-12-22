@@ -3,19 +3,11 @@ import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
 import { get, post } from './api'
 import Entrance from './Entrance'
 
-const places = [
-  ['/console', 'Overview'],
-  ['/console/engineer', 'AI engineer'],
-  ['/console/routes', 'Routes'],
-  ['/console/replays', 'Replays'],
-  ['/console/providers', 'Providers'],
-  ['/console/keys', 'Keys'],
-  ['/console/playground', 'Playground'],
-  ['/console/requests', 'Requests'],
-  ['/console/alerts', 'Alerts'],
-  ['/console/team', 'Team'],
-  ['/console/activity', 'Activity'],
-  ['/console/settings', 'Settings'],
+export const groups = [
+  ['Watch', [['/console', 'Overview'], ['/console/reliability', 'Reliability'], ['/console/requests', 'Requests'], ['/console/alerts', 'Alerts']]],
+  ['Improve', [['/console/design', 'Design studio'], ['/console/engineer', 'AI engineer'], ['/console/replays', 'Replays'], ['/console/playground', 'Playground']]],
+  ['Set up', [['/console/routes', 'Routes'], ['/console/providers', 'Providers'], ['/console/keys', 'Keys']]],
+  ['Workspace', [['/console/team', 'Team'], ['/console/activity', 'Activity'], ['/console/settings', 'Settings']]],
 ]
 
 export const useWorkspace = () => useOutletContext()
@@ -51,7 +43,12 @@ export default function Console() {
             </select>
           )
           : <strong>{workspace.name}</strong>}
-        {places.map(([path, title]) => <NavLink key={path} to={path} end={path === '/console'}>{title}</NavLink>)}
+        {groups.map(([name, places]) => (
+          <div key={name} role="group" aria-label={name}>
+            <span>{name}</span>
+            {places.map(([path, title]) => <NavLink key={path} to={path} end={path === '/console'}>{title}</NavLink>)}
+          </div>
+        ))}
       </nav>
       <div className="room">
         {!workspace.email && (

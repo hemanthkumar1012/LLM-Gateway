@@ -8,6 +8,7 @@ const rules = {
   line_closed: { title: 'A line is closed after failures' },
   failing: { title: 'Requests fail', unit: '% or more in 5 minutes', value: 5 },
   slow: { title: 'Answers are slow', unit: 'ms or more for the slowest 5%', value: 5000 },
+  burn: { title: 'A route uses its error budget too fast' },
   budget: { title: 'A key nears its budget', unit: '% of the month used', value: 80 },
 }
 const services = {

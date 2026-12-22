@@ -2,13 +2,16 @@ import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import Activity from './console/Activity'
 import Alerts from './console/Alerts'
+import Palette from './components/Palette'
 import Console from './console/Console'
+import Design from './console/Design'
 import Engineer from './console/Engineer'
 import Join from './console/Join'
 import Keys from './console/Keys'
 import Overview from './console/Overview'
 import Playground from './console/Playground'
 import Providers from './console/Providers'
+import Reliability from './console/Reliability'
 import Replays from './console/Replays'
 import Requests from './console/Requests'
 import RoutesPage from './console/Routes'
@@ -16,6 +19,7 @@ import Settings from './console/Settings'
 import Team from './console/Team'
 import { GatewayProvider } from './gateway'
 import Agent from './pages/Agent'
+import Architecture from './pages/Architecture'
 import Home from './pages/Home'
 import HowItWorks, { repo } from './pages/HowItWorks'
 import Live from './pages/Live'
@@ -24,6 +28,7 @@ import Results from './pages/Results'
 
 const pages = [
   ['/', 'Home', Home],
+  ['/architecture', 'Architecture', Architecture],
   ['/live', 'Live map', Live],
   ['/agent', 'Agent', Agent],
   ['/monitor', 'Monitoring', Monitor],
@@ -50,9 +55,10 @@ function Header() {
     <header className="top">
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
-        {pages.slice(1).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
+        {pages.slice(1, 6).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
       </nav>
       <Link className="button primary" to="/console">Open console</Link>
+      <Palette pages={pages} actions={[[theme === 'dark' ? 'Light mode' : 'Dark mode', toggle]]} />
       <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light' : 'Dark'}<span> mode</span></button>
     </header>
   )
@@ -87,6 +93,8 @@ export default function App() {
               <Route path="playground" element={<Playground />} />
               <Route path="requests" element={<Requests />} />
               <Route path="engineer" element={<Engineer />} />
+              <Route path="design" element={<Design />} />
+              <Route path="reliability" element={<Reliability />} />
               <Route path="replays" element={<Replays />} />
               <Route path="replays/:id" element={<Replays />} />
               <Route path="alerts" element={<Alerts />} />
@@ -99,7 +107,7 @@ export default function App() {
         </main>
         <footer>
           <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. <a href={repo}>Code on GitHub</a></p>
-          <p>Python, FastAPI, Redis, LangGraph, React, OpenTelemetry, Prometheus, Grafana and Docker</p>
+          <p>Python, FastAPI, Redis, LangGraph, React, OpenTelemetry, Prometheus, Kubernetes and TLA+</p>
         </footer>
       </GatewayProvider>
     </BrowserRouter>

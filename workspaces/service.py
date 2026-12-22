@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from redis.exceptions import RedisError
 from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.exc import SQLAlchemyError
 
 from gateway.config import Provider, Space, Target, Team
 from gateway.releases import Release, reason
@@ -16,6 +17,7 @@ from .engineer import Engineer
 from .secrets import Safe, fingerprint
 
 log = logging.getLogger("gateway")
+STALE_S = 3600              # how long the last known state may be used while the database is away
 CONFIG_TTL_S = 10            # other gateway copies notice a change within this time
 KEEP_REQUESTS_S = 30 * 86400
 KEEP_GUESTS_S = 7 * 86400    # a workspace without an account is removed after a quiet week
@@ -149,7 +151,23 @@ class Service:
         cached = self.teams.get(cache_key)
         if cached and cached[0] > time.monotonic():
             return cached[1]
+        try:
+            team = await self._load_team(condition)
+        except (SQLAlchemyError, OSError) as e:
+            # Without the database nobody can change a key or a route, so the last known state is still
+            # the best one. It is used for an hour at most, because a revoked key must not live for ever.
+            if not cached or time.monotonic() > cached[0] + STALE_S:
+                raise self.Refused(503, "not_ready", "The service cannot check keys right now. Try again in a moment.") from e
+            log.warning("the database is away, using the last known state of %s", cached[1].name)
+            return cached[1]
         self.teams.pop(cache_key, None)
+        if team:
+            if len(self.teams) > 5000:
+                self.teams.clear()
+            self.teams[cache_key] = (time.monotonic() + CONFIG_TTL_S, team)
+        return team
+
+    async def _load_team(self, condition):
         row = await self.one(select(db.keys).where(condition))
         if not row or row["revoked_at"] or (row["expires_at"] and row["expires_at"] < db.now()):
             return None
@@ -159,9 +177,6 @@ class Service:
         await self._restore_budget(team)
         await self.write(update(db.keys).where(db.keys.c.id == row["id"]).values(used_at=db.now()),
                          update(db.workspaces).where(db.workspaces.c.id == row["workspace_id"]).values(seen_at=db.now()))
-        if len(self.teams) > 5000:
-            self.teams.clear()
-        self.teams[cache_key] = (time.monotonic() + CONFIG_TTL_S, team)
         return team
 
     def month_start_ms(self):
