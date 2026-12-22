@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from gateway.activity import summarise
 from gateway.learner import KINDS, owner_scores
+from gateway.releases import compare
 from gateway.requests import ChatRequest
 
 from . import catalog, db, secrets
@@ -246,7 +247,8 @@ async def provider_models(provider_id: str, request: Request, workspace: Workspa
 async def remove_provider(provider_id: str, workspace: Workspace, service: Service):
     p = await find(service, db.providers, workspace, provider_id, "provider")
     used = [r["name"] for r in await service.rows(select(db.routes).where(mine(db.routes, workspace)))
-            if any(t["provider_id"] == provider_id for t in r["targets"])]
+            if any(t["provider_id"] == provider_id for t in r["targets"])
+            or (r["release"] and r["release"]["state"] == "running" and r["release"]["target"]["provider_id"] == provider_id)]
     if used:
         raise Problem(409, f"{p['name']} is still used by the route {', '.join(used)}. Take it off the route first.")
     await service.write(delete(db.providers).where(mine(db.providers, workspace, provider_id)))
@@ -272,7 +274,9 @@ class RouteForm(Form):
 
 
 def show_route(r):
-    return {k: r[k] for k in ("id", "name", "targets", "hedge", "cache", "learn")}
+    release = r.get("release")
+    return {k: r[k] for k in ("id", "name", "targets", "hedge", "cache", "learn")} | {
+        "release": {k: release[k] for k in ("id", "state", "target", "share")} if release else None}
 
 
 async def check_targets(service, workspace, body):
@@ -306,15 +310,17 @@ async def add_route(body: RouteForm, workspace: Workspace, service: Service):
 
 @router.put("/routes/{route_id}")
 async def save_route(route_id: str, body: RouteForm, workspace: Workspace, service: Service):
-    await find(service, db.routes, workspace, route_id, "route")
+    old = await find(service, db.routes, workspace, route_id, "route")
     await check_targets(service, workspace, body)
+    if body.learn and old["release"] and old["release"]["state"] == "running":
+        raise Problem(409, "Votes cannot choose the line while a new line is on trial. Stop the trial first.")
     try:
         await service.write(update(db.routes).where(mine(db.routes, workspace, route_id)).values(**body.model_dump()))
     except IntegrityError:
         raise Problem(409, f"There is already a route named {body.name}.")
     await service.add_event(workspace["id"], "route", f"Route {body.name} changed")
     service.forget(workspace["id"])
-    return show_route({"id": route_id, **body.model_dump()})
+    return show_route({**old, **body.model_dump()})
 
 
 @router.delete("/routes/{route_id}")
@@ -324,6 +330,67 @@ async def remove_route(route_id: str, workspace: Workspace, service: Service):
     await service.add_event(workspace["id"], "route", f"Route {r['name']} deleted")
     service.forget(workspace["id"])
     return {"ok": True}
+
+
+# ---- trying a new line on a small share of the traffic
+class ReleaseForm(Form):
+    target: RouteTarget
+    share: float = Field(0.1, ge=0.01, le=0.5)
+    slow_ms: int = Field(2000, ge=50, le=60000)
+
+
+async def show_release(request, route):
+    release = route["release"]
+    if not release:
+        return None
+    counts = await request.app.state.releases.counts(release["id"])
+    state, checks = compare(counts)
+    if release["state"] == "running":
+        release = {**release, "checks": checks, "ready": state == "ready"}
+    return {**release, "average": {arm: {
+        "ms": round(c["ms"] / (c["n"] - c["failed"])) if c["n"] > c["failed"] else None,
+        "cost_usd": c["cost"] / c["n"] / 1e6 if c["n"] else None} for arm, c in counts.items()}}
+
+
+@router.get("/routes/{route_id}/release")
+async def get_release(route_id: str, request: Request, workspace: Workspace, service: Service):
+    return await show_release(request, await find(service, db.routes, workspace, route_id, "route"))
+
+
+@router.post("/routes/{route_id}/release")
+async def start_release(route_id: str, body: ReleaseForm, request: Request, workspace: Workspace, service: Service):
+    route = await find(service, db.routes, workspace, route_id, "route")
+    if route["release"] and route["release"]["state"] == "running":
+        raise Problem(409, "This route already has a new line on trial.")
+    if route["learn"]:
+        raise Problem(409, "This route lets votes choose the line. Switch that off to try a new line.")
+    await find(service, db.providers, workspace, body.target.provider_id, "provider")
+    first = route["targets"][0]
+    if (first["provider_id"], first["model"]) == (body.target.provider_id, body.target.model):
+        raise Problem(400, "This model is already the first line.")
+    if len(route["targets"]) >= 8 and body.target.model not in [t["model"] for t in route["targets"]]:
+        raise Problem(400, "A route can have 8 lines. Take one off first.")
+    release = {"id": db.new_id(), "state": "running", "started_at": db.now(), **body.model_dump()}
+    await service.write(update(db.routes).where(mine(db.routes, workspace, route_id)).values(release=release))
+    await service.add_event(workspace["id"], "release", f"{body.target.model} gets {body.share:.0%} of {route['name']}")
+    service.forget(workspace["id"])
+    return await show_release(request, {**route, "release": release})
+
+
+class EndRelease(Form):
+    promote: bool
+
+
+@router.post("/routes/{route_id}/release/end")
+async def end_release(route_id: str, body: EndRelease, request: Request, workspace: Workspace, service: Service):
+    route = await find(service, db.routes, workspace, route_id, "route")
+    release = route["release"] or {}
+    _, checks = compare(await request.app.state.releases.counts(release.get("id", "")))
+    state = "promoted" if body.promote else "stopped"
+    if not await service.end_release(workspace["id"], route_id, release.get("id"), state, checks):
+        raise Problem(409, "This trial has already ended.")
+    await service.add_event(workspace["id"], "release", f"{release['target']['model']} {'is now the first line of' if body.promote else 'was taken off'} {route['name']}")
+    return show_route(await find(service, db.routes, workspace, route_id, "route"))
 
 
 # ---- gateway keys
@@ -426,7 +493,8 @@ async def list_events(workspace: Workspace, service: Service):
 async def live(request: Request, workspace: Workspace, service: Service):
     """The signals on the map: which lines are open, and what the simulated providers are set to."""
     space, limits = await service.space(workspace["id"]), request.app.state.router.limits
-    targets = {t.key: t for chain in space.routes.values() for t in chain}
+    targets = {t.key: t for chain in space.routes.values() for t in chain} | {
+        x.target.key: x.target for x in space.releases.values()}
     simulated = (await request.app.state.client.get(f"{os.environ['SIMULATOR_URL']}/control")).json()
     learned = []
     for route in space.learn & set(space.routes):
@@ -439,7 +507,7 @@ async def live(request: Request, workspace: Workspace, service: Service):
 
 
 class LabForm(Form):
-    mode: Literal["ok", "slow", "error", "hang", "ratelimit", "cut"]
+    mode: Literal["ok", "slow", "error", "hang", "ratelimit", "cut", "badjson"]
 
 
 @router.put("/lab/{slot}")
@@ -458,8 +526,7 @@ async def playground(body: ChatRequest, request: Request, workspace: Workspace, 
 @router.post("/feedback")
 async def feedback(request: Request, workspace: Workspace, service: Service):
     body, team = await request.json(), await service.playground_team(workspace["id"])
-    if not await request.app.state.learner.feedback(str(body.get("id", ""))[:80].removeprefix("chatcmpl-"), team,
-                                                    bool(body.get("good"))):
+    if not await request.app.state.vote(str(body.get("id", ""))[:80].removeprefix("chatcmpl-"), team, bool(body.get("good"))):
         raise Problem(404, "This answer already has a vote.")
     return {"saved": True}
 

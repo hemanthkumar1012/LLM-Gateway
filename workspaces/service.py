@@ -8,6 +8,7 @@ from redis.exceptions import RedisError
 from sqlalchemy import delete, func, insert, select, update
 
 from gateway.config import Provider, Space, Target, Team
+from gateway.releases import Release, reason
 
 from . import catalog, db
 from .secrets import Safe, fingerprint
@@ -62,18 +63,50 @@ class Service:
                 kind = catalog.KINDS[p["kind"]]
                 ready[p["id"]] = Provider(p["name"], kind["type"], kind["url"], key,
                                           kind.get("max_tokens_field", "max_tokens"))
-        chains, rows = {}, await self.rows(select(db.routes).where(db.routes.c.workspace_id == workspace_id))
+        def line(t):
+            return Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id)
+
+        chains, releases, rows = {}, {}, await self.rows(select(db.routes).where(db.routes.c.workspace_id == workspace_id))
         for r in rows:
-            chain = [Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id)
-                     for t in r["targets"] if t["provider_id"] in ready]
+            chain = [line(t) for t in r["targets"] if t["provider_id"] in ready]
             if chain:
                 chains[r["name"]] = chain
+                x = r["release"]
+                if x and x["state"] == "running" and x["target"]["provider_id"] in ready:
+                    releases[r["name"]] = Release(x["id"], r["id"], line(x["target"]), x["share"], x["slow_ms"])
 
         def named(option):
             return frozenset(r["name"] for r in rows if r[option])
-        space = Space(workspace_id, chains, named("hedge"), named("cache"), named("learn"), workspace["keep_text"])
+        space = Space(workspace_id, chains, named("hedge"), named("cache"), named("learn"), workspace["keep_text"], releases)
         self.spaces[workspace_id] = (time.monotonic() + CONFIG_TTL_S, space)
         return space
+
+    # ---- releases
+    async def end_release(self, workspace_id, route_id, release_id, state, checks, why=""):
+        """Writes the result down once. Returns the route, or None if the release had already ended."""
+        r = db.routes.c
+        async with self.engine.begin() as c:
+            route = (await c.execute(select(db.routes).where((r.id == route_id) & (r.workspace_id == workspace_id))
+                                     .with_for_update())).mappings().first()
+            release = route and route["release"]
+            if not release or release["id"] != release_id or release["state"] != "running":
+                return None
+            values = {"release": {**release, "state": state, "ended_at": db.now(), "why": why, "checks": checks}}
+            if state == "promoted":
+                new = release["target"]
+                rest = [t for t in route["targets"] if (t["provider_id"], t["model"]) != (new["provider_id"], new["model"])]
+                values["targets"] = [new, *rest]
+            await c.execute(update(db.routes).where(r.id == route_id).values(**values))
+        self.forget(workspace_id)
+        return dict(route)
+
+    async def release_verdict(self, release, state, checks):
+        """Called by one gateway copy, once, when the numbers have become clear."""
+        workspace_id, name = release.target.scope, release.target.id
+        if state == "ready":
+            await self.add_event(workspace_id, "release", f"{name} is as good as the old line and can go first")
+        elif route := await self.end_release(workspace_id, release.route_id, release.id, "rolled_back", checks, reason(checks)):
+            await self.add_event(workspace_id, "line_closed", f"{name} was taken off {route['name']}: {reason(checks)}")
 
     def forget(self, workspace_id):
         self.spaces.pop(workspace_id, None)

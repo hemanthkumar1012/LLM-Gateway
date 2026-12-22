@@ -36,7 +36,7 @@ export async function stream(body, onText, signal) {
     const { error } = await response.json()
     throw Object.assign(new Error(error.message), { attempts: error.attempts })
   }
-  const result = { text: '', attempts: [], masked: {}, firstMs: null }
+  const result = { text: '', calls: [], attempts: [], masked: {}, firstMs: null }
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
   let buffer = ''
   while (true) {
@@ -53,6 +53,8 @@ export async function stream(body, onText, signal) {
       result.id = chunk.id
       if (chunk.gateway) Object.assign(result, chunk.gateway)
       if (chunk.usage) result.tokens = chunk.usage.total_tokens
+      result.calls.push(...(chunk.choices[0]?.delta?.tool_calls ?? []).map(({ index, ...c }) => c))
+      if (result.calls.length) result.firstMs ??= Math.round(performance.now() - started)
       const text = chunk.choices[0]?.delta?.content
       if (text) {
         result.firstMs ??= Math.round(performance.now() - started)

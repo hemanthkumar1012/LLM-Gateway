@@ -22,6 +22,8 @@ const outcomes = {
   timeout: 'no answer',
   rate_limited: 'rate limited',
   http_503: 'down',
+  broken_output: 'broken answer',
+  refused_request: 'cannot do this',
 }
 
 export const describe = (outcome) => outcomes[outcome] ?? outcome.replaceAll('_', ' ')

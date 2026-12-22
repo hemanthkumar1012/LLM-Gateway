@@ -21,8 +21,8 @@ async def test_answers_and_charges_real_usage(api):
 async def test_bad_key_wrong_route_and_unknown_field(api):
     assert (await api.ask(key="nope")).status_code == 401
     assert (await api.ask(key="slow", model="private")).status_code == 404
-    r = await api.ask(tools=[])
-    assert r.status_code == 400 and "tools" in r.json()["error"]["message"]
+    r = await api.ask(seed=1)
+    assert r.status_code == 400 and "seed" in r.json()["error"]["message"]
 
 
 # ---- failover

@@ -51,6 +51,7 @@ class Space:
     cache: frozenset = frozenset()
     learn: frozenset = frozenset()
     keep_text: bool = False
+    releases: dict = field(default_factory=dict)  # route name -> Release
 
 
 @dataclass(frozen=True)

@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import outage from '../../../bench/results.json'
 import learning from '../../../bench/learning.json'
 import overload from '../../../bench/overload.json'
+import releases from '../../../bench/releases.json'
 
 const find = (name) => outage.results.find((r) => r.case === name)
 const quick = (name) => {
@@ -97,6 +98,24 @@ export default function Results() {
             ['No protection', overload.results[0].live.answered_pct],
             ['Circuit breaker only', overload.results[1].live.answered_pct],
             ['With overload control', overload.results[2].live.answered_pct, true],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>Judging a new model without false alarms</h3>
+          <p>
+            Two equally good models were compared {releases.runs} times. Looking at the usual test after every request
+            finds a difference that is not there. The gateway's test may be looked at any time. Its price is patience:
+            a model that fails 10% instead of 2% is caught after about {releases.cases[2].ours.typical_requests} requests, not {releases.cases[2].usual.typical_requests}.
+          </p>
+        </div>
+        <Bars
+          caption="Good models thrown out by mistake"
+          rows={[
+            ['Usual test', 100 * releases.cases[0].usual.stopped],
+            ['This gateway', 100 * releases.cases[0].ours.stopped, true],
           ]}
         />
       </article>

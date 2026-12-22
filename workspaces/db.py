@@ -6,6 +6,7 @@ import time
 import uuid
 
 from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, MetaData, String, Table, Text, event, text
+from sqlalchemy import inspect as look_at
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -59,6 +60,7 @@ routes = table(
     Column("hedge", Boolean, nullable=False, default=False),
     Column("cache", Boolean, nullable=False, default=False),
     Column("learn", Boolean, nullable=False, default=False),
+    Column("release", JSON(none_as_null=True)),  # the latest trial of a new line, see api.py
     Index("one_route_name", "workspace_id", "name", unique=True))
 
 keys = table(
@@ -121,20 +123,34 @@ def make_engine():
     ).execution_options(schema_translate_map={None: SCHEMA})
 
 
+def prepare(connection):
+    """Creates missing tables, and adds columns that a newer version brought. New columns are always
+    optional, so older gateway copies keep working during an update."""
+    meta.create_all(connection)
+    schema = SCHEMA if connection.dialect.name == "postgresql" else None
+    quote = connection.dialect.identifier_preparer.quote
+    for t in meta.sorted_tables:
+        there = {c["name"] for c in look_at(connection).get_columns(t.name, schema=schema)}
+        for c in t.columns:
+            if c.name not in there:
+                name = f"{schema}.{quote(t.name)}" if schema else quote(t.name)
+                connection.execute(text(f"ALTER TABLE {name} ADD COLUMN {quote(c.name)} {c.type.compile(connection.dialect)}"))
+
+
 async def create_tables(engine):
     """Several gateways may start together, so only one at a time looks for missing tables."""
     if engine.dialect.name == "postgresql":
         async with engine.begin() as c:
             await c.execute(text("SELECT pg_advisory_xact_lock(hashtext('llm_gateway tables'))"))
             await c.execute(CreateSchema(SCHEMA, if_not_exists=True))
-            await c.run_sync(meta.create_all)
+            await c.run_sync(prepare)
         return
     for attempt in range(20):
         try:
             async with engine.connect() as c:
                 await c.exec_driver_sql("PRAGMA journal_mode=WAL")  # stays on for this file
             async with engine.begin() as c:
-                await c.run_sync(meta.create_all)
+                await c.run_sync(prepare)
             return
         except OperationalError:  # another gateway is creating the same tables right now
             if attempt == 19:

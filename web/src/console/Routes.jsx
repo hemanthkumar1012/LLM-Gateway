@@ -18,7 +18,7 @@ export default function Routes() {
   if (id) {
     const route = routes.find((r) => r.id === id)
     if (!route) return <p>This route does not exist any more. <Link to="/console/routes">See all routes</Link></p>
-    return <RouteEditor key={id} route={route} providers={connected.providers} onSaved={reload} />
+    return <RouteEditor key={route.release?.state === 'promoted' ? route.release.id : id} route={route} providers={connected.providers} onSaved={reload} />
   }
 
   async function create() {
@@ -46,7 +46,7 @@ export default function Routes() {
             <Link to={`/console/routes/${route.id}`}>
               <strong>{route.name}</strong>
               <span className="strip">{route.targets.map((t, i) => <i key={i} style={{ background: lineColors(route.targets, connected.providers)[i] }}>{nameOf(t)}</i>)}</span>
-              <span className="quiet">{[route.hedge && 'races a backup', route.cache && 'reuses answers', route.learn && 'learns from votes'].filter(Boolean).join(', ') || 'plain order'}</span>
+              <span className="quiet">{[route.release?.state === 'running' && 'trying a new model', route.hedge && 'races a backup', route.cache && 'reuses answers', route.learn && 'learns from votes'].filter(Boolean).join(', ') || 'plain order'}</span>
             </Link>
           </li>
         ))}

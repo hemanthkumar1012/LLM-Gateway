@@ -1,0 +1,50 @@
+{
+  "runs": 400,
+  "looks": 2000,
+  "cases": [
+    {
+      "title": "Same quality, 2% fail",
+      "usual": {
+        "stopped": 0.2775,
+        "typical_requests": 23
+      },
+      "ours": {
+        "stopped": 0.0,
+        "typical_requests": null
+      }
+    },
+    {
+      "title": "Fails 5% instead of 2%",
+      "usual": {
+        "stopped": 1.0,
+        "typical_requests": 58
+      },
+      "ours": {
+        "stopped": 0.9175,
+        "typical_requests": 1092
+      }
+    },
+    {
+      "title": "Fails 10% instead of 2%",
+      "usual": {
+        "stopped": 1.0,
+        "typical_requests": 16
+      },
+      "ours": {
+        "stopped": 1.0,
+        "typical_requests": 222
+      }
+    },
+    {
+      "title": "Fails half the time",
+      "usual": {
+        "stopped": 1.0,
+        "typical_requests": 10
+      },
+      "ours": {
+        "stopped": 1.0,
+        "typical_requests": 15
+      }
+    }
+  ]
+}
