@@ -2,6 +2,8 @@
 
 [![tests](https://github.com/hemanthkumar1012/LLM-Gateway/actions/workflows/test.yml/badge.svg)](https://github.com/hemanthkumar1012/LLM-Gateway/actions/workflows/test.yml)
 
+**[Live demo](https://llm-gateway-demo-vu6u.onrender.com)** (simulated providers; the free server may need a minute to wake up)
+
 One address for every LLM call. It gives each team a budget and a rate limit, moves requests to a backup when a provider fails or is slow, hides personal data, answers repeated questions from a cache, learns which cheaper model is good enough, and protects live users when providers are full. It speaks the OpenAI chat format, so existing OpenAI client code works by changing the base URL.
 
 ```
@@ -76,6 +78,8 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 ```
 
 **Demo:** open the console, choose route `demo`, set alpha to "Hanging" and press Send. Beta overtakes it. Send a few more: the breaker opens and alpha is skipped at once. "Use private data example" shows what is hidden from the provider.
+
+**Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` serves the console page from Vercel and forwards its calls to Render.
 
 ## How it works, and why
 
