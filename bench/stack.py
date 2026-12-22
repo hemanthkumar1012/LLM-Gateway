@@ -20,11 +20,12 @@ def port():
 
 
 @contextlib.asynccontextmanager
-async def stack(**settings):
+async def stack(routes=None, **settings):
     rp, sp, gp = port(), port(), port()
     sim = f"http://127.0.0.1:{sp}"
     raw = yaml.safe_load(open(f"{ROOT}/bench/config.yaml"))
     raw["settings"].update(settings)
+    raw["routes"].update(routes or {})
     with tempfile.TemporaryDirectory() as d:
         with open(f"{d}/c.yaml", "w") as f:
             yaml.safe_dump(raw, f)

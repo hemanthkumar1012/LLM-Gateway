@@ -1,0 +1,3 @@
+# kubectl apply -k deploy/demo      a complete demo with simulated providers
+# For real use, copy deploy/demo, put your own config.yaml and secrets in it, and set DATABASE_URL for the console.
+resources: [gateway.yaml, redis.yaml, network.yaml]

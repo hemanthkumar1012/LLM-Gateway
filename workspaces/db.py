@@ -80,6 +80,7 @@ routes = table(
     Column("cache", Boolean, nullable=False, default=False),
     Column("learn", Boolean, nullable=False, default=False),
     Column("release", JSON(none_as_null=True)),  # the latest trial of a new line, see api.py
+    Column("objective", JSON(none_as_null=True)),  # {good_pct, within_ms, days}
     Index("one_route_name", "workspace_id", "name", unique=True))
 
 keys = table(
@@ -125,7 +126,7 @@ events = table(
 
 alerts = table(
     "alerts", workspace_column(),
-    Column("rule", String(20), nullable=False),   # line_closed, failing, slow or budget
+    Column("rule", String(20), nullable=False),   # line_closed, failing, slow, budget or burn
     Column("value", Float),
     Column("service", String(20), nullable=False),
     Column("sealed_url", Text, nullable=False),

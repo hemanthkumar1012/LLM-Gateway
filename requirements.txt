@@ -14,3 +14,4 @@ asyncpg==0.32.0
 aiosqlite==0.22.1
 cryptography==51.0.1
 jsonschema==4.26.0
+numpy==2.5.3

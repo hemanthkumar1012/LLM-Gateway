@@ -114,7 +114,13 @@ async def test_hold_of_a_crashed_gateway_expires(api, stack):
     assert (await s.open(t, "m", "a", 1, 900_000, 0.2))[0] == 1
     assert await s.open(t, "m", "b", 1, 900_000, 5) == [2, 0, 900_000]
     await asyncio.sleep(0.3)
-    assert await s.open(t, "m", "c", 1, 900_000, 5) == [1, 8]  # a refused request is not counted
+    # The provider may have written the answer before the crash and will charge for it, so the hold is
+    # charged in full. Giving it back could cross the budget, see spec/Budget.tla.
+    assert await s.open(t, "m", "c", 1, 900_000, 5) == [2, 900_000, 0]
+    assert await s.open(t, "m", "d", 1, 100_000, 5) == [1, 8]  # refused requests did not use the rate limit
+    await s.close(t, "m", "a", 0, 300_000)                     # not dead after all, only slow: not counted twice
+    await s.close(t, "m", "d", 0, 50_000)
+    assert await s.r.get("budget:{crash}:m:spent") == "950000"
     await s.r.aclose()
 
 

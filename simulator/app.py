@@ -3,6 +3,7 @@ import asyncio
 import contextlib
 import json
 import os
+import random
 import time
 import zlib
 
@@ -20,7 +21,7 @@ MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest", "badjs
 def get(name):
     while len(state) > MAX_PROVIDERS:
         state.pop(next(iter(state)))  # the oldest; it starts again as working
-    return state.setdefault(name, {"mode": "ok", "latency_ms": 80, "calls": 0, "slow_every": 0, "last_prompt": "",
+    return state.setdefault(name, {"mode": "ok", "latency_ms": 80, "calls": 0, "slow_every": 0, "fail_share": 0, "spread": 0, "billed": [0, 0], "last_prompt": "",
                                    "capacity": 0, "gate": None})
 
 
@@ -63,7 +64,7 @@ async def control(name: str, req: Request):
     body = await req.json()
     if body.get("mode", "ok") not in MODES:
         return JSONResponse({"error": f"mode must be one of {MODES}"}, 400)
-    get(name).update({k: body[k] for k in ("mode", "latency_ms", "calls", "slow_every", "capacity", "private") if k in body})
+    get(name).update({k: body[k] for k in ("mode", "latency_ms", "calls", "slow_every", "fail_share", "spread", "capacity", "private") if k in body})
     get(name)["since"] = time.monotonic()
     if "capacity" in body:  # only this many calls are worked on at once, the rest queue inside
         get(name)["gate"] = asyncio.Semaphore(body["capacity"]) if body["capacity"] else None
@@ -78,6 +79,8 @@ async def chat(name: str, req: Request):
     mode = s["mode"]
     if mode == "error":
         return JSONResponse({"error": "simulated outage"}, 503)
+    if s["fail_share"] and random.random() < s["fail_share"]:
+        return JSONResponse({"error": "simulated hiccup"}, 503)
     if mode == "ratelimit":
         return JSONResponse({"error": "slow down"}, 429, headers={"retry-after": "2"})
     if mode == "badrequest":
@@ -90,7 +93,8 @@ async def chat(name: str, req: Request):
     if mode == "hang":
         await asyncio.sleep(120)
     async with s["gate"] or contextlib.nullcontext():
-        await asyncio.sleep(s["latency_ms"] / 1000)
+        # Real answer times have a long tail; spread 0.6 means that 1 in 20 takes almost 3 times as long.
+        await asyncio.sleep(s["latency_ms"] / 1000 * random.lognormvariate(0, s["spread"]))
     prompt = body["messages"][-1]["content"]
     text, calls = structured_reply(body, broken=mode == "badjson")
     if calls:
@@ -106,6 +110,7 @@ async def chat(name: str, req: Request):
     words = answer.split(" ")
     usage = {"prompt_tokens": sum(len(m["content"] or "") for m in body["messages"]) // 4 + 1,
              "completion_tokens": len(words)}
+    s["billed"] = [s["billed"][0] + usage["prompt_tokens"], s["billed"][1] + usage["completion_tokens"]]
     if not body.get("stream"):
         return {"choices": [{"message": {"role": "assistant", "content": " ".join(words)},
                              "finish_reason": "stop"}], "usage": usage}

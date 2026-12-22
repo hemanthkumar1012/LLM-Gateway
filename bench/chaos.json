@@ -1,0 +1,655 @@
+{
+ "rate_per_s": 60,
+ "seconds": 84,
+ "timeline": [
+  {
+   "at": 0,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 1,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 2,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 3,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 4,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 5,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 6,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 7,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 8,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 9,
+   "good": 44,
+   "slow": 0,
+   "retried": 1,
+   "failed": 0
+  },
+  {
+   "at": 10,
+   "good": 30,
+   "slow": 0,
+   "retried": 15,
+   "failed": 0
+  },
+  {
+   "at": 11,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 12,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 13,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 14,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 15,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 16,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 17,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 18,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 19,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 20,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 21,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 22,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 23,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 24,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 25,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 26,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 27,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 28,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 29,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 30,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 31,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 32,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 33,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 34,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 35,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 36,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 37,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 38,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 39,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 40,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 41,
+   "good": 41,
+   "slow": 4,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 42,
+   "good": 0,
+   "slow": 45,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 43,
+   "good": 34,
+   "slow": 11,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 44,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 45,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 46,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 47,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 48,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 49,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 50,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 51,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 52,
+   "good": 0,
+   "slow": 0,
+   "retried": 45,
+   "failed": 0
+  },
+  {
+   "at": 53,
+   "good": 42,
+   "slow": 0,
+   "retried": 3,
+   "failed": 0
+  },
+  {
+   "at": 54,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 55,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 56,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 57,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 58,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 59,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 60,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 61,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 62,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 63,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 64,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 65,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 66,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 67,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 68,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 69,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 70,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 71,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 72,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 73,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 74,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 75,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 76,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 77,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 78,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 79,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 80,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 81,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 82,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  },
+  {
+   "at": 83,
+   "good": 45,
+   "slow": 0,
+   "retried": 0,
+   "failed": 0
+  }
+ ],
+ "all": {
+  "requests": 3780,
+  "answered_pct": 100.0,
+  "first_try_pct": 98.31
+ },
+ "faults": [
+  {
+   "from": 10,
+   "to": 16,
+   "what": "One gateway is killed",
+   "requests": 270,
+   "answered_pct": 100.0,
+   "first_try_pct": 94.44
+  },
+  {
+   "from": 24,
+   "to": 34,
+   "what": "The main provider hangs",
+   "requests": 450,
+   "answered_pct": 100.0,
+   "first_try_pct": 100.0
+  },
+  {
+   "from": 42,
+   "to": 44,
+   "what": "Redis freezes for 2 seconds",
+   "requests": 90,
+   "answered_pct": 100.0,
+   "first_try_pct": 100.0
+  },
+  {
+   "from": 52,
+   "to": 53.5,
+   "what": "Redis is killed and restarted",
+   "requests": 67,
+   "answered_pct": 100.0,
+   "first_try_pct": 28.36
+  },
+  {
+   "from": 62,
+   "to": 77,
+   "what": "Every gateway is replaced, one by one",
+   "requests": 675,
+   "answered_pct": 100.0,
+   "first_try_pct": 100.0
+  }
+ ],
+ "money": {
+  "budget_usd": 0.2,
+  "billed_usd": 0.195804,
+  "counted_usd": 0.198648,
+  "still_held_usd": 0.0,
+  "answered": 777,
+  "refused": 483,
+  "last_status": 402
+ },
+ "promises": {
+  "billed never above the budget": true,
+  "counted never below what was billed": true,
+  "nothing stays on hold": true
+ }
+}

@@ -10,7 +10,8 @@ if amt then
   redis.call('HINCRBY', KEYS[3], '_total', 0 - tonumber(amt))  -- see open.lua
   redis.call('HDEL', KEYS[3], ARGV[3])
   redis.call('ZREM', KEYS[4], ARGV[3])
+  redis.call('INCRBY', KEYS[2], ARGV[4])
+  redis.call('EXPIRE', KEYS[2], ARGV[5])
 end
-local spent = redis.call('INCRBY', KEYS[2], ARGV[4])
-redis.call('EXPIRE', KEYS[2], ARGV[5])
-return spent
+-- No hold: it had expired and was charged in full by open.lua. Adding the real cost would count it twice.
+return amt and 1 or 0

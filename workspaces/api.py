@@ -16,7 +16,7 @@ from gateway.learner import KINDS, owner_scores
 from gateway.releases import compare
 from gateway.requests import ChatRequest
 
-from . import catalog, db, secrets
+from . import catalog, db, objectives, secrets
 from .common import Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, slow_down, tell
 
 LIMITS = {"providers": 12, "routes": 20, "keys": 20}
@@ -204,6 +204,8 @@ async def start_release(route_id: str, body: ReleaseForm, request: Request, work
         raise Problem(400, "This model is already the first line.")
     if len(route["targets"]) >= 8 and body.target.model not in [t["model"] for t in route["targets"]]:
         raise Problem(400, "A route can have 8 lines. Take one off first.")
+    if await objectives.used_up(service, workspace["id"], route):
+        raise Problem(409, "The error budget of this route is used up. Repair it first, or change its target under Reliability.")
     release = {"id": db.new_id(), "state": "running", "started_at": db.now(), **body.model_dump()}
     await service.write(update(db.routes).where(mine(db.routes, workspace, route_id)).values(release=release))
     await tell(service, workspace, "release", f"{body.target.model} gets {body.share:.0%} of {route['name']}")

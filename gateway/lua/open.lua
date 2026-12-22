@@ -24,13 +24,17 @@ for i = 1, 2 do
 end
 if wait > 0 then return {0, wait, math.floor(levels[1])} end
 
--- Release holds left behind by a gateway that crashed mid-request.
+-- A hold expires when a gateway crashed or stalled in the middle of a request. The provider may already
+-- have written the answer and will charge for it, so the hold is charged in full, not given back.
+-- spec/Budget.tla shows how giving it back can cross the budget.
 local spent_key, holds, expiry = KEYS[3], KEYS[4], KEYS[5]
 for _, id in ipairs(redis.call('ZRANGEBYSCORE', expiry, '-inf', now)) do
   local amt = redis.call('HGET', holds, id)
   if amt then
     redis.call('HINCRBY', holds, '_total', 0 - tonumber(amt))  -- not -x: minus zero is "-0", which Redis refuses
     redis.call('HDEL', holds, id)
+    redis.call('INCRBY', spent_key, amt)
+    redis.call('EXPIRE', spent_key, ARGV[8])
   end
   redis.call('ZREM', expiry, id)
 end
