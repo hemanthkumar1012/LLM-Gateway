@@ -8,6 +8,11 @@
     <meta property="og:title" content="LLM Gateway" />
     <meta property="og:description" content="Break an AI provider and watch every request still arrive." />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <script>
+      // Set before the first paint, so a dark page does not flash white.
+      document.documentElement.dataset.theme =
+        localStorage.getItem('theme') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    </script>
   </head>
   <body>
     <div id="root"></div>

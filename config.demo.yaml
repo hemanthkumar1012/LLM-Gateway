@@ -1,0 +1,35 @@
+# Settings of the public demo website. Compare with config.yaml, which is for normal use.
+settings:
+  first_token_timeout_s: 12
+  attempt_timeout_s: 30
+  route_deadline_s: 60
+  default_max_tokens: 512
+  on_redis_failure: closed
+  breaker_open_s: 5
+  hedge_routes: [demo, demo-auto]
+  cache_routes: [demo, smart]
+  learn_routes: [demo-auto]
+  quality_floor: 0.85
+
+providers:
+  gemini:    {type: gemini, base_url: "https://generativelanguage.googleapis.com", api_key_env: GEMINI_API_KEY}
+  sim-alpha: {type: openai, base_url_env: SIM_ALPHA_URL}
+  sim-beta:  {type: openai, base_url_env: SIM_BETA_URL}
+  sim-gamma: {type: openai, base_url_env: SIM_GAMMA_URL}
+
+routes:
+  smart:
+    - {provider: gemini, model: gemini-3.8-flash,      input_per_m: 1.50, output_per_m: 7.50}
+    - {provider: gemini, model: gemini-3.5-flash-lite, input_per_m: 0.30, output_per_m: 2.50}
+    - {provider: gemini, model: gemini-3.1-flash-lite, input_per_m: 0.25, output_per_m: 1.50}
+  demo: &simulated
+    - {provider: sim-alpha, model: fast,  input_per_m: 1.50, output_per_m: 7.50}
+    - {provider: sim-beta,  model: cheap, input_per_m: 0.30, output_per_m: 2.50}
+    - {provider: sim-gamma, model: local, input_per_m: 0,    output_per_m: 0}
+  demo-auto: *simulated
+
+# These keys are public. Only "visitor" can reach the real Gemini, and all visitors share its limits.
+teams:
+  - {name: search,  key_env: TEAM_SEARCH_KEY,  rpm: 600, tpm: 1000000, monthly_budget_usd: 5, routes: [demo, demo-auto]}
+  - {name: support, key_env: TEAM_SUPPORT_KEY, rpm: 60, tpm: 200000, monthly_budget_usd: 2, routes: [demo, demo-auto], mask_personal_data: true}
+  - {name: visitor, key_env: TEAM_VISITOR_KEY, rpm: 10, tpm: 40000, monthly_budget_usd: 3, routes: [smart], mask_personal_data: true, max_tokens: 2000}

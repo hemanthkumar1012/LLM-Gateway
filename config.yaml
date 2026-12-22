@@ -49,3 +49,5 @@ routes:
 teams:
   - {name: search,  key_env: TEAM_SEARCH_KEY,  rpm: 60, tpm: 200000, monthly_budget_usd: 5}
   - {name: support, key_env: TEAM_SUPPORT_KEY, rpm: 20, tpm: 100000,  monthly_budget_usd: 0.05, priority: batch, mask_personal_data: true}
+  # Used by the website for real Gemini answers. Everything it can spend is limited here.
+  - {name: visitor, key_env: TEAM_VISITOR_KEY, rpm: 10, tpm: 40000, monthly_budget_usd: 3, routes: [smart], mask_personal_data: true, max_tokens: 2000}

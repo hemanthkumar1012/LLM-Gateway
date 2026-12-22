@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ask, demoKeys, getLearned, getProviderModes, getStatus, sendFeedback, setProviderMode } from '../api'
-import { byTarget, describe, money } from '../providers'
-import Junction from './Junction'
+import { Link } from 'react-router'
+import { ask, demoKeys, sendFeedback } from '../api'
+import Junction from '../components/Junction'
+import Path from '../components/Path'
+import Tour from '../components/Tour'
+import { useGateway } from '../gateway'
+import { money, titleOf } from '../providers'
 
 const examples = {
   plain: 'Explain what a circuit breaker does, in two lines.',
@@ -9,77 +13,49 @@ const examples = {
 }
 const kinds = { EMAIL: 'email', AADHAAR: 'Aadhaar number', PHONE: 'phone number', PAN: 'PAN', CARD: 'card number' }
 
-export default function Live() {
-  const [status, setStatus] = useState(null)
-  const [learned, setLearned] = useState([])
-  const [providerModes, setProviderModes] = useState({})
+export default function Home() {
+  const { status, learned, hasGemini, refresh } = useGateway()
   const [prompt, setPrompt] = useState(examples.plain)
   const [route, setRoute] = useState('demo')
   const [hideData, setHideData] = useState(true)
   const [useCache, setUseCache] = useState(false)
   const [runs, setRuns] = useState([])
-  const [busy, setBusy] = useState(false)
+  const [waiting, setWaiting] = useState(0)
   const [voted, setVoted] = useState('')
   const number = useRef(0)
   const greeted = useRef(false)
 
-  // The support team's key has personal data masking switched on in config.yaml.
-  const key = hideData ? demoKeys.support : demoKeys.search
+  const gemini = route === 'smart'
+  // The support and visitor teams have personal data masking switched on in the gateway's config.
+  const key = gemini ? demoKeys.visitor : hideData ? demoKeys.support : demoKeys.search
   const latest = runs.at(-1)
 
-  async function refresh() {
-    try {
-      const [nextStatus, nextLearned, simulator] = await Promise.all([getStatus(), getLearned(), getProviderModes()])
-      setStatus(nextStatus)
-      setLearned(nextLearned)
-      setProviderModes(Object.fromEntries(Object.entries(simulator).map(([name, s]) => [name, s.mode])))
-      return true
-    } catch {
-      setStatus(null)
-      return false
-    }
-  }
-
   useEffect(() => {
-    let timer
-    const loop = async () => {
-      const connected = document.hidden ? greeted.current : await refresh()
-      if (connected && !greeted.current) {
-        greeted.current = true
-        send(1)
-      }
-      timer = setTimeout(loop, connected ? 6000 : 3000)
+    if (status && !greeted.current) {
+      greeted.current = true
+      send(1)
     }
-    loop()
-    return () => clearTimeout(timer)
-  }, [])
+  }, [status])
 
-  async function changeMode(name, mode) {
-    setProviderModes((all) => ({ ...all, [name]: mode }))
-    try {
-      await setProviderMode(name, mode)
-    } finally {
-      refresh()
-    }
-  }
-
-  async function send(count) {
-    setBusy(true)
+  async function send(count, options = { key, route, prompt, useCache }) {
+    setWaiting((n) => n + count)
     setVoted('')
     const one = async () => {
       let result
       try {
-        // The crowd uses the search team's key: it has the higher request limit.
-        result = await ask({ key: count > 1 ? demoKeys.search : key, route, prompt, useCache })
+        result = await ask(options)
       } catch (error) {
         result = { error: error.message, attempts: error.attempts ?? [] }
       }
-      setRuns((all) => [...all, { ...result, number: ++number.current, prompt, route, key }].slice(-40))
+      setRuns((all) => [...all, { ...result, ...options, number: ++number.current }].slice(-40))
+      setWaiting((n) => n - 1)
     }
     await Promise.all(Array.from({ length: count }, one))
-    setBusy(false)
     refresh()
   }
+
+  // The tour and the crowd always use the simulated providers.
+  const sendSimulated = (count) => send(count, { key: demoKeys.search, route: 'demo', prompt, useCache: false, maxTokens: 200 })
 
   async function vote(good) {
     setVoted('Saving')
@@ -96,19 +72,17 @@ export default function Live() {
   const hidden = Object.entries(latest?.masked ?? {}).map(([kind, n]) => `${n} ${kinds[kind] ?? kind}${n > 1 ? 's' : ''}`)
 
   return (
-    <section id="live" className="live">
+    <section className="live">
       <div className="intro">
         <h1>When an AI provider fails, your users should not notice.</h1>
-        <p>
-          LLM Gateway sits between an app and its AI providers. Set Alpha to “No answer”, send a request,
-          and watch it still arrive.
-        </p>
+        <p>LLM Gateway sits between an app and its AI providers. Set Alpha to “No answer”, send a request, and watch it still arrive.</p>
         <p className={status ? 'connection on' : 'connection'} role="status">
           {status ? 'Connected to the live gateway' : 'Waking up the free server. This can take a minute.'}
         </p>
       </div>
 
-      <Junction runs={runs} status={status} providerModes={providerModes} onModeChange={changeMode} />
+      <Tour send={sendSimulated} />
+      <Junction runs={runs} />
 
       <div className="desk">
         <form onSubmit={(e) => { e.preventDefault(); send(1) }}>
@@ -118,16 +92,17 @@ export default function Live() {
             <button type="button" onClick={() => setPrompt(examples.plain)}>Simple question</button>
             <button type="button" onClick={() => { setPrompt(examples.personal); setHideData(true) }}>With personal data</button>
           </div>
-          <label htmlFor="route">Who chooses the provider?</label>
+          <label htmlFor="route">Who answers?</label>
           <select id="route" value={route} onChange={(e) => setRoute(e.target.value)}>
-            <option value="demo">Fixed order, Alpha first</option>
-            <option value="demo-auto">The router learns from votes</option>
+            <option value="demo">Simulated providers, Alpha first</option>
+            <option value="demo-auto">Simulated, the router learns from votes</option>
+            <option value="smart" disabled={!hasGemini}>{hasGemini ? 'Real Gemini' : 'Real Gemini (not connected)'}</option>
           </select>
-          <label className="check"><input type="checkbox" checked={hideData} onChange={(e) => setHideData(e.target.checked)} /> Hide personal data from providers</label>
+          <label className="check"><input type="checkbox" checked={hideData || gemini} disabled={gemini} onChange={(e) => setHideData(e.target.checked)} /> Hide personal data from providers</label>
           <label className="check"><input type="checkbox" checked={useCache} onChange={(e) => setUseCache(e.target.checked)} /> Reuse the answer to a repeated question</label>
           <div className="actions">
-            <button className="primary" disabled={busy || !status}>Send request</button>
-            <button type="button" disabled={busy || !status} onClick={() => send(30)}>Send 30 at once</button>
+            <button className="primary" disabled={waiting > 0 || !status}>{waiting > 0 ? 'Waiting for the answer' : 'Send request'}</button>
+            {!gemini && <button type="button" disabled={waiting > 0 || !status} onClick={() => sendSimulated(30)}>Send 30 at once</button>}
           </div>
         </form>
 
@@ -135,7 +110,7 @@ export default function Live() {
           <h2>Answer</h2>
           {!latest && <p className="quiet">Your answer will appear here.</p>}
           {latest?.error && <p className="problem">{latest.error}</p>}
-          {latest?.text && <p>{latest.text}</p>}
+          {latest?.text && <p className="text">{latest.text}</p>}
           {hidden.length > 0 && <p className="hidden-data">The provider never saw {hidden.join(', ')}.</p>}
           {canVote && (
             <div className="vote">
@@ -144,13 +119,22 @@ export default function Live() {
               <span role="status">{voted}</span>
             </div>
           )}
-          <p className="quiet small">Demo providers are simulated, so answers only repeat your text. The routing is real.</p>
+          <p className="quiet small">
+            {gemini
+              ? 'Real answers from Google Gemini. All visitors share a small limit, so please do not enter private details.'
+              : 'Simulated providers only repeat your text. The routing is real.'}
+          </p>
         </div>
       </div>
 
       <Board runs={runs} />
-
       {learned.length > 0 && <Learned rows={learned} />}
+
+      <div className="more">
+        <Link to="/agent"><strong>Talk to the agent</strong> It checks orders and policies, and asks you before it gives a refund.</Link>
+        <Link to="/monitor"><strong>Watch the numbers</strong> Send traffic, break a provider, and see what users would feel.</Link>
+        <Link to="/results"><strong>Read the test results</strong> What each protection adds, measured under load.</Link>
+      </div>
     </section>
   )
 }
@@ -167,14 +151,7 @@ function Board({ runs }) {
           {rows.map((run) => (
             <tr key={run.number}>
               <td>{run.number}</td>
-              <td>
-                {run.attempts.length === 0 && (run.error ?? '')}
-                {run.attempts.map((a, i) => (
-                  <span key={i} className={a.outcome === 'ok' ? 'stop good' : 'stop'}>
-                    {a.target === 'cache' ? 'Cache' : byTarget(a.target)?.title ?? a.target} {describe(a.outcome)}
-                  </span>
-                ))}
-              </td>
+              <td>{run.attempts.length ? <Path stops={run.attempts} /> : run.error}</td>
               <td>{run.ms ? `${run.ms} ms` : 'Failed'}</td>
               <td>{run.cost === undefined ? 'None' : money(run.cost)}</td>
             </tr>
@@ -196,11 +173,8 @@ function Learned({ rows }) {
         <tbody>
           {rows.map((row) => (
             <tr key={row.team + row.route + row.kind + row.target}>
-              <td>{row.team}</td>
-              <td>{row.kind}</td>
-              <td>{byTarget(row.target)?.title ?? row.target}</td>
-              <td>{Math.round(row.good_share * 100)}%</td>
-              <td>{Math.round(row.votes)}</td>
+              <td>{row.team}</td><td>{row.kind}</td><td>{titleOf(row.target)}</td>
+              <td>{Math.round(row.good_share * 100)}%</td><td>{Math.round(row.votes)}</td>
             </tr>
           ))}
         </tbody>

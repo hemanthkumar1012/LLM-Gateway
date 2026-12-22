@@ -4,8 +4,21 @@
   "buildCommand": "cd web && npm run build",
   "outputDirectory": "web/dist",
   "rewrites": [
-    { "source": "/v1/:path*", "destination": "https://llm-gateway-demo-vu6u.onrender.com/v1/:path*" },
-    { "source": "/admin/:path*", "destination": "https://llm-gateway-demo-vu6u.onrender.com/admin/:path*" },
-    { "source": "/demo/:path*", "destination": "https://llm-gateway-demo-vu6u.onrender.com/demo/:path*" }
+    {
+      "source": "/v1/:path*",
+      "destination": "https://llm-gateway-demo-vu6u.onrender.com/v1/:path*"
+    },
+    {
+      "source": "/admin/:path*",
+      "destination": "https://llm-gateway-demo-vu6u.onrender.com/admin/:path*"
+    },
+    {
+      "source": "/demo/:path*",
+      "destination": "https://llm-gateway-demo-vu6u.onrender.com/demo/:path*"
+    },
+    {
+      "source": "/((?!v1/|admin/|demo/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

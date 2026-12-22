@@ -1,5 +1,5 @@
-// These keys are public on purpose. They only open the demo, which has no real AI provider behind it.
-export const demoKeys = { search: 'demo-search', support: 'demo-support', admin: 'demo-admin' }
+// These keys are public on purpose. They open only the demo, and each has its own small limits.
+export const demoKeys = { search: 'demo-search', support: 'demo-support', visitor: 'demo-visitor', admin: 'demo-admin' }
 
 const headers = (key) => ({ authorization: `Bearer ${key}`, 'content-type': 'application/json' })
 
@@ -18,31 +18,28 @@ async function readJson(response) {
   return data
 }
 
-export const getStatus = () => fetch('/admin/status', { headers: headers(demoKeys.admin) }).then(readJson)
-export const getLearned = () => fetch('/admin/learned', { headers: headers(demoKeys.admin) }).then(readJson)
-export const getProviderModes = () => fetch('/admin/simulator', { headers: headers(demoKeys.admin) }).then(readJson)
+const read = (path) => fetch(path, { headers: headers(demoKeys.admin) }).then(readJson)
+const post = (path, key, body) =>
+  fetch(path, { method: 'POST', headers: headers(key), body: JSON.stringify(body) }).then(readJson)
 
-export const setProviderMode = (name, mode) =>
-  fetch(`/admin/simulator/${name}`, {
-    method: 'POST',
-    headers: headers(demoKeys.admin),
-    body: JSON.stringify({ mode }),
-  }).then(readJson)
+export const getStatus = () => read('/admin/status')
+export const getLearned = () => read('/admin/learned')
+export const getProviderModes = () => read('/admin/simulator')
+export const getActivity = () => read('/admin/activity?minutes=5&step=10')
+export const setProviderMode = (name, mode) => post(`/admin/simulator/${name}`, demoKeys.admin, { mode })
+export const sendFeedback = (key, id, good) => post('/v1/feedback', key, { id, good })
 
-export const sendFeedback = (key, id, good) =>
-  fetch('/v1/feedback', { method: 'POST', headers: headers(key), body: JSON.stringify({ id, good }) }).then(readJson)
-
-export async function ask({ key, route, prompt, useCache }) {
+export async function ask({ key, route, prompt, useCache, maxTokens }) {
   const started = performance.now()
   const response = await fetch('/v1/chat/completions', {
     method: 'POST',
     headers: { ...headers(key), 'cache-control': useCache ? 'max-age=300' : 'no-cache' },
-    body: JSON.stringify({ model: route, messages: [{ role: 'user', content: prompt }] }),
+    body: JSON.stringify({ model: route, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }),
   })
   const data = await readJson(response)
   return {
     id: data.id,
-    text: data.choices[0].message.content,
+    text: data.choices[0].message.content || 'The model used its whole answer limit before writing anything. Ask a shorter question.',
     attempts: data.gateway.attempts,
     masked: data.gateway.masked ?? {},
     cost: data.gateway.cost_usd,
@@ -50,13 +47,9 @@ export async function ask({ key, route, prompt, useCache }) {
   }
 }
 
-export async function runAgent({ complaint, breakProvider, signal }, onEvent) {
-  const response = await fetch('/demo/agent', {
-    method: 'POST',
-    signal,
-    headers: headers(demoKeys.search),
-    body: JSON.stringify({ complaint, route: 'demo', break_provider: breakProvider }),
-  })
+async function streamAgent(path, body, signal, onEvent) {
+  const key = body.route === 'smart' ? demoKeys.visitor : demoKeys.search
+  const response = await fetch(path, { method: 'POST', signal, headers: headers(key), body: JSON.stringify(body) })
   if (!response.ok) return readJson(response)
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -70,3 +63,6 @@ export async function runAgent({ complaint, breakProvider, signal }, onEvent) {
     for (const event of events) onEvent(JSON.parse(event.slice('data: '.length)))
   }
 }
+
+export const messageAgent = (body, signal, onEvent) => streamAgent('/demo/agent', body, signal, onEvent)
+export const answerAgent = (body, signal, onEvent) => streamAgent('/demo/agent/decision', body, signal, onEvent)
