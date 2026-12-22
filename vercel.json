@@ -1,0 +1,10 @@
+{
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "mkdir -p public && cp gateway/console.html public/index.html",
+  "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/v1/:path*", "destination": "https://llm-gateway-demo.onrender.com/v1/:path*" },
+    { "source": "/admin/:path*", "destination": "https://llm-gateway-demo.onrender.com/admin/:path*" }
+  ]
+}

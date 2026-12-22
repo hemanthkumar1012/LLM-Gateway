@@ -127,18 +127,19 @@ async function refresh(){
     if(learnRoutes.length){$('learnbox').hidden=false;
       const l=await(await fetch('/admin/learned',{headers:auth('admin')})).json();
       $('learned').replaceChildren(...(l.length?l.map(x=>row(x.kind+': '+x.target,x.good_share>=.85?'ok':'bad',Math.round(x.good_share*100)+'% good, '+Math.round(x.votes)+(Math.round(x.votes)===1?' vote':' votes'))):[el('span','dim','No votes yet. Choose route demo-auto, send a prompt and rate the answer.')]))}
+    const st=d.demo&&await(await fetch('/admin/simulator',{headers:auth('admin')})).json();
+    if(simsReady)for(const n of ['alpha','beta','gamma']){const q=$('sim-'+n);if(document.activeElement!==q&&st[n])q.value=st[n].mode}
     if(d.demo&&!simsReady){simsReady=true;$('simbox').hidden=false;
-      const st=await(await fetch('/admin/simulator',{headers:auth('admin')})).json();
       $('sims').replaceChildren(...['alpha','beta','gamma'].map(n=>{const w=el('div','item'),q=el('select');w.style.alignItems='center';
-        q.setAttribute('aria-label','State of '+n);
+        q.id='sim-'+n;q.setAttribute('aria-label','State of '+n);
         for(const[v,t]of[['ok','Working'],['error','Down (503)'],['slow','Slow (1.5 s)'],['hang','Hanging'],['ratelimit','Rate limited'],['cut','Cuts off mid-answer']])q.add(new Option(t,v));
         q.value=st[n]?.mode||'ok';
         q.onchange=()=>fetch('/admin/simulator/'+n,{method:'POST',headers:auth('admin'),body:JSON.stringify({mode:q.value})}).then(refresh);
         w.append(el('span','id','sim-'+n),q);return w}))}
-  }catch{$('conn').textContent='Gateway not reachable';$('conn').className='bad'}
+  }catch{$('conn').textContent='Waking up the server. On free hosting this can take a minute.';$('conn').className='wait'}
 }
 $('private').onclick=()=>{$('team').value='demo-support';$('prompt').value='Write to ravi@example.in. My Aadhaar is 2345 6789 0124 and my phone is +91 98765 43210.'};
 $('good').onclick=()=>vote(true);$('poor').onclick=()=>vote(false);
-$('send').onclick=send;$('burst').onclick=burst;$('admin').onchange=refresh;refresh();setInterval(refresh,2000);
+$('send').onclick=send;$('burst').onclick=burst;$('admin').onchange=refresh;(async function loop(){await refresh();setTimeout(loop,2000)})();
 </script>
 </body></html>

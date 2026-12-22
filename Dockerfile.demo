@@ -1,0 +1,13 @@
+# Everything the public demo needs in one free container: Redis, simulated providers, gateway.
+# For real use, run them separately (see docker-compose.yml).
+FROM python:3.13-slim
+RUN apt-get update && apt-get install -y --no-install-recommends redis-server && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY gateway gateway
+COPY simulator simulator
+COPY config.yaml demo.sh ./
+RUN useradd -r app
+USER app
+CMD ["bash", "demo.sh"]
