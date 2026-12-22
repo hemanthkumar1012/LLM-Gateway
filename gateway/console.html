@@ -141,6 +141,6 @@ async function refresh(){
 }
 $('private').onclick=()=>{$('team').value='demo-support';$('prompt').value='Write to ravi@example.in. My Aadhaar is 2345 6789 0124 and my phone is +91 98765 43210.'};
 $('good').onclick=()=>vote(true);$('poor').onclick=()=>vote(false);
-$('send').onclick=send;$('burst').onclick=burst;$('admin').onchange=refresh;(async function loop(){await refresh();setTimeout(loop,2000)})();
+$('send').onclick=send;$('burst').onclick=burst;$('admin').onchange=refresh;(async function loop(){if(!document.hidden)await refresh();setTimeout(loop,simsReady?6000:3000)})();
 </script>
 </body></html>
