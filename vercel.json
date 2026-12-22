@@ -4,7 +4,7 @@
   "buildCommand": "mkdir -p public && cp gateway/console.html public/index.html",
   "outputDirectory": "public",
   "rewrites": [
-    { "source": "/v1/:path*", "destination": "https://llm-gateway-demo.onrender.com/v1/:path*" },
-    { "source": "/admin/:path*", "destination": "https://llm-gateway-demo.onrender.com/admin/:path*" }
+    { "source": "/v1/:path*", "destination": "https://llm-gateway-demo-vu6u.onrender.com/v1/:path*" },
+    { "source": "/admin/:path*", "destination": "https://llm-gateway-demo-vu6u.onrender.com/admin/:path*" }
   ]
 }
