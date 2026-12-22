@@ -14,7 +14,7 @@ app ──> gateway ──> 1. gemini-3.8-flash
         Prometheus + Grafana: metrics      OpenTelemetry + Jaeger: traces
 ```
 
-![The live demo: Alpha stops answering and the request goes to Beta](docs/demo.png)
+![The start page: every train is a real request. Alpha's line is cut, so the train goes to Beta](docs/demo.png)
 
 ## The console
 
@@ -27,7 +27,12 @@ Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with o
 - **Keys.** Each app gets its own key with a rate limit, a monthly budget, an end date and personal data masking.
 - **Requests.** Every request has a timeline of which provider was asked, when, and how it ended.
 - **Playground.** Send one message to two routes and compare the answer, time and cost. Ask for JSON that fits a schema, or play the tool yourself.
+- **AI engineer.** When a line closes, it reads the log, tests every line, names the cause and suggests one change. You approve. It checks the result, and takes the change back if it did not help.
+- **Replays.** Ask a new model the questions of the past, and compare the answers side by side before any user sees them.
+- **Team, alerts and activity.** Owners, editors and viewers, invitation links, messages to Slack, Discord or Google Chat, a log of who changed what, and the request log as CSV.
 - **Trials.** Give a new model a small share of the traffic. It is taken off by itself if it is clearly worse.
+
+![The AI engineer has found the cause and waits for a decision](docs/engineer.png)
 
 How it is kept safe:
 
@@ -64,11 +69,11 @@ Providers are simulated (80 ms each) and everything ran on one 2-core machine. R
 | | Answered | Slower than 1 s | 99th percentile |
 |---|---|---|---|
 | One provider, no backup | 0.2% | – | – |
-| Backup only | 100% | 99.8% | 2103 ms |
-| Backup + circuit breaker and call limits | 100% | 5.8% | 2090 ms |
-| **All of these + hedging** | **100%** | **0%** | **211 ms** |
+| Backup only | 100% | 99.8% | 2094 ms |
+| Backup + circuit breaker and call limits | 100% | 5.4% | 2088 ms |
+| **All of these + hedging** | **100%** | **0%** | **210 ms** |
 
-**Slow tail.** The provider is healthy, but 1 answer in 25 takes 1.5 s longer. Hedging cuts the 99th percentile from 1588 ms to 212 ms and makes 4% more provider calls.
+**Slow tail.** The provider is healthy, but 1 answer in 25 takes 1.5 s longer. Hedging cuts the 99th percentile from 1585 ms to 211 ms and makes 4% more provider calls.
 
 **Cache.** 200 identical requests at the same moment make 1 provider call, not 200.
 
@@ -98,12 +103,12 @@ The price of no false alarms is patience with small differences.
 | | Live users answered | Batch answered | Answers per second |
 |---|---|---|---|
 | No protection | 0% | 0% | 0 |
-| Circuit breaker only | 30.4% | 30.4% | 46 |
-| **Breaker + overload control** | **100%** | **52.3%** | **102** |
+| Circuit breaker only | 30.2% | 30.2% | 45 |
+| **Breaker + overload control** | **100%** | **50.7%** | **101** |
 
 Without protection nobody gets an answer, although the provider is busy the whole time: every reply arrives after its caller has given up.
 
-The gateway itself adds about 4.4 ms to a request (median).
+**Speed.** One gateway needs 0.96 ms of processor time for a request, about 1040 requests a second on one core. Before the rewrite of the hot path it was 3.86 ms and 260. (`python bench/speed.py`) The gateway adds about 3.8 ms to a request (median).
 
 ## Run it
 
@@ -166,6 +171,12 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 **Trials may be watched all the time.** An ordinary significance test is made to be read once. Read after every request, it finds differences that are not there. The gateway uses "anytime valid" ranges (Robbins, 1970): the chance that the true failure rate is ever outside its range is at most 2.5% for each line, however often it is checked. A new line is taken off when its range lies completely above the old one, and called as good when it can be at most 5 points worse. The old route stays behind the new line the whole time, so its failures cost nobody an answer. The same `user` always gets the same line.
 
+**The AI engineer cannot make things up, or break things.** It is a LangGraph graph: look, test, reason, propose, then stop. The facts come from the log and from a live test of every line, and ordinary code works out which causes these facts support. A model may look closer with two read-only tools, then chooses one of those causes and one change from a fixed list. After a person says yes, six real requests decide whether the change helped. The state is a database row, so any gateway copy can continue after the decision. Without a real model it follows fixed rules.
+
+**Judging answers fairly.** Models that judge prefer the answer they read first. A replay therefore asks the judge twice with the order swapped, and counts the pair as equal if the verdicts disagree.
+
+**Where the time went.** A profile showed 41% in the HTTP client and 26% in six trips to Redis for each request. Now aiohttp carries the provider calls, the limit and the budget are checked in one script, and scripts of many requests travel together. A single request never waits for others: it leaves at once.
+
 **Learning router.** A route in `learn_routes` lists models from most trusted to least. Callers send `POST /v1/feedback {"id": "...", "good": true}` after an answer. For each team and kind of task (code, maths, rewrite, chat) the gateway keeps good and bad counts per model and uses Thompson sampling: it draws one plausible quality for each model and picks the cheapest one above `quality_floor`. A model with few votes gets wide draws, so it is still tried sometimes. Old votes fade, so a model that changes is noticed. Without any votes, most traffic stays on the trusted model.
 
 **Overload control.** The gateway learns how many calls each provider can take at once, the way TCP does: up slowly when all goes well, down quickly on slowness or losses. When a provider is full, the request tries the next one, then waits up to a second. Live teams go first, and batch teams can use at most 75% of the places.
@@ -182,13 +193,15 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-109 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
+122 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
 
 ## Known limits
 
 - The public demo has no permanent database yet, so its workspaces are lost when the free server restarts.
-- Accounts have no e-mail check and no password reset. One account owns one workspace; there are no team members or roles.
+- Accounts have no e-mail check and no password reset. Invitations are links that you send yourself.
 - Real providers in the console have been tested only against sample replies, not with live keys.
+- The simulated judge only notices answers that give up. For a replay that means something, use a real model as the judge.
+- A replay runs inside one gateway. If that one restarts, the replay stops and must be started again.
 - Text only. Images and audio are refused with a clear error, not silently dropped.
 - An answer that must be JSON is sent in one piece even when streaming, because it can be checked only when it is complete.
 - Trials assume that requests are alike over time and do not depend on each other. A real outage breaks that a little: ten failures in a row count as ten pieces of evidence.
@@ -217,10 +230,15 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/learner.py` | Learns which model is good enough |
 | `gateway/activity.py` | Numbers for the monitoring page |
 | `gateway/limiter.py` | Overload control and priorities |
+| `gateway/batch.py` | Sends Redis scripts of many requests together |
+| `gateway/http.py` | HTTP client for provider calls |
 | `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
 | `gateway/lua/` | Atomic Redis scripts |
 | `workspaces/` | Console backend: accounts, encrypted keys, routes, request history |
+| `workspaces/engineer.py` | The AI engineer |
+| `workspaces/replay.py` | Replays and the judge |
 | `agent/` | LangGraph agent that runs through the gateway |
 | `web/` | React website, with the console in `web/src/console` |
+| `web/src/scene/` | The 3D railway yard, driven by real requests |
 | `simulator/` | Fake providers that can be broken on purpose |
 | `bench/` | Load tests |

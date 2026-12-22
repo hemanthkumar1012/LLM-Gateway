@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import Activity from './console/Activity'
+import Alerts from './console/Alerts'
 import Console from './console/Console'
+import Engineer from './console/Engineer'
+import Join from './console/Join'
 import Keys from './console/Keys'
 import Overview from './console/Overview'
 import Playground from './console/Playground'
 import Providers from './console/Providers'
+import Replays from './console/Replays'
 import Requests from './console/Requests'
 import RoutesPage from './console/Routes'
 import Settings from './console/Settings'
+import Team from './console/Team'
 import { GatewayProvider } from './gateway'
 import Agent from './pages/Agent'
 import Home from './pages/Home'
 import HowItWorks, { repo } from './pages/HowItWorks'
+import Live from './pages/Live'
 import Monitor from './pages/Monitor'
 import Results from './pages/Results'
 
 const pages = [
-  ['/', 'Live map', Home],
+  ['/', 'Home', Home],
+  ['/live', 'Live map', Live],
   ['/agent', 'Agent', Agent],
   ['/monitor', 'Monitoring', Monitor],
   ['/results', 'Results', Results],
@@ -42,10 +50,10 @@ function Header() {
     <header className="top">
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
-        {pages.map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
+        {pages.slice(1).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
       </nav>
       <Link className="button primary" to="/console">Open console</Link>
-      <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
+      <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light' : 'Dark'}<span> mode</span></button>
     </header>
   )
 }
@@ -55,7 +63,7 @@ function PageTitle() {
   useEffect(() => {
     window.scrollTo(0, 0)
     const title = pathname.startsWith('/console') ? 'Console' : pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
-    document.title = `${title} | LLM Gateway by V. Hemanth Kumar`
+    document.title = pathname === '/' ? 'LLM Gateway by V. Hemanth Kumar' : `${title} | LLM Gateway by V. Hemanth Kumar`
   }, [pathname])
   return null
 }
@@ -69,6 +77,7 @@ export default function App() {
         <main>
           <Routes>
             {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
+            <Route path="/console/join" element={<Join />} />
             <Route path="/console" element={<Console />}>
               <Route index element={<Overview />} />
               <Route path="routes" element={<RoutesPage />} />
@@ -77,9 +86,15 @@ export default function App() {
               <Route path="keys" element={<Keys />} />
               <Route path="playground" element={<Playground />} />
               <Route path="requests" element={<Requests />} />
+              <Route path="engineer" element={<Engineer />} />
+              <Route path="replays" element={<Replays />} />
+              <Route path="replays/:id" element={<Replays />} />
+              <Route path="alerts" element={<Alerts />} />
+              <Route path="team" element={<Team />} />
+              <Route path="activity" element={<Activity />} />
               <Route path="settings" element={<Settings />} />
             </Route>
-            <Route path="*" element={<section className="how"><h1>This page does not exist</h1><p><Link to="/">Go to the live map</Link></p></section>} />
+            <Route path="*" element={<section className="how"><h1>This page does not exist</h1><p><Link to="/">Go to the start page</Link></p></section>} />
           </Routes>
         </main>
         <footer>

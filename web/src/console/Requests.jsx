@@ -27,7 +27,7 @@ export default function Requests() {
 
   return (
     <>
-      <header className="room-head"><h1>Requests</h1><button onClick={reload}>Refresh</button></header>
+      <header className="room-head"><h1>Requests</h1><div className="actions"><a className="button" href="/api/requests.csv" download>Download as CSV</a><button onClick={reload}>Refresh</button></div></header>
       <div className="choices" role="group" aria-label="Show">
         {filters.map(([value, title]) => <button key={value} aria-pressed={show === value} onClick={() => setShow(value)}>{title}</button>)}
       </div>

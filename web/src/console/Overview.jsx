@@ -21,6 +21,7 @@ export default function Overview() {
   const { data: live, setData: setLive } = useData('/live', 3000)
   const { data: stats } = useData(`/stats?period=${period}`, period === '15m' ? 3000 : 30000)
   const { data: events } = useData('/events', 6000)
+  const { data: engineer } = useData('/incidents', 6000)
   const [chosen, setChosen] = useState('')
   const [runs, setRuns] = useState([])
   const number = useRef(0)
@@ -48,6 +49,7 @@ export default function Overview() {
   ].filter((s) => named.length <= 4 || stats?.buckets.some(s.value))
   const simulatedOnly = route && [...route.targets, ...(route.release?.state === 'running' ? [route.release.target] : [])].every((t) => connected.providers.find((p) => p.id === t.provider_id)?.simulated)
   const totals = stats?.totals
+  const incident = engineer?.incidents.find((i) => i.state === 'waiting' || i.state === 'working')
 
   return (
     <>
@@ -58,6 +60,11 @@ export default function Overview() {
         )}
       </header>
 
+      {incident && (
+        <p className="notice">
+          {incident.state === 'waiting' ? <><strong>{incident.title}.</strong> The AI engineer suggests a change and waits for your decision.</> : 'The AI engineer is looking into a problem.'} <Link to="/console/engineer">Open it</Link>
+        </p>
+      )}
       {!route && <p>This workspace has no routes. <Link to="/console/routes">Create a route</Link> to start.</p>}
       {route && (
         <div className="stage">
@@ -110,6 +117,7 @@ export default function Overview() {
       <ul className="events">
         {events?.slice(0, 8).map((e) => <li key={e.id} className={e.kind}><span>{e.text}</span><time>{ago(e.created_at)}</time></li>)}
       </ul>
+      <p className="after"><Link to="/console/activity">Everything that happened</Link></p>
     </>
   )
 }
