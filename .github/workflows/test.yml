@@ -40,6 +40,7 @@ jobs:
           traces() { curl -s localhost:16686/api/v3/services | grep llm-gateway; }
           site() { curl -sf localhost:8000 | grep -o '<title>LLM Gateway'; }
           agent() { curl -sfN localhost:8000/demo/agent -H 'authorization: Bearer demo-search' -H 'content-type: application/json' -d '{"message":"Order 1042 is late","break_provider":true}' | grep '"waiting"'; }
-          retry ask && site && agent && retry prom && retry graf && retry traces
+          console() { curl -sf -X POST localhost:8000/api/guest -H 'x-console: 1' -H 'content-type: application/json' -d '{}'; }
+          retry ask && site && agent && console && retry prom && retry graf && retry traces
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail 60
