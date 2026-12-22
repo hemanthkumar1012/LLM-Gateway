@@ -9,6 +9,6 @@ class Website(StaticFiles):
         try:
             return await super().get_response(path, scope)
         except HTTPException as e:
-            if e.status_code == 404 and "." not in path.rsplit("/", 1)[-1] and not path.startswith(("v1", "admin", "demo/")):
+            if e.status_code == 404 and "." not in path.rsplit("/", 1)[-1] and not path.startswith(("v1/", "admin/", "demo/", "api/")):
                 return await super().get_response("index.html", scope)
             raise

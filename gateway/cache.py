@@ -15,8 +15,8 @@ class Cache:
 
     @staticmethod
     def key(team, route, req):
-        # The team is part of the key: one team's answers are never shown to another.
-        raw = json.dumps([team.name, route, req], sort_keys=True)
+        # The owner is part of the key: one customer's answers are never shown to another.
+        raw = json.dumps([team.owner, route, req], sort_keys=True)
         return f"cache:{{{hashlib.sha256(raw.encode()).hexdigest()}}}"
 
     async def get(self, key):

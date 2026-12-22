@@ -38,16 +38,16 @@ class Learner:
     def _key(team, route, kind, target_id):
         return f"learn:{{{team}}}:{route}:{kind}:{target_id}"
 
-    async def scores(self, team, route, kind, chain):
+    async def scores(self, owner, route, kind, chain):
         async with self.r.pipeline(transaction=False) as p:
             for t in chain:
-                p.hmget(self._key(team.name, route, kind, t.id), "good", "bad")
+                p.hmget(self._key(owner, route, kind, t.id), "good", "bad")
             rows = await p.execute()
         return [(float(g or 0), float(b or 0)) for g, b in rows]
 
     async def order(self, team, route, kind, chain, tokens_in, tokens_out):
         try:
-            scores = await self.scores(team, route, kind, chain)
+            scores = await self.scores(team.owner, route, kind, chain)
         except RedisError:
             tm.REDIS_ERRORS.labels("learn").inc()
             return chain  # the order written in the config is a safe default
@@ -63,19 +63,30 @@ class Learner:
     async def remember(self, request_id, team, route, kind, target):
         try:
             await self.r.set(f"feedback:{request_id}",
-                             json.dumps([team.name, route, kind, target.id]), ex=86400)
+                             json.dumps([team.owner, route, kind, target.id]), ex=86400)
         except RedisError:
             tm.REDIS_ERRORS.labels("learn").inc()
 
     async def feedback(self, request_id, team, good) -> bool:
         key = f"feedback:{request_id}"
         raw = await self.r.get(key)
-        if not raw or json.loads(raw)[0] != team.name:
+        if not raw or json.loads(raw)[0] != team.owner:
             return False
         if not await self.r.delete(key):  # someone else used it first: one vote per answer
             return False
         _, route, kind, target_id = json.loads(raw)
-        await self.script(keys=[self._key(team.name, route, kind, target_id)],
+        await self.script(keys=[self._key(team.owner, route, kind, target_id)],
                           args=[int(good), self.s.memory])
-        tm.FEEDBACK.labels(route, kind, target_id, "good" if good else "bad").inc()
+        tm.FEEDBACK.labels(team.label if team.space.id else route, kind, team.label if team.space.id else target_id, "good" if good else "bad").inc()
         return True
+
+
+async def owner_scores(learner, owner, route, chain, kinds):
+    """All votes of one route, as rows for a table."""
+    rows = []
+    for kind in kinds:
+        for target, (good, bad) in zip(chain, await learner.scores(owner, route, kind, chain)):
+            if good + bad:
+                rows.append({"team": owner, "route": route, "kind": kind, "target": target.id,
+                             "good_share": round(good / (good + bad), 3), "votes": round(good + bad, 1)})
+    return rows
