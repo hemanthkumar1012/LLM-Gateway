@@ -9,7 +9,7 @@ local now = t[1] * 1000 + math.floor(t[2] / 1000)
 for _, id in ipairs(redis.call('ZRANGEBYSCORE', KEYS[3], '-inf', now)) do
   local amt = redis.call('HGET', KEYS[2], id)
   if amt then
-    redis.call('HINCRBY', KEYS[2], '_total', -tonumber(amt))
+    redis.call('HINCRBY', KEYS[2], '_total', 0 - tonumber(amt))  -- not -x: minus zero is "-0", which Redis refuses
     redis.call('HDEL', KEYS[2], id)
   end
   redis.call('ZREM', KEYS[3], id)

@@ -72,12 +72,21 @@ def fill(schema, text, name=""):
     return text[:80] or "example"
 
 
+def judge(pair):
+    """Not intelligent: the answer that gives up loses, and everything else is equal."""
+    gave_up = [pair[k].startswith("Sorry") for k in ("first", "second")]
+    better = "equal" if gave_up[0] == gave_up[1] else "second" if gave_up[0] else "first"
+    return json.dumps({"reason": "One of the answers gives up." if better != "equal" else "Both answers respond to the request.", "better": better})
+
+
 def structured_reply(body, broken=False):
     """Returns (text, tool calls) when the request asks for JSON or offers tools."""
     messages = body["messages"]
     last, question = messages[-1], next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
     if last["role"] == "tool":
         return f"I checked with the tool. It says: {last['content'][:300]}", None
+    if "You compare two answers" in messages[0]["content"]:
+        return judge(json.loads(last["content"])), None
     choice = body.get("tool_choice", "auto")
     for tool in body.get("tools") or ():
         f = tool["function"]

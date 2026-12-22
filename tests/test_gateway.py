@@ -161,3 +161,17 @@ async def test_metrics_page(api, stack):
     text = (await api.c.get(stack["gw"][0] + "/metrics")).text
     assert 'gateway_requests_total{route="demo",status="ok",team="big"}' in text
     assert 'gateway_breaker_state{target="alpha/a"} 0.0' in text
+
+
+async def test_a_free_model_gives_its_hold_back(stack, api):
+    """Minus zero is written "-0" by Lua, and Redis does not take that for a number."""
+    from redis.asyncio import Redis
+
+    from gateway.config import Settings, Team
+    from gateway.store import Store
+    redis = Redis.from_url(stack["redis_url"], decode_responses=True)
+    store, team = Store(redis, Settings()), Team("free", 10, 1000, 5)
+    await store.reserve(team, "2026-12", "one", 0, 60)
+    await store.settle(team, "2026-12", "one", 0)
+    assert await redis.hgetall("budget:{free}:2026-12:holds") == {"_total": "0"}
+    await redis.aclose()

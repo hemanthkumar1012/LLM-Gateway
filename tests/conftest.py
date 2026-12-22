@@ -37,7 +37,7 @@ def stack():
     env = {**os.environ, "GATEWAY_CONFIG": f"{ROOT}/tests/config.yaml", "REDIS_URL": f"redis://127.0.0.1:{rp}",
            "SIM_ALPHA_URL": f"{sim}/alpha", "SIM_BETA_URL": f"{sim}/beta", "K_BIG": "big", "K_SLOW": "slow",
            "K_SMALL": "small", "K_MASK": "masked", "ADMIN_KEY": "admin", "AGENT_DEMO": "true", "WORKSPACES": "true", "MASTER_KEY": "test",
-           "DATABASE_URL": os.getenv("TEST_DATABASE_URL", ""), "SQLITE_PATH": os.path.join(tempfile.mkdtemp(), "test.db"), "SIMULATOR_URL": sim, "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+           "DATABASE_URL": os.getenv("TEST_DATABASE_URL", ""), "SQLITE_PATH": os.path.join(tempfile.mkdtemp(), "test.db"), "SIMULATOR_URL": sim, "ALERT_TEST_URL": f"{sim}/hooks/", "ALERT_EVERY_S": "0.5", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
     uv = [sys.executable, "-m", "uvicorn", "--log-level", "warning", "--port"]
     procs = [subprocess.Popen(["redis-server", "--port", str(rp), "--save", "", "--loglevel", "warning"]),
              subprocess.Popen(uv + [str(sp), "simulator.app:app"], cwd=ROOT, env=env)]
@@ -47,7 +47,7 @@ def stack():
         wait(f"{sim}/control")
         for p in (g1, g2):
             wait(f"http://127.0.0.1:{p}/readyz")
-        yield {"redis": sync_redis.Redis(port=rp, decode_responses=True), "sim": sim,
+        yield {"redis_url": env["REDIS_URL"], "redis": sync_redis.Redis(port=rp, decode_responses=True), "sim": sim,
                "gw": [f"http://127.0.0.1:{g1}", f"http://127.0.0.1:{g2}"], "redis_proc": procs[0]}
     finally:
         for p in reversed(procs):

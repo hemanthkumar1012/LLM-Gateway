@@ -36,13 +36,32 @@ def workspace_column():
 workspaces = table(
     "workspaces",
     Column("name", String(60), nullable=False),
-    Column("email", String(200), unique=True),
+    Column("email", String(200), unique=True),  # before version 6 an account belonged to one workspace
     Column("password", String(200)),
     Column("keep_text", Boolean, nullable=False, default=False),
     Column("seen_at", BigInteger, nullable=False, default=now))
 
+people = table(
+    "people",
+    Column("email", String(200), nullable=False, unique=True),
+    Column("password", String(200), nullable=False))
+
+members = table(
+    "members", workspace_column(),
+    Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("role", String(10), nullable=False),  # owner, editor or viewer
+    Index("one_membership", "workspace_id", "person_id", unique=True))
+
+invites = table(
+    "invites", workspace_column(),
+    Column("role", String(10), nullable=False),
+    Column("token_hash", String(64), nullable=False, unique=True),
+    Column("expires_at", BigInteger, nullable=False),
+    Column("used_at", BigInteger))
+
 sessions = table(
     "sessions", workspace_column(),
+    Column("person_id", String(32)),  # empty for a guest
     Column("token_hash", String(64), nullable=False, unique=True),
     Column("expires_at", BigInteger, nullable=False))
 
@@ -95,12 +114,45 @@ requests = table(
     Column("masked", JSON, nullable=False),
     Column("question", Text),
     Column("answer", Text),
+    Column("body", JSON(none_as_null=True)),  # the whole request, for replays; only if the owner keeps texts
     Index("latest_requests", "workspace_id", "at_ms"))
 
 events = table(
     "events", workspace_column(),
     Column("kind", String(30), nullable=False),
-    Column("text", String(300), nullable=False))
+    Column("text", String(300), nullable=False),
+    Column("who", String(200)))
+
+alerts = table(
+    "alerts", workspace_column(),
+    Column("rule", String(20), nullable=False),   # line_closed, failing, slow or budget
+    Column("value", Float),
+    Column("service", String(20), nullable=False),
+    Column("sealed_url", Text, nullable=False),
+    Column("sent_at", BigInteger),
+    Column("problem", String(200)))
+
+replays = table(
+    "replays", workspace_column(),
+    Column("route", String(40), nullable=False),
+    Column("source", String(10), nullable=False),  # history or samples
+    Column("target", JSON, nullable=False),
+    Column("judge", String(40)),
+    Column("total", Integer, nullable=False),
+    Column("max_usd", Float, nullable=False),
+    Column("state", String(12), nullable=False),   # running, done or stopped
+    Column("why", String(200)),
+    Column("results", JSON, nullable=False),
+    Column("touched_at", BigInteger, nullable=False, default=now))
+
+incidents = table(
+    "incidents", workspace_column(),
+    Column("title", String(200), nullable=False),
+    Column("state", String(12), nullable=False),   # working, waiting, fixed, undone, dismissed or healthy
+    Column("steps", JSON, nullable=False),
+    Column("plan", JSON(none_as_null=True)),
+    Column("undo", JSON(none_as_null=True)),
+    Column("touched_at", BigInteger, nullable=False, default=now))
 
 
 def make_engine():
@@ -137,6 +189,18 @@ def prepare(connection):
                 connection.execute(text(f"ALTER TABLE {name} ADD COLUMN {quote(c.name)} {c.type.compile(connection.dialect)}"))
 
 
+def move_old_accounts(connection):
+    """Version 6 separated people from workspaces."""
+    w, schema = workspaces.c, {None: SCHEMA} if connection.dialect.name == "postgresql" else {}
+    connection = connection.execution_options(schema_translate_map=schema)
+    for old in connection.execute(workspaces.select().where(w.email.is_not(None))).mappings().all():
+        person = new_id()
+        connection.execute(people.insert().values(id=person, email=old["email"], password=old["password"]))
+        connection.execute(members.insert().values(workspace_id=old["id"], person_id=person, role="owner"))
+        connection.execute(sessions.update().where(sessions.c.workspace_id == old["id"]).values(person_id=person))
+        connection.execute(workspaces.update().where(w.id == old["id"]).values(email=None, password=None))
+
+
 async def create_tables(engine):
     """Several gateways may start together, so only one at a time looks for missing tables."""
     if engine.dialect.name == "postgresql":
@@ -144,6 +208,7 @@ async def create_tables(engine):
             await c.execute(text("SELECT pg_advisory_xact_lock(hashtext('llm_gateway tables'))"))
             await c.execute(CreateSchema(SCHEMA, if_not_exists=True))
             await c.run_sync(prepare)
+            await c.run_sync(move_old_accounts)
         return
     for attempt in range(20):
         try:
@@ -151,6 +216,7 @@ async def create_tables(engine):
                 await c.exec_driver_sql("PRAGMA journal_mode=WAL")  # stays on for this file
             async with engine.begin() as c:
                 await c.run_sync(prepare)
+                await c.run_sync(move_old_accounts)
             return
         except OperationalError:  # another gateway is creating the same tables right now
             if attempt == 19:
