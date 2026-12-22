@@ -10,3 +10,18 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y redis-server
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose up --build -d
+      - name: Ask through the full stack and check every part saw it
+        run: |
+          retry() { for i in $(seq 40); do "$@" && return 0; sleep 3; done; return 1; }
+          ask() { curl -sf localhost:8000/v1/chat/completions -H 'authorization: Bearer demo-search' -H 'content-type: application/json' -H 'cache-control: no-cache' -d '{"model":"demo","messages":[{"role":"user","content":"hi"}]}'; }
+          prom() { curl -s "localhost:9090/api/v1/query?query=gateway_requests_total" | grep '"route":"demo"'; }
+          graf() { curl -sf localhost:3000/api/dashboards/uid/llm-gateway | grep -o '"title":"LLM Gateway"'; }
+          traces() { curl -s localhost:16686/api/services | grep llm-gateway; }
+          retry ask && retry prom && retry graf && retry traces
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 60
