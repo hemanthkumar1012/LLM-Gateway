@@ -145,7 +145,7 @@ nav .active { box-shadow: inset 0 -3px var(--ink); }
 .junction { display: grid; grid-template-columns: minmax(0, 1fr) 236px; margin-top: 28px; }
 .map { min-width: 0; overflow: hidden; }
 .map text { font-weight: 700; font-size: 17px; fill: var(--ink); }
-.drawing .track { fill: none; stroke-width: 13; stroke-linejoin: round; }
+.track { fill: none; stroke-width: 13; stroke-linejoin: round; }
 .track.closed { stroke-dasharray: 5 9; opacity: 0.55; }
 .station { fill: var(--white); stroke: var(--ink); stroke-width: 6; }
 .train { stroke: var(--white); stroke-width: 2.5; }
