@@ -1,0 +1,51 @@
+# Prices are USD per 1 million tokens. Check them at https://ai.google.dev/gemini-api/docs/pricing
+settings:
+  first_token_timeout_s: 8
+  attempt_timeout_s: 30
+  route_deadline_s: 60
+  default_max_tokens: 2048
+  on_redis_failure: closed      # closed = refuse, open = allow without limits
+  breaker_min_failures: 5
+  breaker_failure_rate: 0.5
+  breaker_open_s: 5
+  hedge_routes: [demo]          # add smart to use it with Gemini; it makes up to 10% more calls
+  cache_routes: [demo, smart]
+  cache_ttl_s: 300
+  learn_routes: [auto, demo-auto]  # first model = trusted, the others must earn traffic
+  quality_floor: 0.85
+
+# A provider whose env variable is empty is left out of every route.
+providers:
+  gemini:    {type: gemini, base_url: "https://generativelanguage.googleapis.com", api_key_env: GEMINI_API_KEY}
+  ollama:    {type: openai, base_url_env: OLLAMA_URL}
+  openai:    {type: openai, base_url: "https://api.openai.com/v1", api_key_env: OPENAI_API_KEY, max_tokens_field: max_completion_tokens}
+  anthropic: {type: anthropic, base_url: "https://api.anthropic.com", api_key_env: ANTHROPIC_API_KEY}
+  sim-alpha: {type: openai, base_url_env: SIM_ALPHA_URL}
+  sim-beta:  {type: openai, base_url_env: SIM_BETA_URL}
+  sim-gamma: {type: openai, base_url_env: SIM_GAMMA_URL}
+
+# Callers ask for a route name. Targets are tried from top to bottom.
+routes:
+  smart:
+    # Google lists 0.75 / 3.75 until 31 Dec 2026, then 1.50 / 7.50. The higher price is used here.
+    - {provider: gemini, model: gemini-3.8-flash,      input_per_m: 1.50, output_per_m: 7.50}
+    - {provider: gemini, model: gemini-3.5-flash-lite, input_per_m: 0.30, output_per_m: 2.50}
+    - {provider: ollama, model: "llama3.2",            input_per_m: 0,    output_per_m: 0}
+    # To add OpenAI or Anthropic, add a line with the model name and its current price.
+  demo:
+    - {provider: sim-alpha, model: fast,  input_per_m: 1.50, output_per_m: 7.50}
+    - {provider: sim-beta,  model: cheap, input_per_m: 0.30, output_per_m: 2.50}
+    - {provider: sim-gamma, model: local, input_per_m: 0,    output_per_m: 0}
+  auto:
+    - {provider: gemini, model: gemini-3.8-flash,      input_per_m: 1.50, output_per_m: 7.50}
+    - {provider: gemini, model: gemini-3.5-flash-lite, input_per_m: 0.30, output_per_m: 2.50}
+    - {provider: gemini, model: gemini-3.1-flash-lite, input_per_m: 0.25, output_per_m: 1.50}
+  demo-auto:
+    - {provider: sim-alpha, model: fast,  input_per_m: 1.50, output_per_m: 7.50}
+    - {provider: sim-beta,  model: cheap, input_per_m: 0.30, output_per_m: 2.50}
+    - {provider: sim-gamma, model: local, input_per_m: 0,    output_per_m: 0}
+
+# priority: batch gives way to interactive teams when providers are full
+teams:
+  - {name: search,  key_env: TEAM_SEARCH_KEY,  rpm: 60, tpm: 200000, monthly_budget_usd: 5}
+  - {name: support, key_env: TEAM_SUPPORT_KEY, rpm: 20, tpm: 100000,  monthly_budget_usd: 0.05, priority: batch, mask_personal_data: true}

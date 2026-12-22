@@ -1,0 +1,39 @@
+services:
+  gateway:
+    build: .
+    ports: ["8000:8000"]
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379
+      SIMULATOR_URL: http://simulator:9000
+      SIM_ALPHA_URL: http://simulator:9000/alpha
+      SIM_BETA_URL: http://simulator:9000/beta
+      SIM_GAMMA_URL: http://simulator:9000/gamma
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+    volumes: ["./config.yaml:/app/config.yaml:ro"]
+    depends_on: [redis, simulator]
+  simulator:
+    build: .
+    command: uvicorn simulator.app:app --host 0.0.0.0 --port 9000 --no-access-log
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes     # budgets must survive a restart
+    volumes: ["redis:/data"]
+  prometheus:
+    image: prom/prometheus
+    volumes: ["./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana
+    environment:                               # local use only
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/dashboards/gateway.json
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+  jaeger:
+    image: jaegertracing/jaeger
+    ports: ["127.0.0.1:16686:16686"]
+volumes:
+  redis:

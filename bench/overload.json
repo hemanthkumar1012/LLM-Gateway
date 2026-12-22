@@ -1,0 +1,64 @@
+{
+  "live_per_s": 50,
+  "batch_per_s": 100,
+  "seconds": 30,
+  "results": [
+    {
+      "case": "nothing",
+      "replies": {
+        "200": 555,
+        "503": 3945
+      },
+      "load_script_cpu_pct": 6,
+      "live": {
+        "answered_pct": 0.0,
+        "p50_ms": null,
+        "p99_ms": null
+      },
+      "batch": {
+        "answered_pct": 0.0,
+        "p50_ms": null,
+        "p99_ms": null
+      },
+      "answers_per_s": 0.0
+    },
+    {
+      "case": "breaker only",
+      "replies": {
+        "200": 1690,
+        "503": 2810
+      },
+      "load_script_cpu_pct": 6,
+      "live": {
+        "answered_pct": 30.4,
+        "p50_ms": 1044,
+        "p99_ms": 1987
+      },
+      "batch": {
+        "answered_pct": 30.4,
+        "p50_ms": 1035,
+        "p99_ms": 1987
+      },
+      "answers_per_s": 45.6
+    },
+    {
+      "case": "breaker + overload control",
+      "replies": {
+        "200": 3116,
+        "503": 1384
+      },
+      "load_script_cpu_pct": 6,
+      "live": {
+        "answered_pct": 100.0,
+        "p50_ms": 398,
+        "p99_ms": 699
+      },
+      "batch": {
+        "answered_pct": 52.3,
+        "p50_ms": 1395,
+        "p99_ms": 1678
+      },
+      "answers_per_s": 102.3
+    }
+  ]
+}

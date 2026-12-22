@@ -1,0 +1,24 @@
+settings: {first_token_timeout_s: 2, attempt_timeout_s: 2, route_deadline_s: 10, default_max_tokens: 100, hedge_routes: [hedged], cache_routes: [cached],
+           learn_routes: [auto], quality_floor: 0.85}
+providers:
+  sim-alpha: {type: openai, base_url_env: SIM_ALPHA_URL}
+  sim-beta:  {type: openai, base_url_env: SIM_BETA_URL}
+  sim-gamma: {type: openai, base_url_env: SIM_GAMMA_URL}
+routes:
+  single:
+    - {provider: sim-alpha, model: fast,  input_per_m: 1.5, output_per_m: 7.5}
+  failover:
+    - {provider: sim-alpha, model: fast,  input_per_m: 1.5, output_per_m: 7.5}
+    - {provider: sim-beta,  model: cheap, input_per_m: 0.3, output_per_m: 2.5}
+  hedged:
+    - {provider: sim-alpha, model: fast,  input_per_m: 1.5, output_per_m: 7.5}
+    - {provider: sim-beta,  model: cheap, input_per_m: 0.3, output_per_m: 2.5}
+  cached:
+    - {provider: sim-beta,  model: cheap, input_per_m: 0.3, output_per_m: 2.5}
+  auto:
+    - {provider: sim-alpha, model: strong, input_per_m: 1.5, output_per_m: 7.5}
+    - {provider: sim-beta,  model: middle, input_per_m: 0.3, output_per_m: 2.5}
+    - {provider: sim-gamma, model: small,  input_per_m: 0.1, output_per_m: 0.4}
+teams:
+  - {name: bench, key_env: BENCH_KEY, rpm: 1000000, tpm: 1000000000, monthly_budget_usd: 100000}
+  - {name: jobs, key_env: JOBS_KEY, rpm: 1000000, tpm: 1000000000, monthly_budget_usd: 100000, priority: batch}

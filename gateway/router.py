@@ -1,0 +1,308 @@
+"""Gets one answer from a route's list of targets: fails over on errors, hedges on slowness."""
+import asyncio
+import logging
+import time
+from collections import defaultdict, deque
+
+from opentelemetry import trace
+from redis.exceptions import RedisError
+
+from . import providers, telemetry as tm
+from .limiter import INTERACTIVE, Limiter, Slot
+from .providers import Chunk, ProviderError
+
+log = logging.getLogger("gateway")
+
+
+class AllFailed(Exception):
+    def __init__(self, attempts):
+        self.attempts = attempts
+
+
+class BadRequest(Exception):
+    pass
+
+
+class LiveStream:
+    """A started answer that keeps its place at the provider until it ends."""
+
+    def __init__(self, gen, slot):
+        self.gen, self.slot = gen, slot
+
+    def __aiter__(self):
+        return self._items()
+
+    async def _items(self):
+        try:
+            async for chunk in self.gen:
+                yield chunk
+        finally:
+            self.slot.release()
+
+    async def aclose(self):
+        self.slot.release()
+        await self.gen.aclose()
+
+    def __del__(self):  # the caller can vanish before the first chunk is read
+        self.slot.release()
+
+
+class NoLimit:
+    limit = in_use = 0
+
+    def try_enter(self, priority):
+        return Slot(None)
+
+    def record(self, value=None):
+        pass
+
+
+class Router:
+    def __init__(self, client, store, settings):
+        self.client, self.store, self.s = client, store, settings
+        self.recent = defaultdict(lambda: deque(maxlen=100))  # answer times, per target
+        self.allowance = float(settings.hedge_burst)
+        self.background = set()
+        self.limits = defaultdict(lambda: Limiter(settings) if settings.adaptive_limits else NoLimit())
+
+    # ---- breaker
+    async def _acquire(self, target) -> int:
+        try:
+            return await self.store.breaker_acquire(target.id)
+        except RedisError:
+            tm.REDIS_ERRORS.labels("breaker").inc()
+            return 1  # without shared state, try the target rather than block it
+
+    async def _report(self, target, ok, probe=False, force=0.0):
+        try:
+            if await self.store.breaker_report(target.id, ok, probe, force):
+                tm.OPENED.labels(target.id).inc()
+                log.warning("breaker opened for %s", target.id)
+        except RedisError:
+            tm.REDIS_ERRORS.labels("breaker").inc()
+
+    def _later(self, coro):
+        task = asyncio.ensure_future(coro)
+        self.background.add(task)
+        task.add_done_callback(self.background.discard)
+
+    # ---- hedging
+    def hedge_delay(self, target, streaming) -> float:
+        """1.5 x the 90th percentile of recent answers: normal requests rarely reach it."""
+        times = sorted(self.recent[target.id, streaming])
+        if len(times) < 10:
+            return self.s.hedge_default_s
+        return max(self.s.hedge_min_s, 1.5 * times[int(len(times) * 0.9)])
+
+    # ---- one provider call
+    async def _attempt(self, target, probe, rec, req, ctx, streaming, left, slot):
+        t0 = time.monotonic()
+        span = tm.tracer.start_span(f"chat {target.model}", context=ctx, kind=trace.SpanKind.CLIENT,
+                                    attributes={"gen_ai.operation.name": "chat",
+                                                "gen_ai.provider.name": target.provider.name,
+                                                "gen_ai.request.model": target.model,
+                                                "gateway.probe": probe})
+        error, outcome = None, None
+        try:
+            if streaming:
+                async with asyncio.timeout(min(left, self.s.first_token_timeout_s)):
+                    result = LiveStream(await self._open_stream(target, req), slot)
+            else:
+                async with asyncio.timeout(min(left, self.s.attempt_timeout_s)):
+                    result = await providers.complete(self.client, target, req)
+            outcome = "ok"
+        except TimeoutError:
+            error = ProviderError("timeout", "no answer in time")
+        except ProviderError as e:
+            error = e
+        finally:
+            took = time.monotonic() - t0
+            outcome = error.kind if error else outcome
+            if outcome:  # None means cancelled, and the caller has already labelled it
+                rec.update(outcome=outcome, ms=round(took * 1000))
+            else:
+                rec["ms"] = round(took * 1000)
+            if outcome != "ok":
+                span.set_status(trace.StatusCode.ERROR, rec["outcome"])
+            span.set_attribute("gateway.outcome", rec["outcome"])
+            span.end()
+            tm.ATTEMPTS.labels(target.id, rec["outcome"]).inc()
+            tm.ATTEMPT_TIME.labels(target.id).observe(took)
+
+        if error is None:
+            self.recent[target.id, streaming].append(took)
+            # Long answers take longer without any overload, so judge time against size.
+            # Starting up counts as 50 tokens. For streams this is the first token alone.
+            size = 50 if streaming else 50 + (result.tokens_out or 0)
+            self.limits[target.id].record(took / size)
+            await self._report(target, True, probe)
+            return result
+        if error.kind in ("timeout", "network", "rate_limited") or error.kind.startswith("http_5"):
+            self.limits[target.id].record(None)
+        # A 400 means the provider is healthy: it read the request and said no.
+        await self._report(target, not error.failover, probe, min(error.retry_after, 300))
+        if error.failover:
+            log.info("%s failed: %s %s", target.id, error.kind, error.message)
+        raise error
+
+    async def _discard(self, task):
+        """Let a call that lost the race end cleanly."""
+        try:
+            result = await task
+            if hasattr(result, "aclose"):
+                await result.aclose()
+        except (ProviderError, asyncio.CancelledError):
+            pass
+
+    # ---- the whole request
+    async def run(self, chain, req, route, ctx, streaming, priority=INTERACTIVE):
+        """Returns (target, attempts, result, losers). The result is a Chunk, or for streaming
+        an async generator whose first real chunk has already arrived. Losers are targets that
+        were still working when another one won; they may charge for the prompt."""
+        attempts, queue, running, busy = [], iter(chain), {}, []
+        end = time.monotonic() + self.s.route_deadline_s
+        may_hedge = route in self.s.hedge_routes
+        if may_hedge:  # every request earns a fraction of a hedge, so hedges stay a small share
+            self.allowance = min(self.s.hedge_burst, self.allowance + self.s.hedge_ratio)
+
+        async def start_next() -> bool:
+            for target in queue:
+                left = end - time.monotonic()
+                if left <= 0:
+                    attempts.append({"target": target.id, "outcome": "deadline", "ms": 0})
+                    return False
+                rec = {"target": target.id, "outcome": "busy", "ms": 0}
+                attempts.append(rec)
+                slot = self.limits[target.id].try_enter(priority)
+                if slot is None:
+                    busy.append(target)
+                    tm.ATTEMPTS.labels(target.id, "busy").inc()
+                    continue
+                if await launch(target, slot, rec, left):
+                    return True
+            return False
+
+        async def wait_for_place() -> bool:
+            """Every target was full or failed. Wait briefly; interactive work goes first."""
+            while busy:
+                target, t0 = busy.pop(0), time.monotonic()
+                wait = min(self.s.queue_wait_s, end - t0)
+                slot = await self.limits[target.id].enter(priority, wait) if wait > 0 else None
+                if slot is None:
+                    return False
+                rec = {"target": target.id, "outcome": "cancelled", "ms": 0}
+                attempts.append(rec)
+                if await launch(target, slot, rec, end - time.monotonic()):
+                    return True
+            return False
+
+        async def launch(target, slot, rec, left) -> bool:
+            # The place comes first: a recovery probe must not be handed out and then not used.
+            started = False
+            try:
+                permit = await self._acquire(target)
+                rec["outcome"] = "cancelled"
+                if not permit:
+                    rec["outcome"] = "breaker_open"
+                    tm.ATTEMPTS.labels(target.id, "breaker_open").inc()
+                    return False
+                task = asyncio.create_task(
+                    self._attempt(target, permit == 2, rec, req, ctx, streaming, left, slot))
+                started = True
+
+                def done(t):  # runs even if the task is cancelled before its first step
+                    if t.cancelled() or t.exception() or not isinstance(t.result(), LiveStream):
+                        slot.release()
+                task.add_done_callback(done)
+                running[task] = (target, permit == 2, rec, time.monotonic())
+                return True
+            finally:
+                if not started:
+                    slot.release()
+
+        try:
+            while True:
+                if not running and not await start_next() and not await wait_for_place():
+                    raise AllFailed(attempts)
+                timeout = None
+                if may_hedge and len(running) == 1:
+                    target, _, _, t0 = next(iter(running.values()))
+                    timeout = max(0, t0 + self.hedge_delay(target, streaming) - time.monotonic())
+                done, _ = await asyncio.wait(running, timeout=timeout, return_when=asyncio.FIRST_COMPLETED)
+                if not done:  # slower than usual: ask the next target too
+                    may_hedge = False
+                    if self.allowance >= 1 and await start_next():
+                        self.allowance -= 1
+                        tm.HEDGES.labels(route).inc()
+                    continue
+
+                for task in [t for t in running if t in done]:
+                    target, _, _, won_t0 = running.pop(task)
+                    error = task.exception()
+                    if isinstance(error, ProviderError):
+                        if not error.failover:
+                            raise BadRequest(error.message)
+                        continue
+                    if error:
+                        raise error
+                    losers = self._settle_race(running, won_t0)
+                    if target.id != chain[0].id:
+                        tm.FAILOVERS.labels(route, target.id).inc()
+                    return target, attempts, task.result(), losers
+        finally:
+            for task in running:  # only on errors, a race that was won leaves this empty
+                task.cancel()
+                self._later(self._discard(task))
+
+    def _settle_race(self, running, won_t0):
+        losers = []
+        for task, (target, probe, rec, t0) in list(running.items()):
+            losers.append(target)
+            rec["ms"] = round((time.monotonic() - t0) * 1000)
+            if probe:
+                # Let a recovery probe finish. It reports the truth about a provider that is
+                # merely slower now; cancelling it would keep the breaker open for ever.
+                rec["outcome"] = "still_checking"
+            elif t0 < won_t0:
+                # Without this, hedging would hide a hanging provider from the breaker, because
+                # no call would ever live long enough to time out.
+                rec["outcome"] = "overtaken"
+                self.limits[target.id].record(None)
+                task.cancel()
+                self._later(self._report(target, False))
+            else:
+                task.cancel()
+            self._later(self._discard(task))
+        running.clear()
+        return losers
+
+    async def _open_stream(self, target, req):
+        """Wait for the first text. Until then nothing has reached the caller, so switching
+        provider is still invisible to them."""
+        gen = providers.stream(self.client, target, req)
+        early = []
+        try:
+            async for chunk in gen:
+                early.append(chunk)
+                if chunk.text or chunk.finish:
+                    break
+        except BaseException:
+            await gen.aclose()
+            raise
+        return self._rest(target, gen, early)
+
+    async def _rest(self, target, gen, early):
+        try:
+            for chunk in early:
+                yield chunk
+            async for chunk in gen:
+                yield chunk
+        except ProviderError:
+            tm.ATTEMPTS.labels(target.id, "broke_mid_stream").inc()
+            await self._report(target, False)
+            raise
+        finally:
+            await gen.aclose()
+
+
+__all__ = ["Router", "AllFailed", "BadRequest", "Chunk"]

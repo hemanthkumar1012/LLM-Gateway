@@ -1,0 +1,502 @@
+import asyncio
+import hmac
+import json
+import logging
+import os
+import time
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Literal
+
+import httpx
+from fastapi import Depends, FastAPI, Header, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from opentelemetry import propagate, trace
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from redis.asyncio import Redis
+from redis.exceptions import RedisError
+
+from . import config as cfg, telemetry as tm
+from .cache import Cache
+from .learner import KINDS, Learner, kind_of
+from .limiter import BATCH, INTERACTIVE
+from .privacy import Masker, StreamRestorer
+from .router import AllFailed, BadRequest, Chunk, Router
+from .providers import ProviderError
+from .store import Store
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("gateway")
+
+
+class ApiError(Exception):
+    def __init__(self, status, code, message, headers=None, **extra):
+        self.status, self.headers = status, headers or {}
+        self.code = code
+        self.body = {"error": {"message": message, "type": code, "code": code, **extra}}
+
+
+class Message(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def join_text_parts(cls, v):
+        if isinstance(v, list) and all(isinstance(p, dict) and p.get("type") == "text" for p in v):
+            return "".join(p.get("text", "") for p in v)
+        return v
+
+
+class ChatRequest(BaseModel):
+    # Unknown fields are refused. Quietly dropping `tools` would give wrong answers.
+    model_config = ConfigDict(extra="forbid")
+    model: str
+    messages: list[Message] = Field(min_length=1)
+    max_tokens: int | None = Field(None, ge=1, le=65536)
+    max_completion_tokens: int | None = Field(None, ge=1, le=65536)
+    temperature: float | None = Field(None, ge=0, le=2)
+    top_p: float | None = Field(None, gt=0, le=1)
+    stop: str | list[str] | None = None
+    stream: bool = False
+    stream_options: dict | None = None
+    user: str | None = None
+
+    @model_validator(mode="after")
+    def needs_a_turn(self):
+        if all(m.role == "system" for m in self.messages):
+            raise ValueError("at least one user message is needed")
+        return self
+
+
+def guess_tokens(text: str) -> int:
+    # Bytes, not characters: Telugu or Hindi text uses about 3 bytes and more tokens per character.
+    return len(text.encode()) // 3 + 1
+
+
+class Ledger:
+    """Holds money and tokens for one request and gives back the difference exactly once."""
+
+    def __init__(self, store, team, chain, req, hold_s, hedged=False):
+        self.store, self.team, self.hold_s = store, team, hold_s
+        self.id, self.month = uuid.uuid4().hex, store.month()
+        self.est_in = sum(guess_tokens(m["content"]) + 4 for m in req["messages"])
+        self.est_tokens = self.est_in + req["max_tokens"]
+        costs = sorted((t.cost(self.est_in, req["max_tokens"]) for t in chain), reverse=True)
+        self.est_cost = sum(costs[:2]) if hedged else costs[0]  # a hedge can pay two providers
+        self.active = self.done = False
+
+    async def open(self, fail_open):
+        team = self.team
+        if self.est_tokens > team.tpm:
+            raise ApiError(400, "request_too_large",
+                           f"needs up to {self.est_tokens} tokens but the team limit is {team.tpm} per minute")
+        try:
+            ok, wait, left = await self.store.take(team, self.est_tokens)
+            if not ok:
+                tm.REJECTED.labels(team.name, "rate_limit").inc()
+                raise ApiError(429, "rate_limit_exceeded", f"team limit reached, try again in {wait:.1f}s",
+                               {"retry-after": str(int(wait) + 1), "x-ratelimit-remaining-requests": str(left)})
+            ok, spent, held = await self.store.reserve(team, self.month, self.id, self.est_cost, self.hold_s)
+            if not ok:
+                await self.store.adjust_tokens(team, self.est_tokens)
+                tm.REJECTED.labels(team.name, "budget").inc()
+                raise ApiError(402, "budget_exceeded", "this request could cross the team's monthly budget",
+                               spent_usd=spent / 1e6, held_usd=held / 1e6, limit_usd=team.monthly_budget_usd)
+            self.active = True
+            return left
+        except RedisError as e:
+            tm.REDIS_ERRORS.labels("limits").inc()
+            if fail_open:
+                return None
+            tm.REJECTED.labels(team.name, "redis_down").inc()
+            raise ApiError(503, "limits_unavailable", "cannot check limits right now") from e
+
+    async def close(self, target=None, tokens_in=0, tokens_out=0, losers=()):
+        if self.done:
+            return
+        self.done = True
+        cost = target.cost(tokens_in, tokens_out) if target else 0
+        if target:
+            tm.TOKENS.labels(self.team.name, target.id, "input").inc(tokens_in)
+            tm.TOKENS.labels(self.team.name, target.id, "output").inc(tokens_out)
+            tm.COST.labels(self.team.name, target.id).inc(cost / 1e6)
+        for t in losers:  # it had already read the prompt, so assume the prompt is billed
+            extra = t.cost(self.est_in, 0)
+            tm.COST.labels(self.team.name, t.id).inc(extra / 1e6)
+            cost += extra
+        if not self.active:
+            return
+        try:
+            await self.store.settle(self.team, self.month, self.id, cost)
+            await self.store.adjust_tokens(self.team, self.est_tokens - tokens_in - tokens_out)
+        except RedisError:
+            tm.REDIS_ERRORS.labels("settle").inc()
+            log.error("could not settle request %s: team=%s cost_micro_usd=%s", self.id, self.team.name, cost)
+
+
+def create_app() -> FastAPI:
+    conf = cfg.load(os.getenv("GATEWAY_CONFIG", "config.yaml"))
+    s = conf.settings
+    admin_key = os.getenv("ADMIN_KEY", "")
+    sim_url = os.getenv("SIMULATOR_URL", "") if os.getenv("DEMO_MODE") == "true" else ""
+    background: set[asyncio.Task] = set()
+
+    @asynccontextmanager
+    async def lifespan(app):
+        tracing = tm.setup_tracing()
+        redis = Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"), decode_responses=True,
+                               socket_timeout=2, socket_connect_timeout=2)
+        # Drop idle connections before servers do (often after 5 s). Otherwise a request can be
+        # sent on a connection that is just being closed, and looks like a provider failure.
+        limits = httpx.Limits(max_connections=500, max_keepalive_connections=100, keepalive_expiry=4)
+        timeout = httpx.Timeout(s.attempt_timeout_s, connect=3)
+        async with httpx.AsyncClient(timeout=timeout, limits=limits) as client:
+            app.state.store = Store(redis, s)
+            app.state.router = Router(client, app.state.store, s)
+            app.state.cache = Cache(app.state.store, s.cache_ttl_s, s.attempt_timeout_s + 5)
+            app.state.learner = Learner(app.state.store, s)
+            app.state.client = client
+            log.info("routes=%s teams=%s providers not set up=%s", list(conf.routes),
+                     [t.name for t in conf.teams], conf.skipped)
+            yield
+            if left := background | app.state.router.background:
+                await asyncio.wait(left, timeout=5)
+        await redis.aclose()
+        if tracing:
+            tracing.shutdown()
+
+    app = FastAPI(title="LLM Gateway", lifespan=lifespan)
+
+    @app.exception_handler(ApiError)
+    async def api_error(_, e: ApiError):
+        return JSONResponse(e.body, e.status, headers=e.headers)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid(_, e):
+        first = e.errors()[0]
+        where = ".".join(str(x) for x in first["loc"][1:])
+        return JSONResponse({"error": {"message": f"{where}: {first['msg']}",
+                                       "type": "invalid_request", "code": "invalid_request"}}, 400)
+
+    def team_auth(authorization: str = Header("")):
+        team = conf.team_for(authorization.removeprefix("Bearer ").strip())
+        if not team:
+            raise ApiError(401, "invalid_api_key", "unknown gateway key")
+        return team
+
+    def admin_auth(authorization: str = Header("")):
+        given = authorization.removeprefix("Bearer ").strip()
+        if not admin_key or not hmac.compare_digest(given.encode(), admin_key.encode()):
+            raise ApiError(401, "invalid_api_key", "admin key needed")
+
+    def allowed(team):
+        return [r for r in conf.routes if not team.routes or r in team.routes]
+
+    @app.get("/v1/models")
+    async def models(team=Depends(team_auth)):
+        return {"object": "list", "data": [{"id": r, "object": "model", "owned_by": "gateway"}
+                                           for r in allowed(team)]}
+
+    @app.post("/v1/chat/completions")
+    async def chat(body: ChatRequest, request: Request, team=Depends(team_auth)):
+        t0 = time.monotonic()
+        if body.model not in allowed(team):
+            raise ApiError(404, "model_not_found", f"no route '{body.model}'. Available: {allowed(team)}")
+        req = body.model_dump(include={"messages", "temperature", "top_p"})
+        req["stop"] = [body.stop] if isinstance(body.stop, str) else body.stop
+        req["max_tokens"] = body.max_completion_tokens or body.max_tokens or s.default_max_tokens
+        masker = Masker()
+        if team.mask_personal_data:
+            req["messages"] = masker.hide(req["messages"])
+            for kind, n in masker.summary.items():
+                tm.MASKED.labels(team.name, kind).inc(n)
+
+        # From here on everything, including the cache, sees only the masked text.
+        cache, key, lock = app.state.cache, None, None
+        if body.model in s.cache_routes and "no-cache" not in request.headers.get("cache-control", ""):
+            key = cache.key(team, body.model, req)
+            try:
+                if body.stream:
+                    hit = await cache.get(key)
+                else:
+                    hit, lock, waited = await cache.join(key, s.route_deadline_s)
+                    if hit and waited:
+                        tm.CACHE.labels(body.model, "shared").inc()
+                tm.CACHE.labels(body.model, "hit" if hit else "miss").inc()
+                if hit:
+                    tm.REQUESTS.labels(team.name, body.model, "ok").inc()
+                    tm.DURATION.labels(body.model).observe(time.monotonic() - t0)
+                    return cached_reply(hit, masker, body.stream)
+            except RedisError:
+                tm.REDIS_ERRORS.labels("cache").inc()
+                key = None
+        try:
+            return await serve(body, request, team, req, masker, key, t0)
+        finally:
+            if lock:
+                try:
+                    await asyncio.shield(cache.release(key, lock))
+                except RedisError:
+                    tm.REDIS_ERRORS.labels("cache").inc()  # the lock expires by itself
+
+    def cached_reply(hit, masker, streaming):
+        text = masker.restore(hit["text"])
+        rid = uuid.uuid4().hex
+        base = {"id": f"chatcmpl-{rid}", "created": int(time.time()), "model": hit["model"]}
+        usage = {"prompt_tokens": hit["in"], "completion_tokens": hit["out"], "total_tokens": hit["in"] + hit["out"]}
+        info = {"attempts": [{"target": "cache", "outcome": "ok", "ms": 0}], "cost_usd": 0.0,
+                "masked": masker.summary}
+        headers = {"x-request-id": rid, "x-gateway-cache": "hit", "x-gateway-target": hit["model"]}
+        if not streaming:
+            return JSONResponse({**base, "object": "chat.completion", "usage": usage, "gateway": info, "choices": [
+                {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}]},
+                headers=headers)
+
+        async def events():
+            for choices, extra in (([{"index": 0, "delta": {"role": "assistant", "content": text},
+                                      "finish_reason": None}], {}),
+                                   ([{"index": 0, "delta": {}, "finish_reason": "stop"}], {}),
+                                   ([], {"usage": usage, "gateway": info})):
+                yield "data: " + json.dumps({**base, "object": "chat.completion.chunk",
+                                             "choices": choices, **extra}) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
+
+    async def remember(key, target, result, text, tin, tout):
+        if key and result.finish == "stop" and text:
+            try:
+                await app.state.cache.put(key, {"text": text, "model": target.id, "in": tin, "out": tout})
+            except RedisError:
+                tm.REDIS_ERRORS.labels("cache").inc()
+
+    async def serve(body, request, team, req, masker, key, t0):
+        chain = conf.routes[body.model]
+        ledger = Ledger(app.state.store, team, chain, req, s.route_deadline_s + s.attempt_timeout_s * 10,
+                        body.model in s.hedge_routes)
+        span = tm.tracer.start_span("gateway.chat", context=propagate.extract(dict(request.headers)),
+                                    kind=trace.SpanKind.SERVER,
+                                    attributes={"gateway.team": team.name, "gateway.route": body.model})
+        ctx = trace.set_span_in_context(span)
+        # A caller may lower its own priority, never raise it.
+        batch = team.batch or request.headers.get("x-gateway-priority") == "batch"
+        learning = body.model in s.learn_routes
+        if learning:
+            kind = kind_of(req["messages"], request.headers.get("x-gateway-task", ""))
+            chain = await app.state.learner.order(team, body.model, kind, chain, ledger.est_in, req["max_tokens"])
+            span.set_attribute("gateway.kind", kind)
+
+        def finish(status):
+            tm.REQUESTS.labels(team.name, body.model, status).inc()
+            tm.DURATION.labels(body.model).observe(time.monotonic() - t0)
+            span.set_attribute("gateway.status", status)
+            span.end()
+
+        try:
+            left = await ledger.open(s.on_redis_failure == "open")
+            target, attempts, result, losers = await app.state.router.run(
+                chain, req, body.model, ctx, body.stream, BATCH if batch else INTERACTIVE)
+        except ApiError as e:
+            finish(e.code)
+            raise
+        except BadRequest as e:
+            await ledger.close()
+            finish("bad_request")
+            raise ApiError(400, "provider_rejected_request", str(e))
+        except AllFailed as e:
+            await ledger.close()
+            if all(a["outcome"] in ("busy", "breaker_open") for a in e.attempts) and \
+                    any(a["outcome"] == "busy" for a in e.attempts):
+                tm.REJECTED.labels(team.name, "overloaded").inc()
+                finish("overloaded")
+                raise ApiError(503, "overloaded", "all providers are full, try again shortly",
+                               {"retry-after": "1"}, attempts=e.attempts)
+            finish("all_failed")
+            raise ApiError(503, "all_providers_failed", "no provider could answer",
+                           {"retry-after": str(int(s.breaker_open_s) or 1)}, attempts=e.attempts)
+        except BaseException:
+            await asyncio.shield(ledger.close())
+            finish("internal_error")
+            raise
+
+        base = {"id": f"chatcmpl-{ledger.id}", "created": int(time.time()), "model": target.id}
+        headers = {"x-request-id": ledger.id, "x-gateway-target": target.id,
+                   "x-gateway-attempts": str(len(attempts))}
+        if key:
+            headers["x-gateway-cache"] = "miss"
+        if learning:
+            headers["x-gateway-task"] = kind
+            await app.state.learner.remember(ledger.id, team, body.model, kind, target)
+        if left is not None:
+            headers["x-ratelimit-remaining-requests"] = str(left)
+
+        def usage_of(c: Chunk, text):
+            tin = c.tokens_in if c.tokens_in is not None else ledger.est_in
+            tout = c.tokens_out if c.tokens_out is not None else (guess_tokens(text) if text else 0)
+            return tin, tout
+
+        def cost_usd(tin, tout):
+            return (target.cost(tin, tout) + sum(x.cost(ledger.est_in, 0) for x in losers)) / 1e6
+
+        if not body.stream:
+            tin, tout = usage_of(result, result.text)
+            await asyncio.shield(ledger.close(target, tin, tout, losers))
+            await remember(key, target, result, result.text, tin, tout)
+            finish("ok")
+            return JSONResponse({**base, "object": "chat.completion",
+                                 "choices": [{"index": 0, "finish_reason": result.finish, "message": {
+                                     "role": "assistant", "content": masker.restore(result.text)}}],
+                                 "usage": {"prompt_tokens": tin, "completion_tokens": tout,
+                                           "total_tokens": tin + tout},
+                                 "gateway": {"attempts": attempts, "cost_usd": cost_usd(tin, tout),
+                                             "masked": masker.summary}},
+                                headers=headers)
+
+        async def events():
+            total, text, status, restorer = Chunk(), [], "client_left", StreamRestorer(masker)
+
+            def sse(delta, finish_reason=None, **extra):
+                return "data: " + json.dumps({**base, "object": "chat.completion.chunk", "choices": [
+                    {"index": 0, "delta": delta, "finish_reason": finish_reason}], **extra}) + "\n\n"
+            try:
+                yield sse({"role": "assistant"}, gateway={"attempts": attempts, "masked": masker.summary})
+                async for c in result:
+                    total.tokens_in = c.tokens_in if c.tokens_in is not None else total.tokens_in
+                    total.tokens_out = c.tokens_out if c.tokens_out is not None else total.tokens_out
+                    total.finish = c.finish or total.finish
+                    if c.text:
+                        if not text:
+                            tm.TTFT.labels(body.model).observe(time.monotonic() - t0)
+                        text.append(c.text)
+                        if ready := restorer.feed(c.text):
+                            yield sse({"content": ready})
+                if rest := restorer.flush():
+                    yield sse({"content": rest})
+                status = "ok"
+                tin, tout = usage_of(total, "".join(text))
+                await remember(key, target, total, "".join(text), tin, tout)
+                yield sse({}, total.finish)
+                yield "data: " + json.dumps({**base, "object": "chat.completion.chunk", "choices": [],
+                                             "usage": {"prompt_tokens": tin, "completion_tokens": tout,
+                                                       "total_tokens": tin + tout},
+                                             "gateway": {"cost_usd": cost_usd(tin, tout)}}) + "\n\n"
+                yield "data: [DONE]\n\n"
+            except ProviderError as e:
+                # Text has already reached the caller. Another model would start a different
+                # answer, so say it broke and let the caller decide.
+                status = "broke_mid_stream"
+                if rest := restorer.flush():
+                    yield sse({"content": rest})
+                yield "data: " + json.dumps({"error": {"type": "stream_interrupted", "code": e.kind,
+                                                       "message": "the provider stopped part-way"}}) + "\n\n"
+            finally:
+                # On a client disconnect this block is being cancelled, so the bookkeeping
+                # runs as its own task.
+                tin, tout = usage_of(total, "".join(text))
+                for job in (ledger.close(target, tin, tout, losers), result.aclose()):
+                    task = asyncio.ensure_future(job)
+                    background.add(task)
+                    task.add_done_callback(background.discard)
+                finish(status)
+
+        return StreamingResponse(events(), media_type="text/event-stream",
+                                 headers={**headers, "cache-control": "no-cache", "x-accel-buffering": "no"})
+
+    class Feedback(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        id: str = Field(max_length=80)
+        good: bool
+
+    @app.post("/v1/feedback")
+    async def feedback(body: Feedback, team=Depends(team_auth)):
+        try:
+            if not await app.state.learner.feedback(body.id.removeprefix("chatcmpl-"), team, body.good):
+                raise ApiError(404, "not_found", "no answer with this id is waiting for feedback")
+        except RedisError:
+            raise ApiError(503, "limits_unavailable", "cannot save feedback right now")
+        return {"saved": True}
+
+    @app.get("/admin/learned", dependencies=[Depends(admin_auth)])
+    async def learned():
+        rows = []
+        try:
+            for team in conf.teams:
+                for route in s.learn_routes:
+                    for kind in KINDS if route in conf.routes else ():
+                        chain = conf.routes[route]
+                        for t, (g, b) in zip(chain, await app.state.learner.scores(team, route, kind, chain)):
+                            if g + b:
+                                rows.append({"team": team.name, "route": route, "kind": kind, "target": t.id,
+                                             "good_share": round(g / (g + b), 3), "votes": round(g + b, 1)})
+        except RedisError:
+            raise ApiError(503, "limits_unavailable", "Redis is not reachable")
+        return rows
+
+    async def snapshot():
+        store = app.state.store
+        targets = [{"id": t.id, "breaker": await store.breaker_state(t.id),
+                    "limit": int(app.state.router.limits[t.id].limit),
+                    "in_use": app.state.router.limits[t.id].in_use} for t in conf.targets]
+        teams = []
+        for t in conf.teams:
+            spent, held = await store.usage(t)
+            teams.append({"name": t.name, "spent_usd": spent / 1e6, "held_usd": held / 1e6,
+                          "limit_usd": t.monthly_budget_usd, "rpm": t.rpm, "tpm": t.tpm})
+        return {"targets": targets, "teams": teams,
+                "routes": {r: [t.id for t in c] for r, c in conf.routes.items()}, "demo": bool(sim_url),
+                "learn_routes": [r for r in s.learn_routes if r in conf.routes]}
+
+    @app.get("/admin/status", dependencies=[Depends(admin_auth)])
+    async def status():
+        try:
+            return await snapshot()
+        except RedisError:
+            raise ApiError(503, "limits_unavailable", "Redis is not reachable")
+
+    if sim_url:  # failure switches exist only in demo mode
+        @app.get("/admin/simulator", dependencies=[Depends(admin_auth)])
+        async def sim_state():
+            return (await app.state.client.get(f"{sim_url}/control")).json()
+
+        @app.post("/admin/simulator/{name}", dependencies=[Depends(admin_auth)])
+        async def sim_set(name: Literal["alpha", "beta", "gamma"], request: Request):
+            r = await app.state.client.post(f"{sim_url}/{name}/control", json=await request.json())
+            return JSONResponse(r.json(), r.status_code)
+
+    @app.get("/metrics")
+    async def metrics():
+        try:
+            snap = await snapshot()
+            for t in snap["targets"]:
+                tm.BREAKER.labels(t["id"]).set({"closed": 0, "half_open": 1, "open": 2}[t["breaker"]])
+                tm.PLACES.labels(t["id"]).set(t["limit"])
+                tm.IN_USE.labels(t["id"]).set(t["in_use"])
+            for t in snap["teams"]:
+                tm.SPENT.labels(t["name"]).set(t["spent_usd"])
+                tm.LIMIT.labels(t["name"]).set(t["limit_usd"])
+        except RedisError:
+            tm.REDIS_ERRORS.labels("metrics").inc()
+        return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+    @app.get("/healthz")
+    async def healthz():
+        return {"ok": True}
+
+    @app.get("/readyz")
+    async def readyz():
+        try:
+            await app.state.store.r.ping()
+        except RedisError:
+            raise ApiError(503, "not_ready", "Redis is not reachable")
+        return {"ok": True}
+
+    @app.get("/", include_in_schema=False)
+    async def console():
+        return FileResponse(Path(__file__).parent / "console.html")
+
+    return app
