@@ -19,7 +19,7 @@ function sideways(width, count, row) {
     inbound: `M${narrow ? 10 : 44} ${middle}H${start}`,
     lines: Array.from({ length: count }, (_, i) => {
       const end = row * (i + 0.5)
-      const across = Math.min(Math.abs(end - middle), width - start - lead - (narrow ? 14 : 44))
+      const across = Math.min(Math.abs(end - middle), Math.max(0, width - start - lead - (narrow ? 14 : 44)))
       return `M${start} ${middle}h${lead}L${start + lead + across} ${end}H${width}`
     }),
     signals: Array.from({ length: count }, (_, i) => [width - (narrow ? 12 : 26), row * (i + 0.5) - (narrow ? 17 : 21)]),

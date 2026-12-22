@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import TrackMap from '../components/TrackMap'
+import useWidth from '../useWidth'
 import { lineColors } from '../providers'
 import { put, remove } from './api'
 import PickLine from './PickLine'
@@ -17,6 +18,7 @@ const price = (t) => ((TYPICAL.input * t.input_per_m + TYPICAL.output * t.output
 
 export default function RouteEditor({ route, providers, onSaved }) {
   const navigate = useNavigate()
+  const [box, width] = useWidth()
   const [form, setForm] = useState(route)
   const [dragged, setDragged] = useState(null)
   const [message, setMessage] = useState('')
@@ -79,8 +81,8 @@ export default function RouteEditor({ route, providers, onSaved }) {
       {error && <p className="problem" role="alert">{error}</p>}
 
       <h2>Lines, in the order they are tried</h2>
-      <div className="junction builder">
-        <TrackMap stops={stops} row={window.innerWidth <= 700 ? 210 : 132} />
+      <div className={width && width < 560 ? 'junction builder tall' : 'junction builder'} ref={box}>
+        <TrackMap stops={stops} row={width && width < 560 ? 210 : 132} />
         <ol className="terminals">
           {form.targets.map((t, i) => (
             <li
