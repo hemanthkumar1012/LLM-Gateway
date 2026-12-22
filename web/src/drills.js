@@ -33,9 +33,11 @@ const ALPHA = 'sim-alpha/fast'
 const BETA = 'sim-beta/cheap'
 const GAMMA = 'sim-gamma/local'
 
+// The two drills with a silent provider end before the breaker's first recovery test, 5 s after it opens.
+// That test would hang too, and keep the line closed for up to 30 s after the drill.
 export const drills = [
   {
-    id: 'silent', title: 'Alpha goes silent', faults: { alpha: 'hang' }, requests: 36, everyMs: 200,
+    id: 'silent', title: 'Alpha goes silent', faults: { alpha: 'hang' }, requests: 28, everyMs: 200,
     risk: 'The worst kind of failure: the connection stays open and no error ever comes, so a simple retry never starts.',
     design: 'A second provider is asked when the first is later than usual. Being overtaken counts as a failure, so the breaker opens without a single timeout.',
     price: 'Up to 10% more calls over time, and more than that in the first seconds of a failure.', proof: 'gateway/router.py',
@@ -49,7 +51,7 @@ export const drills = [
     checks: [everyoneAnswered, within(1000), leftAlone([ALPHA], 'Alpha gets time to recover')],
   },
   {
-    id: 'two', title: 'Two providers fail at once', faults: { alpha: 'error', beta: 'hang' }, requests: 36, everyMs: 200,
+    id: 'two', title: 'Two providers fail at once', faults: { alpha: 'error', beta: 'hang' }, requests: 28, everyMs: 200,
     risk: 'Backups often share a cloud region with the provider they replace, so failures come in pairs.',
     design: 'Three providers, each with its own breaker. One failure never uses up the patience meant for another.',
     price: 'A third provider to pay, test and keep keys for.', proof: 'spec/Breaker.tla',

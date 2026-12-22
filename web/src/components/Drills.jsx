@@ -14,7 +14,7 @@ const setAll = (faults) => Promise.all(providers.map((p) => setProviderMode(p.na
 // wait, the next drill would pass because the broken provider is not asked at all.
 async function heal(stopped) {
   await setAll({})
-  const until = performance.now() + 40000
+  const until = performance.now() + 60000
   while (performance.now() < until && !stopped()) {
     const { targets } = await getStatus()
     const states = providers.map((p) => targets.find((t) => t.id === p.target)?.breaker)
@@ -62,7 +62,7 @@ export default function Drills() {
       // Start from a healthy system, or the drill would measure the one before it.
       const healthy = await heal(stopped)
       if (stopped()) return
-      if (!healthy) throw new Error('The lines did not recover in 40 seconds. Another visitor may be testing at the moment. Try again shortly.')
+      if (!healthy) throw new Error('The lines did not recover in a minute. Another visitor may be testing at the moment. Try again shortly.')
       for (let i = 0; i < 12 && !stopped(); i++) await request() // the gateway learns what a normal wait is
       if (stopped()) return
       await setAll(chosen.faults)
@@ -133,7 +133,7 @@ export default function Drills() {
             {busy
               ? <button onClick={stop}>Stop the drill</button>
               : <button className="primary" onClick={start} disabled={!status}>{results[chosen.id] ? 'Run it again' : `Send ${chosen.requests} real requests`}</button>}
-            <span role="status">{state === 'preparing' ? 'Waiting until every line is open.' : state === 'running' ? `${runs.length} of ${chosen.requests} finished` : ''}</span>
+            <span role="status">{state === 'preparing' ? 'Waiting until every line is open. This takes a few seconds, or up to 40 if a provider was silent.' : state === 'running' ? `${runs.length} of ${chosen.requests} finished` : ''}</span>
           </div>
           {problem && <p className="problem" role="alert">{problem}</p>}
         </div>
