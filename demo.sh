@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Public demo. The team keys are public on purpose.
 set -euo pipefail
-export DEMO_MODE=true AGENT_DEMO=true ADMIN_KEY=demo-admin TEAM_SEARCH_KEY=demo-search TEAM_SUPPORT_KEY=demo-support TEAM_VISITOR_KEY=demo-visitor
+export DEMO_MODE=true AGENT_DEMO=true WORKSPACES=true SQLITE_PATH=/tmp/workspaces.db ADMIN_KEY=demo-admin TEAM_SEARCH_KEY=demo-search TEAM_SUPPORT_KEY=demo-support TEAM_VISITOR_KEY=demo-visitor
 export SIMULATOR_URL=http://127.0.0.1:9000 SIM_RESET_S=120 REDIS_URL=redis://127.0.0.1:6379
 export SIM_ALPHA_URL=$SIMULATOR_URL/alpha SIM_BETA_URL=$SIMULATOR_URL/beta SIM_GAMMA_URL=$SIMULATOR_URL/gamma
 export GATEWAY_CONFIG=config.demo.yaml   # set GEMINI_API_KEY in the hosting dashboard for real answers

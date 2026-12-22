@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import Console from './console/Console'
+import Keys from './console/Keys'
+import Overview from './console/Overview'
+import Playground from './console/Playground'
+import Providers from './console/Providers'
+import Requests from './console/Requests'
+import RoutesPage from './console/Routes'
+import Settings from './console/Settings'
 import { GatewayProvider } from './gateway'
 import Agent from './pages/Agent'
 import Home from './pages/Home'
@@ -35,8 +43,8 @@ function Header() {
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
         {pages.map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
-        <a href={repo}>GitHub</a>
       </nav>
+      <Link className="button primary" to="/console">Open console</Link>
       <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</button>
     </header>
   )
@@ -46,7 +54,7 @@ function PageTitle() {
   const { pathname } = useLocation()
   useEffect(() => {
     window.scrollTo(0, 0)
-    const title = pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
+    const title = pathname.startsWith('/console') ? 'Console' : pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
     document.title = `${title} | LLM Gateway by V. Hemanth Kumar`
   }, [pathname])
   return null
@@ -61,11 +69,21 @@ export default function App() {
         <main>
           <Routes>
             {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
+            <Route path="/console" element={<Console />}>
+              <Route index element={<Overview />} />
+              <Route path="routes" element={<RoutesPage />} />
+              <Route path="routes/:id" element={<RoutesPage />} />
+              <Route path="providers" element={<Providers />} />
+              <Route path="keys" element={<Keys />} />
+              <Route path="playground" element={<Playground />} />
+              <Route path="requests" element={<Requests />} />
+              <Route path="settings" element={<Settings />} />
+            </Route>
             <Route path="*" element={<section className="how"><h1>This page does not exist</h1><p><Link to="/">Go to the live map</Link></p></section>} />
           </Routes>
         </main>
         <footer>
-          <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a></p>
+          <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. <a href={repo}>Code on GitHub</a></p>
           <p>Python, FastAPI, Redis, LangGraph, React, OpenTelemetry, Prometheus, Grafana and Docker</p>
         </footer>
       </GatewayProvider>

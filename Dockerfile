@@ -12,6 +12,7 @@ COPY requirements.txt requirements-agent.txt ./
 RUN pip install --no-cache-dir -r requirements.txt -r requirements-agent.txt
 COPY gateway gateway
 COPY agent agent
+COPY workspaces workspaces
 COPY simulator simulator
 COPY --from=website /app/web/dist web/dist
 COPY config.yaml .

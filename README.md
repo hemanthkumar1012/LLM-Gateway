@@ -16,6 +16,26 @@ app ──> gateway ──> 1. gemini-3.8-flash
 
 ![The live demo: Alpha stops answering and the request goes to Beta](docs/demo.png)
 
+## The console
+
+Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with one click and run a gateway of their own.
+
+![A workspace under traffic: Alpha has failed and its line is closed](docs/console.png)
+
+- **Providers.** Connect Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek with your own key, or use three simulated ones that you can break on purpose.
+- **Routes.** Drag the lines into the order they are tried, set prices, and see who answers and what it costs when each line fails.
+- **Keys.** Each app gets its own key with a rate limit, a monthly budget, an end date and personal data masking.
+- **Requests.** Every request has a timeline of which provider was asked, when, and how it ended.
+- **Playground.** Send one message to two routes and compare the answer, time and cost.
+
+How it is kept safe:
+
+- Provider keys are encrypted with AES-GCM and bound to their workspace, so a stored key copied into another workspace cannot be opened. The browser never gets one back.
+- Gateway keys are shown once. Only a fingerprint is stored.
+- Users pick a service from a fixed list and cannot type an address, so the server cannot be used to reach private networks.
+- Every query carries the workspace id. Limits, budgets, breakers and the cache are separate too, so one customer's broken provider never closes a line for another.
+- The text of requests is not stored unless the owner switches it on.
+
 ## The LangGraph agent
 
 `agent/` holds a customer support agent built with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview).
@@ -82,7 +102,7 @@ docker compose up --build
 
 | Page | Address |
 |---|---|
-| Website (map, agent, monitoring) | http://localhost:8000 |
+| Website (map, console, agent, monitoring) | http://localhost:8000 |
 | Grafana | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 | Traces (Jaeger) | http://localhost:16686 |
@@ -100,6 +120,8 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 **Demo:** open the website, set Alpha to "No answer" and send a request. Beta answers instead. Send 30 at once: the breaker opens and Alpha's line closes. "With personal data" shows what is hidden from the provider.
 
 **Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
+
+**Keeping workspaces.** Set `WORKSPACES=true` to turn on the console. Data goes to Postgres if `DATABASE_URL` is set (tables live in their own schema, `llm_gateway`), otherwise to a local SQLite file. Set `MASTER_KEY` to a long random text and keep it outside the database: it encrypts the provider keys, and saved keys cannot be opened without it.
 
 **Real Gemini on the public demo.** Set `GEMINI_API_KEY` in the hosting dashboard. Only the `visitor` team in `config.demo.yaml` can reach it. All visitors share 10 requests a minute and a small monthly budget, answers are capped in length, and personal data is masked.
 
@@ -138,10 +160,13 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-67 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, and that a client leaving mid-stream is still charged.
+83 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
 
 ## Known limits
 
+- The public demo has no permanent database yet, so its workspaces are lost when the free server restarts.
+- Accounts have no e-mail check and no password reset. One account owns one workspace; there are no team members or roles.
+- Real providers in the console have been tested only against sample replies, not with live keys.
 - Text chat only. Tools and images are refused with a clear error, not silently dropped.
 - Holds use an estimate of input tokens (bytes ÷ 3). A prompt with unusually dense tokens can go slightly past a budget.
 - A provider may still charge for a call that timed out here. That cost is not counted.
@@ -167,7 +192,8 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 | `gateway/limiter.py` | Overload control and priorities |
 | `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
 | `gateway/lua/` | Atomic Redis scripts |
+| `workspaces/` | Console backend: accounts, encrypted keys, routes, request history |
 | `agent/` | LangGraph agent that runs through the gateway |
-| `web/` | React website |
+| `web/` | React website, with the console in `web/src/console` |
 | `simulator/` | Fake providers that can be broken on purpose |
 | `bench/` | Load tests |

@@ -5,6 +5,10 @@
   "outputDirectory": "web/dist",
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://llm-gateway-demo-vu6u.onrender.com/api/:path*"
+    },
+    {
       "source": "/v1/:path*",
       "destination": "https://llm-gateway-demo-vu6u.onrender.com/v1/:path*"
     },
@@ -17,7 +21,7 @@
       "destination": "https://llm-gateway-demo-vu6u.onrender.com/demo/:path*"
     },
     {
-      "source": "/((?!v1/|admin/|demo/).*)",
+      "source": "/((?!v1/|admin/|demo/|api/).*)",
       "destination": "/index.html"
     }
   ]

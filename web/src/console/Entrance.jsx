@@ -1,0 +1,62 @@
+import { useEffect, useState } from 'react'
+import TrackMap from '../components/TrackMap'
+import { post } from './api'
+
+// Three small stories for the picture: a normal answer, a slow line, and a closed line.
+const stories = [
+  [['a', 'ok']],
+  [['a', 'overtaken'], ['b', 'ok']],
+  [['a', 'breaker_open'], ['b', 'http_503'], ['c', 'ok']],
+].map((story) => story.map(([target, outcome]) => ({ target, outcome })))
+
+function Picture() {
+  const [runs, setRuns] = useState([{ number: 1, attempts: stories[0] }])
+  useEffect(() => {
+    const timer = setInterval(() => setRuns(([last]) => [{ number: last.number + 1, attempts: stories[last.number % 3] }]), 6500)
+    return () => clearInterval(timer)
+  }, [])
+  const closed = runs[0].number % 3 === 0
+  const stops = ['a', 'b', 'c'].map((target, i) => ({ target, color: `var(--line-${i + 1})`, breaker: i === 0 && closed ? 'open' : 'closed' }))
+  return <TrackMap stops={stops} runs={runs} row={92} />
+}
+
+export default function Entrance({ onOpen }) {
+  const [form, setForm] = useState({ email: '', password: '' })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function open(path, body) {
+    setBusy(true)
+    setError('')
+    try {
+      onOpen(await post(path, body))
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="page entrance">
+      <div>
+        <h1>Run your own gateway</h1>
+        <p>
+          Your workspace opens at once, with three simulated providers and a route between them.
+          Break them, send traffic, then connect real providers when you are ready.
+        </p>
+        <button className="primary large" disabled={busy} onClick={() => open('/guest')}>{busy ? 'Opening' : 'Open a workspace'}</button>
+        <p className="quiet small">No sign-up. You can add an account later to keep it.</p>
+        {error && <p className="problem" role="alert">{error}</p>}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); open('/login', form) }}>
+        <h2>Sign in</h2>
+        <label htmlFor="email">E-mail address</label>
+        <input id="email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        <label htmlFor="password">Password</label>
+        <input id="password" type="password" autoComplete="current-password" required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <button disabled={busy}>Sign in</button>
+      </form>
+      <div className="picture"><Picture /></div>
+    </section>
+  )
+}

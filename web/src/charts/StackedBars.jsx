@@ -45,12 +45,12 @@ export default function StackedBars({ title, buckets, series, step }) {
               </g>
             )
           })}
-          <text x={LEFT} y={HEIGHT - 5}>{timeLabel(buckets[0].start)}</text>
+          <text x={LEFT} y={HEIGHT - 5}>{timeLabel(buckets[0].start, step)}</text>
           <text x={width} y={HEIGHT - 5} textAnchor="end">Now</text>
         </svg>}
         {shown && (
           <div className="tip" style={{ left: Math.min(Math.max(0, LEFT + hover * slot - 70), width - 180) }}>
-            <strong>{timeLabel(shown.start)}, {step} seconds</strong>
+            <strong>{timeLabel(shown.start, step)}</strong>
             {series.filter((s) => s.value(shown)).map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name} {s.value(shown)}</span>)}
             {total(shown) === 0 && <span>No requests</span>}
           </div>

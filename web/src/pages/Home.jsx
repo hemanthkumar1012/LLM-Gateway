@@ -130,6 +130,12 @@ export default function Home() {
       <Board runs={runs} />
       {learned.length > 0 && <Learned rows={learned} />}
 
+      <div className="invite">
+        <h2>Now do it with your own providers</h2>
+        <p>Open a workspace, connect Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek, and draw your own route. Then point your app at it.</p>
+        <Link className="button primary large" to="/console">Open a workspace</Link>
+      </div>
+
       <div className="more">
         <Link to="/agent"><strong>Talk to the agent</strong> It checks orders and policies, and asks you before it gives a refund.</Link>
         <Link to="/monitor"><strong>Watch the numbers</strong> Send traffic, break a provider, and see what users would feel.</Link>
