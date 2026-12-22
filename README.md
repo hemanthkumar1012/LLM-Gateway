@@ -243,6 +243,6 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `simulator/` | Fake providers that can be broken on purpose |
 | `bench/` | Load tests |
 
-## Contributors
+## Author
 
-Built by [V. Hemanth Kumar](https://github.com/hemanthkumar1012) with [Claude](https://github.com/claude) as AI pair programmer.
+[V. Hemanth Kumar](https://github.com/hemanthkumar1012)
