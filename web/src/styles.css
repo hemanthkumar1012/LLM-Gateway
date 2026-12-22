@@ -283,6 +283,8 @@ input:not([type='checkbox']) { width: 100%; padding: 8px 10px 6px; font: inherit
 .editor .title-field input { font-size: 1.5rem; font-weight: 800; padding: 6px 12px 3px; }
 .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); margin-top: 14px; padding: 10px 20px; background: var(--panel); }
 .builder .terminals li { grid-template-columns: minmax(0, 1.2fr) auto auto; gap: 8px 22px; align-items: center; margin: 7px 0; padding: 8px 14px 6px 16px; background: var(--white); cursor: grab; }
+.builder.tall .terminals li { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 6px; height: 196px; padding: 6px 10px 6px 14px; }
+.builder.tall .line-actions { display: flex; }
 .builder .dragged { opacity: 0.45; }
 .line-name { display: grid; min-width: 0; }
 fieldset { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; padding: 0; border: 0; }
@@ -425,6 +427,9 @@ pre { margin: 0; padding: 22px 26px; overflow-x: auto; background: var(--board);
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; padding: 26px var(--gutter); background: var(--panel); font-size: 0.95rem; }
 footer a { color: var(--ink); font-weight: 700; }
 
+@media (max-width: 1340px) {
+  .builder { grid-template-columns: 130px minmax(0, 1fr); padding-left: 8px; }
+}
 @media (max-width: 860px) {
   .intro, .desk, .agent-intro, .agent-desk, .charts, .split, .entrance, .more, .results article, .decisions, .use { grid-template-columns: minmax(0, 1fr); }
   .intro h1 { grid-row: auto; }
@@ -449,10 +454,8 @@ footer a { color: var(--ink); font-weight: 700; }
   .builder { margin-inline: calc(var(--gutter) * -1); padding: 8px 12px 8px 4px; }
   .route-map .terminals, .builder .terminals { grid-template: none; gap: 0; }
   .route-map .terminals li { margin: 6px 0; }
-  .builder .terminals li { height: 196px; margin: 7px 0; }
-  .route-map .terminals li, .builder .terminals li { padding: 0 0 0 14px; border-top: 0; border-left: 10px solid var(--line); align-content: center; }
-  .builder .terminals li { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 6px 10px 6px 14px; }
-  .line-actions { display: flex; }
+  .route-map .terminals li { padding: 0 0 0 14px; border-top: 0; border-left: 10px solid var(--line); align-content: center; }
+  .builder .terminals li { border-top: 0; border-left: 10px solid var(--line); }
   .route-list a, .add-line { grid-template-columns: minmax(0, 1fr); }
   .sides.two { grid-template-columns: minmax(0, 1fr); }
   .check-row { grid-template-columns: minmax(0, 1fr); }
