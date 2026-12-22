@@ -14,6 +14,14 @@ app ──> gateway ──> 1. gemini-3.8-flash
         Prometheus + Grafana: metrics      OpenTelemetry + Jaeger: traces
 ```
 
+![The live demo: Alpha stops answering and the request goes to Beta](docs/demo.png)
+
+## The LangGraph agent
+
+`agent/` holds a small [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) agent that answers customer complaints. It plans, writes, checks its own reply, and rewrites until the check passes. Each step calls the gateway through `ChatOpenAI`, so the agent has no code for provider failures. The demo can stop a provider after the first step, and the agent still finishes.
+
+The gateway itself does not use LangChain. It needs exact control over timeouts, cancelling and streaming, so it calls the providers directly.
+
 ## Measured results
 
 Providers are simulated (80 ms each) and everything ran on one 2-core machine. Raw numbers are in `bench/*.json`; run it yourself with `python bench/run.py`.
@@ -62,12 +70,12 @@ docker compose up --build
 
 | Page | Address |
 |---|---|
-| Console | http://localhost:8000 |
+| Website and console | http://localhost:8000 |
 | Grafana | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 | Traces (Jaeger) | http://localhost:16686 |
 
-Without Docker: start Redis, run `pip install -r requirements.txt`, then `./run_local.sh`.
+Without Docker: start Redis, run `pip install -r requirements.txt -r requirements-agent.txt`, then `./run_local.sh`. To work on the website, keep that running and use `cd web && npm run dev`.
 
 Without any API key the `demo` route works with simulated providers. With `GEMINI_API_KEY` set, a `smart` route appears.
 
@@ -77,9 +85,9 @@ client = OpenAI(base_url="http://localhost:8000/v1", api_key="demo-search")
 client.chat.completions.create(model="smart", messages=[{"role": "user", "content": "Hello"}])
 ```
 
-**Demo:** open the console, choose route `demo`, set alpha to "Hanging" and press Send. Beta overtakes it. Send a few more: the breaker opens and alpha is skipped at once. "Use private data example" shows what is hidden from the provider.
+**Demo:** open the website, set Alpha to "No answer" and send a request. Beta answers instead. Send 30 at once: the breaker opens and Alpha's line closes. "With personal data" shows what is hidden from the provider.
 
-**Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` serves the console page from Vercel and forwards its calls to Render.
+**Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
 
 ## How it works, and why
 
@@ -116,7 +124,7 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-48 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, and that a client leaving mid-stream is still charged.
+52 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, and that a client leaving mid-stream is still charged.
 
 ## Known limits
 
@@ -144,5 +152,7 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 | `gateway/limiter.py` | Overload control and priorities |
 | `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
 | `gateway/lua/` | Atomic Redis scripts |
+| `agent/` | LangGraph agent that runs through the gateway |
+| `web/` | React website |
 | `simulator/` | Fake providers that can be broken on purpose |
 | `bench/` | Load tests |

@@ -10,6 +10,13 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y redis-server
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: {node-version: 22}
+      - run: cd web && npm ci && npm run build
   docker:
     runs-on: ubuntu-latest
     steps:
@@ -22,6 +29,8 @@ jobs:
           prom() { curl -s "localhost:9090/api/v1/query?query=gateway_requests_total" | grep '"route":"demo"'; }
           graf() { curl -sf localhost:3000/api/dashboards/uid/llm-gateway | grep -o '"title":"LLM Gateway"'; }
           traces() { curl -s localhost:16686/api/v3/services | grep llm-gateway; }
-          retry ask && retry prom && retry graf && retry traces
+          site() { curl -sf localhost:8000 | grep -o '<title>LLM Gateway'; }
+          agent() { curl -sfN localhost:8000/demo/agent -H 'authorization: Bearer demo-search' -H 'content-type: application/json' -d '{"complaint":"late order","break_provider":true}' | grep '"done"'; }
+          retry ask && site && agent && retry prom && retry graf && retry traces
       - if: failure()
         run: docker compose ps -a && docker compose logs --tail 60

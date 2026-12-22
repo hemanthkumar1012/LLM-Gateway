@@ -12,7 +12,8 @@ from typing import Literal
 import httpx
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from opentelemetry import propagate, trace
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -326,7 +327,8 @@ def create_app() -> FastAPI:
 
         base = {"id": f"chatcmpl-{ledger.id}", "created": int(time.time()), "model": target.id}
         headers = {"x-request-id": ledger.id, "x-gateway-target": target.id,
-                   "x-gateway-attempts": str(len(attempts))}
+                   "x-gateway-attempts": str(len(attempts)),
+                   "x-gateway-path": ", ".join(f"{a['target']}={a['outcome']}" for a in attempts)}
         if key:
             headers["x-gateway-cache"] = "miss"
         if learning:
@@ -499,8 +501,12 @@ def create_app() -> FastAPI:
             raise ApiError(503, "not_ready", "Redis is not reachable")
         return {"ok": True}
 
-    @app.get("/", include_in_schema=False)
-    async def console():
-        return FileResponse(Path(__file__).parent / "console.html")
+    if os.getenv("AGENT_DEMO") == "true":  # optional, needs requirements-agent.txt
+        from agent.api import router as agent_router
+        app.include_router(agent_router)
+
+    website = Path(__file__).parent.parent / "web" / "dist"
+    if website.is_dir():
+        app.mount("/", StaticFiles(directory=website, html=True), name="website")
 
     return app
