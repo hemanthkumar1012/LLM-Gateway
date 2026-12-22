@@ -1,0 +1,8 @@
+resources: [../base, simulator.yaml]
+configMapGenerator:
+  - {name: gateway, files: [config.yaml]}
+secretGenerator:
+  - name: gateway
+    literals: [TEAM_KEY=demo-search, ADMIN_KEY=demo-admin, SIM_ALPHA_URL=http://simulator:9000/alpha, SIM_BETA_URL=http://simulator:9000/beta]
+images:
+  - {name: llm-gateway, newTag: test}

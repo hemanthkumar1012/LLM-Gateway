@@ -1,0 +1,10 @@
+settings: {hedge_routes: [demo]}
+providers:
+  sim-alpha: {type: openai, base_url_env: SIM_ALPHA_URL}
+  sim-beta: {type: openai, base_url_env: SIM_BETA_URL}
+routes:
+  demo:
+    - {provider: sim-alpha, model: fast, input_per_m: 1.5, output_per_m: 7.5}
+    - {provider: sim-beta, model: cheap, input_per_m: 0.3, output_per_m: 2.5}
+teams:
+  - {name: search, key_env: TEAM_KEY, rpm: 100000, tpm: 100000000, monthly_budget_usd: 50}

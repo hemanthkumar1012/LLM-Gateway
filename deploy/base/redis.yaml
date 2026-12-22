@@ -1,0 +1,35 @@
+# One Redis with its data on disk, so budgets survive a restart. While it is away, requests are refused,
+# because spending cannot be checked. Use a managed Redis with a standby if that is not acceptable.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: redis, labels: {app: redis}}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector: {matchLabels: {app: redis}}
+  template:
+    metadata: {labels: {app: redis}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 999, fsGroup: 999, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: [--appendonly, "yes", --save, ""]
+          ports: [{name: redis, containerPort: 6379}]
+          volumeMounts: [{name: data, mountPath: /data}]
+          resources: {requests: {cpu: 250m, memory: 128Mi}, limits: {memory: 512Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          readinessProbe: {exec: {command: [redis-cli, ping]}, periodSeconds: 3}
+          livenessProbe: {exec: {command: [redis-cli, ping]}, periodSeconds: 10, failureThreshold: 6}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec: {accessModes: [ReadWriteOnce], resources: {requests: {storage: 1Gi}}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: redis}
+spec:
+  clusterIP: None
+  selector: {app: redis}
+  ports: [{name: redis, port: 6379, targetPort: redis}]

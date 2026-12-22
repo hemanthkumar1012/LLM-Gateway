@@ -14,7 +14,7 @@ from sqlalchemy import delete, func, insert, select, update
 
 from gateway.activity import middle
 
-from . import db
+from . import db, objectives
 from .common import Form, Problem, Service, Workspace, find, mine, not_full, same_site, slow_down, tell
 
 log = logging.getLogger("gateway")
@@ -33,7 +33,7 @@ router = APIRouter(prefix="/api/alerts", dependencies=[Depends(same_site)])
 
 
 class NewAlert(Form):
-    rule: Literal["line_closed", "failing", "slow", "budget"]
+    rule: Literal["line_closed", "failing", "slow", "budget", "burn"]
     value: float = Field(0, ge=0, le=100000)
     service: Literal[tuple(SERVICES)]
     url: str = Field(max_length=500)
@@ -103,6 +103,12 @@ async def reason_to_send(service, a):
             share = 100 * int(row["spent"]) / 1e6 / row["budget_usd"]
             if share >= a["value"]:
                 return f"The key {row['name']} has used {share:.0f}% of its budget of ${row['budget_usd']:g} this month."
+        return None
+    if a["rule"] == "burn":
+        for route in await service.rows(select(db.routes).where(db.routes.c.workspace_id == mine_)):
+            if route["objective"] and (alarm := (h := await objectives.health(service, mine_, route))["alarm"]):
+                speed, left = h["speed"]["1h" if alarm == "fast" else "6h"], max(0, 1 - h["used"])
+                return f"{route['name']} uses its error budget {speed:.0f} times too fast. {left:.0%} is left for {route['objective']['days']} days."
         return None
     rows = await service.rows(select(r.status, r.ms).where((r.workspace_id == mine_) & (r.at_ms > (time.time() - 300) * 1000)).limit(5000))
     if len(rows) < MIN_REQUESTS:
