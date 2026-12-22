@@ -6,13 +6,7 @@
 
 One address for every LLM call. It gives each team a budget and a rate limit, moves requests to a backup when a provider fails or is slow, hides personal data, answers repeated questions from a cache, learns which cheaper model is good enough, and protects live users when providers are full. It speaks the OpenAI chat format, so existing OpenAI client code works by changing the base URL.
 
-```
-app ──> gateway ──> 1. gemini-3.8-flash
-          │         2. gemini-3.5-flash-lite
-          │         3. Ollama (local)
-        Redis: rate limits, budgets, breaker state (shared by all gateway copies)
-        Prometheus + Grafana: metrics      OpenTelemetry + Jaeger: traces
-```
+![Your app calls the gateway, which tries three models in order. Redis keeps limits and budgets; Prometheus, Grafana, OpenTelemetry and Jaeger record what happens](docs/how-it-works.png)
 
 ![The start page: every train is a real request. Alpha's line is cut, so the train goes to Beta](docs/demo.png)
 
@@ -46,11 +40,7 @@ How it is kept safe:
 
 `agent/` holds a customer support agent built with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview).
 
-```
-read > look up > write > check > approve > send
-                   ^        |         |
-                   +--------+---------+   rewrite if the check or the manager says no
-```
+It works in six steps: read, look up, write, check, approve and send. If the check or the manager says no, it writes the reply again.
 
 - **The model only reads and writes.** An order number counts only if the customer wrote it and the order exists. The refund comes from a rule in code. Every amount and policy name in the reply is checked against the facts.
 - **A person approves money.** The graph pauses with `interrupt`, its state is saved, and it continues after the decision. If the manager refuses, the agent rewrites the reply without the refund.
