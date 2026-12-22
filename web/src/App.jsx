@@ -1,9 +1,15 @@
+import { useEffect } from 'react'
 import Agent from './components/Agent'
 import HowItWorks, { repo } from './components/HowItWorks'
 import Live from './components/Live'
 import Results from './components/Results'
 
 export default function App() {
+  // The browser looks for #agent before React has drawn it.
+  useEffect(() => {
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+  }, [])
+
   return (
     <>
       <header className="top">

@@ -71,7 +71,7 @@ export default function Agent() {
           </label>
           <button className="primary" disabled={running}>{running ? 'Agent is working' : 'Run the agent'}</button>
         </form>
-        <p className="quiet small">The simulator plays back prepared replies. With a Gemini key, the same graph uses Gemini.</p>
+        <p className="quiet small">The simulator plays back prepared replies. To run it on Gemini, add a key and send the route “smart” to /demo/agent.</p>
       </div>
 
       <div className="agent-run">
