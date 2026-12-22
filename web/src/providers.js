@@ -1,7 +1,7 @@
 export const providers = [
-  { name: 'alpha', target: 'sim-alpha/fast', title: 'Alpha', note: 'Best quality, highest price', color: '#2b50d8' },
-  { name: 'beta', target: 'sim-beta/cheap', title: 'Beta', note: 'Good quality, low price', color: '#a3307e' },
-  { name: 'gamma', target: 'sim-gamma/local', title: 'Gamma', note: 'Runs locally, free', color: '#0c7483' },
+  { name: 'alpha', target: 'sim-alpha/fast', title: 'Alpha', note: 'Best quality, highest price', color: 'var(--alpha)' },
+  { name: 'beta', target: 'sim-beta/cheap', title: 'Beta', note: 'Good quality, low price', color: 'var(--beta)' },
+  { name: 'gamma', target: 'sim-gamma/local', title: 'Gamma', note: 'Runs locally, free', color: 'var(--gamma)' },
 ]
 
 export const modes = [
@@ -25,5 +25,6 @@ const outcomes = {
 }
 
 export const describe = (outcome) => outcomes[outcome] ?? outcome.replaceAll('_', ' ')
-export const byTarget = (target) => providers.find((p) => p.target === target)
+export const titleOf = (target) =>
+  target === 'cache' ? 'Cache' : providers.find((p) => p.target === target)?.title ?? target.split('/').at(-1)
 export const money = (usd) => (usd === 0 ? '$0' : `$${usd.toFixed(usd < 0.01 ? 6 : 2)}`)

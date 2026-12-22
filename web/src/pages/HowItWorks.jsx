@@ -20,14 +20,16 @@ const decisions = [
     'The user has already read the first words. Another model would write a different answer, so the gateway reports the break instead of joining two answers together.'],
   ['What if Redis goes down?',
     'Requests are refused, because spending can no longer be checked. One setting changes this for teams that prefer to stay available.'],
+  ['How do you stop the agent from inventing things?',
+    'The model only reads and writes. An order number counts only if the customer wrote it, the refund comes from a rule in code, every amount and policy in the reply is checked against the facts, and a person approves the money.'],
   ['Why is LangChain not inside the gateway?',
     'The gateway needs exact control over timeouts, cancelling and streaming, so it calls providers directly. LangGraph runs the agent, where steps, state and loops are the real problem.'],
 ]
 
 export default function HowItWorks() {
   return (
-    <section id="how" className="how">
-      <h2>The journey of one request</h2>
+    <section className="how">
+      <h1>The journey of one request</h1>
       <ol className="journey">
         {journey.map(([title, text, path]) => (
           <li key={title}>

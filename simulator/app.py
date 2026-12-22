@@ -60,6 +60,7 @@ async def chat(name: str, req: Request):
     if mode == "badrequest":
         return JSONResponse({"error": "invalid request"}, 400)
     s["last_prompt"] = body["messages"][-1]["content"]
+    s["last_max_tokens"] = body.get("max_tokens")
     if mode == "slow" or (s["slow_every"] and s["calls"] % s["slow_every"] == 0):
         await asyncio.sleep(1.5)
     if mode == "hang":

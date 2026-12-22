@@ -41,6 +41,7 @@ class Team:
     routes: tuple = ()
     mask_personal_data: bool = False
     batch: bool = False
+    max_tokens: int = 0  # 0 = no extra limit on answer length
 
     @property
     def budget_micro(self) -> int:
@@ -131,5 +132,5 @@ def load(path: str) -> Config:
             raise ValueError(f"team {t['name']}: same key as team {teams[digest].name}")
         teams[digest] = Team(t["name"], t["rpm"], t["tpm"], t["monthly_budget_usd"],
                              tuple(t.get("routes", ())), t.get("mask_personal_data", False),
-                             t.get("priority", "interactive") == "batch")
+                             t.get("priority", "interactive") == "batch", t.get("max_tokens", 0))
     return Config(Settings(**raw.get("settings", {})), routes, teams, skipped)

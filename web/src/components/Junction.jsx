@@ -1,5 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { modes, providers } from '../providers'
+import { useGateway } from '../gateway'
+import { providers } from '../providers'
+import useWidth from '../useWidth'
+import ConditionSelect from './ConditionSelect'
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -58,25 +61,19 @@ function Train({ path, color, reverse, stopAt = 1, duration, onArrive }) {
 
   return (
     <g ref={ref}>
-      <rect x="-15" y="-8" width="30" height="16" rx="5" fill={color} stroke="#fff" strokeWidth="2.5" />
+      <rect x="-15" y="-8" width="30" height="16" rx="5" className="train" style={{ fill: color }} />
     </g>
   )
 }
 
-export default function Junction({ runs, status, providerModes, onModeChange }) {
-  const box = useRef(null)
+export default function Junction({ runs }) {
+  const { status } = useGateway()
+  const [box, width] = useWidth()
   const inbound = useRef(null)
   const lines = useRef([])
   const played = useRef(0)
   const nextTrain = useRef(0)
-  const [width, setWidth] = useState(0)
   const [trains, setTrains] = useState([])
-
-  useLayoutEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
-    observer.observe(box.current)
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     if (!width) return
@@ -100,17 +97,23 @@ export default function Junction({ runs, status, providerModes, onModeChange }) 
 
   async function play(run, speed) {
     const parked = []
-    remove(await send(inbound.current, { color: '#14213a', duration: 650 * speed }))
+    remove(await send(inbound.current, { color: 'var(--ink)', duration: 650 * speed }))
     for (const attempt of run.attempts) {
       const index = providers.findIndex((p) => p.target === attempt.target)
       const track = lines.current[index]
-      if (!track || attempt.outcome === 'breaker_open' || attempt.outcome === 'busy') continue
+      if (attempt.outcome === 'breaker_open' || attempt.outcome === 'busy') continue
+      if (!track) {
+        // Gemini and the cache have no line on this map: the answer comes straight from the gateway.
+        if (attempt.outcome !== 'ok') continue
+        remove(await send(inbound.current, { color: 'var(--late)', reverse: true, duration: 650 * speed }))
+        break
+      }
       if (attempt.outcome === 'overtaken' || attempt.outcome === 'still_checking') {
-        send(track, { color: '#7b8698', stopAt: 0.62, duration: 1300 * speed }).then((id) => parked.push(id))
+        send(track, { color: 'var(--late)', stopAt: 0.62, duration: 1300 * speed }).then((id) => parked.push(id))
         await pause(800 * speed)
         continue
       }
-      const id = await send(track, { color: '#14213a', duration: 850 * speed })
+      const id = await send(track, { color: 'var(--ink)', duration: 850 * speed })
       if (attempt.outcome === 'ok') {
         remove(id)
         remove(await send(track, { color: providers[index].color, reverse: true, duration: 850 * speed }))
@@ -134,10 +137,10 @@ export default function Junction({ runs, status, providerModes, onModeChange }) 
           {map.lines.map((d, i) => {
             const closed = breakerOf(providers[i])?.breaker === 'open'
             return (
-              <path key={providers[i].name} ref={(el) => (lines.current[i] = el)} d={d} className={closed ? 'track closed' : 'track'} stroke={providers[i].color} />
+              <path key={providers[i].name} ref={(el) => (lines.current[i] = el)} d={d} className={closed ? 'track closed' : 'track'} style={{ stroke: providers[i].color }} />
             )
           })}
-          <path ref={inbound} d={map.inbound} className="track" stroke="#14213a" />
+          <path ref={inbound} d={map.inbound} className="track" style={{ stroke: 'var(--ink)' }} />
           <circle cx={map.app[0]} cy={map.app[1]} r="13" className="station" />
           <circle cx={map.junction[0]} cy={map.junction[1]} r="19" className="station" />
           {map.signals.map(([x, y], i) => (
@@ -157,9 +160,7 @@ export default function Junction({ runs, status, providerModes, onModeChange }) 
             <li key={provider.name} style={{ '--line': provider.color }}>
               <strong>{provider.title}</strong>
               <span className="note">{provider.note}</span>
-              <select aria-label={`Condition of ${provider.title}`} value={providerModes[provider.name] ?? 'ok'} disabled={!status} onChange={(e) => onModeChange(provider.name, e.target.value)}>
-                {modes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
+              <ConditionSelect provider={provider} />
               <span className={`state ${target?.breaker ?? ''}`}>{state ?? 'Connecting'}</span>
             </li>
           )

@@ -18,7 +18,19 @@ app ──> gateway ──> 1. gemini-3.8-flash
 
 ## The LangGraph agent
 
-`agent/` holds a small [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview) agent that answers customer complaints. It plans, writes, checks its own reply, and rewrites until the check passes. Each step calls the gateway through `ChatOpenAI`, so the agent has no code for provider failures. The demo can stop a provider after the first step, and the agent still finishes.
+`agent/` holds a customer support agent built with [LangGraph](https://docs.langchain.com/oss/python/langgraph/overview).
+
+```
+read > look up > write > check > approve > send
+                   ^        |         |
+                   +--------+---------+   rewrite if the check or the manager says no
+```
+
+- **The model only reads and writes.** An order number counts only if the customer wrote it and the order exists. The refund comes from a rule in code. Every amount and policy name in the reply is checked against the facts.
+- **A person approves money.** The graph pauses with `interrupt`, its state is saved, and it continues after the decision. If the manager refuses, the agent rewrites the reply without the refund.
+- **It remembers the conversation**, so "When do I get the money?" works without repeating the order number. Memory is kept in the server process and is lost on a restart; a database checkpointer would keep it.
+- **Policy search is BM25** in about 15 lines. Four short pages do not need embeddings or a vector database.
+- **It has no code for provider failures.** Every call goes through the gateway. The demo can stop a provider after the first step, and the agent still finishes.
 
 The gateway itself does not use LangChain. It needs exact control over timeouts, cancelling and streaming, so it calls the providers directly.
 
@@ -70,7 +82,7 @@ docker compose up --build
 
 | Page | Address |
 |---|---|
-| Website and console | http://localhost:8000 |
+| Website (map, agent, monitoring) | http://localhost:8000 |
 | Grafana | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 | Traces (Jaeger) | http://localhost:16686 |
@@ -88,6 +100,8 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 **Demo:** open the website, set Alpha to "No answer" and send a request. Beta answers instead. Send 30 at once: the breaker opens and Alpha's line closes. "With personal data" shows what is hidden from the provider.
 
 **Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
+
+**Real Gemini on the public demo.** Set `GEMINI_API_KEY` in the hosting dashboard. Only the `visitor` team in `config.demo.yaml` can reach it. All visitors share 10 requests a minute and a small monthly budget, answers are capped in length, and personal data is masked.
 
 ## How it works, and why
 
@@ -124,7 +138,7 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-52 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, and that a client leaving mid-stream is still charged.
+67 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, and that a client leaving mid-stream is still charged.
 
 ## Known limits
 
@@ -149,6 +163,7 @@ The breaker judges the last 20 calls, not the last 10 seconds. In a time window,
 | `gateway/privacy.py` | Hides and restores personal data |
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |
+| `gateway/activity.py` | Numbers for the monitoring page |
 | `gateway/limiter.py` | Overload control and priorities |
 | `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
 | `gateway/lua/` | Atomic Redis scripts |

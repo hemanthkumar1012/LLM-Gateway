@@ -17,7 +17,7 @@ COPY gateway gateway
 COPY agent agent
 COPY simulator simulator
 COPY --from=website /app/web/dist web/dist
-COPY config.yaml demo.sh ./
+COPY config.demo.yaml demo.sh ./
 RUN useradd -r app
 USER app
 CMD ["bash", "demo.sh"]

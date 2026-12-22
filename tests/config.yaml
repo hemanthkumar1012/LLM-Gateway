@@ -22,6 +22,6 @@ routes:
     - {provider: beta,  model: b, input_per_m: 10,  output_per_m: 100}
 teams:
   - {name: big,   key_env: K_BIG,   rpm: 100000, tpm: 100000000, monthly_budget_usd: 1000}
-  - {name: masked, key_env: K_MASK, rpm: 100000, tpm: 100000000, monthly_budget_usd: 1000, mask_personal_data: true}
+  - {name: masked, key_env: K_MASK, rpm: 100000, tpm: 100000000, monthly_budget_usd: 1000, mask_personal_data: true, max_tokens: 40}
   - {name: slow,  key_env: K_SLOW,  rpm: 5,      tpm: 1000000,   monthly_budget_usd: 1000, routes: [demo]}
   - {name: small, key_env: K_SMALL, rpm: 100000, tpm: 100000000, monthly_budget_usd: 1.10}

@@ -13,6 +13,8 @@ from .providers import Chunk, ProviderError
 
 log = logging.getLogger("gateway")
 
+NOT_A_FAILURE = ("ok", "cancelled", "still_checking", "breaker_open", "busy", "deadline")
+
 
 class AllFailed(Exception):
     def __init__(self, attempts):

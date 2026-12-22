@@ -10,10 +10,9 @@ from pathlib import Path
 from typing import Literal
 
 import httpx
-from fastapi import Depends, FastAPI, Header, Request
+from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response, StreamingResponse
-from fastapi.staticfiles import StaticFiles
 from opentelemetry import propagate, trace
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -21,6 +20,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from . import config as cfg, telemetry as tm
+from .activity import Activity
 from .cache import Cache
 from .learner import KINDS, Learner, kind_of
 from .limiter import BATCH, INTERACTIVE
@@ -28,6 +28,7 @@ from .privacy import Masker, StreamRestorer
 from .router import AllFailed, BadRequest, Chunk, Router
 from .providers import ProviderError
 from .store import Store
+from .website import Website
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logging.getLogger("httpx").setLevel(logging.WARNING)
@@ -162,6 +163,7 @@ def create_app() -> FastAPI:
             app.state.router = Router(client, app.state.store, s)
             app.state.cache = Cache(app.state.store, s.cache_ttl_s, s.attempt_timeout_s + 5)
             app.state.learner = Learner(app.state.store, s)
+            app.state.activity = Activity(redis)
             app.state.client = client
             log.info("routes=%s teams=%s providers not set up=%s", list(conf.routes),
                      [t.name for t in conf.teams], conf.skipped)
@@ -212,6 +214,8 @@ def create_app() -> FastAPI:
         req = body.model_dump(include={"messages", "temperature", "top_p"})
         req["stop"] = [body.stop] if isinstance(body.stop, str) else body.stop
         req["max_tokens"] = body.max_completion_tokens or body.max_tokens or s.default_max_tokens
+        if team.max_tokens:
+            req["max_tokens"] = min(req["max_tokens"], team.max_tokens)
         masker = Masker()
         if team.mask_personal_data:
             req["messages"] = masker.hide(req["messages"])
@@ -231,6 +235,9 @@ def create_app() -> FastAPI:
                         tm.CACHE.labels(body.model, "shared").inc()
                 tm.CACHE.labels(body.model, "hit" if hit else "miss").inc()
                 if hit:
+                    first = conf.routes[body.model][0]
+                    note(status="ok", target="cache", ms=since(t0), cost=0, rescued=False,
+                         saved=first.cost(hit["in"], hit["out"]), attempts=[])
                     tm.REQUESTS.labels(team.name, body.model, "ok").inc()
                     tm.DURATION.labels(body.model).observe(time.monotonic() - t0)
                     return cached_reply(hit, masker, body.stream)
@@ -245,6 +252,19 @@ def create_app() -> FastAPI:
                     await asyncio.shield(cache.release(key, lock))
                 except RedisError:
                     tm.REDIS_ERRORS.labels("cache").inc()  # the lock expires by itself
+
+    def since(t0):
+        return round((time.monotonic() - t0) * 1000)
+
+    def note(**request):
+        async def save():
+            try:
+                await app.state.activity.add(**request)
+            except RedisError:
+                tm.REDIS_ERRORS.labels("activity").inc()
+        task = asyncio.ensure_future(save())
+        background.add(task)
+        task.add_done_callback(background.discard)
 
     def cached_reply(hit, masker, streaming):
         text = masker.restore(hit["text"])
@@ -292,7 +312,14 @@ def create_app() -> FastAPI:
             chain = await app.state.learner.order(team, body.model, kind, chain, ledger.est_in, req["max_tokens"])
             span.set_attribute("gateway.kind", kind)
 
-        def finish(status):
+        def finish(status, target=None, attempts=(), tokens=(0, 0), losers=()):
+            cost = saved = 0
+            if target:
+                cost = target.cost(*tokens) + sum(x.cost(ledger.est_in, 0) for x in losers)
+                saved = max(0, conf.routes[body.model][0].cost(*tokens) - cost)
+            note(status=status, target=target.id if target else None, ms=since(t0), cost=cost, saved=saved,
+                 rescued=any(a["outcome"] != "ok" for a in attempts),
+                 attempts=[(a["target"], a["outcome"], a["ms"]) for a in attempts])
             tm.REQUESTS.labels(team.name, body.model, status).inc()
             tm.DURATION.labels(body.model).observe(time.monotonic() - t0)
             span.set_attribute("gateway.status", status)
@@ -314,10 +341,10 @@ def create_app() -> FastAPI:
             if all(a["outcome"] in ("busy", "breaker_open") for a in e.attempts) and \
                     any(a["outcome"] == "busy" for a in e.attempts):
                 tm.REJECTED.labels(team.name, "overloaded").inc()
-                finish("overloaded")
+                finish("overloaded", attempts=e.attempts)
                 raise ApiError(503, "overloaded", "all providers are full, try again shortly",
                                {"retry-after": "1"}, attempts=e.attempts)
-            finish("all_failed")
+            finish("all_failed", attempts=e.attempts)
             raise ApiError(503, "all_providers_failed", "no provider could answer",
                            {"retry-after": str(int(s.breaker_open_s) or 1)}, attempts=e.attempts)
         except BaseException:
@@ -349,7 +376,7 @@ def create_app() -> FastAPI:
             tin, tout = usage_of(result, result.text)
             await asyncio.shield(ledger.close(target, tin, tout, losers))
             await remember(key, target, result, result.text, tin, tout)
-            finish("ok")
+            finish("ok", target, attempts, (tin, tout), losers)
             return JSONResponse({**base, "object": "chat.completion",
                                  "choices": [{"index": 0, "finish_reason": result.finish, "message": {
                                      "role": "assistant", "content": masker.restore(result.text)}}],
@@ -404,7 +431,7 @@ def create_app() -> FastAPI:
                     task = asyncio.ensure_future(job)
                     background.add(task)
                     task.add_done_callback(background.discard)
-                finish(status)
+                finish(status, target, attempts, (tin, tout), losers)
 
         return StreamingResponse(events(), media_type="text/event-stream",
                                  headers={**headers, "cache-control": "no-cache", "x-accel-buffering": "no"})
@@ -460,6 +487,13 @@ def create_app() -> FastAPI:
         except RedisError:
             raise ApiError(503, "limits_unavailable", "Redis is not reachable")
 
+    @app.get("/admin/activity", dependencies=[Depends(admin_auth)])
+    async def activity(minutes: int = Query(5, ge=1, le=60), step: int = Query(10, ge=5, le=300)):
+        try:
+            return await app.state.activity.summary(minutes, step)
+        except RedisError:
+            raise ApiError(503, "limits_unavailable", "Redis is not reachable")
+
     if sim_url:  # failure switches exist only in demo mode
         class SimMode(BaseModel):
             model_config = ConfigDict(extra="forbid")
@@ -507,6 +541,6 @@ def create_app() -> FastAPI:
 
     website = Path(__file__).parent.parent / "web" / "dist"
     if website.is_dir():
-        app.mount("/", StaticFiles(directory=website, html=True), name="website")
+        app.mount("/", Website(directory=website, html=True), name="website")
 
     return app
