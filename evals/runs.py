@@ -13,6 +13,13 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 BASELINE = HERE / "baselines" / "simulation-v1.json"
+
+
+def baseline(version):
+    """One published simulation for each major version of the dataset."""
+    return HERE / "baselines" / f"simulation-v{version.split('.')[0]}.json"
+
+
 RUNS = HERE / "runs"  # raw runs stay out of git
 FIXED = ("schema", "source", "dataset", "tasks", "models", "seed")  # a run is continued only if these agree
 

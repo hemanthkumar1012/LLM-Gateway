@@ -1,0 +1,176 @@
+{
+  "source": "simulation",
+  "dataset": {
+    "name": "routing",
+    "version": "2.0.0",
+    "sha256": "34dfb5a789721950774bd88fa88e82c8d6e5dbe5c8f43bf52fae0c479da9e081",
+    "reviewed_by": []
+  },
+  "models": [
+    {
+      "id": "simulated/strong",
+      "input_per_m": 1.5,
+      "output_per_m": 7.5
+    },
+    {
+      "id": "simulated/middle",
+      "input_per_m": 0.3,
+      "output_per_m": 2.5
+    },
+    {
+      "id": "simulated/small",
+      "input_per_m": 0.1,
+      "output_per_m": 0.4
+    }
+  ],
+  "seed": 7,
+  "split": {
+    "train": 500,
+    "test": 500,
+    "test_families": 20,
+    "left_out": 0,
+    "waiting_for_review": 0
+  },
+  "learned": {
+    "repeats": 200,
+    "vote_share": 1.0
+  },
+  "policies": {
+    "strongest": {
+      "tasks": 500,
+      "graded": 500,
+      "quality": 0.968,
+      "quality_range": [
+        0.95,
+        0.986
+      ],
+      "quality_by_category": {
+        "coding": 0.95,
+        "extraction": 0.98,
+        "maths": 0.93,
+        "summarization": 0.99,
+        "support": 0.99
+      },
+      "completed": 1.0,
+      "first_try": 1.0,
+      "usd_per_1000": 0.10873,
+      "usd_per_correct": 0.000112324,
+      "unknown_cost": 0,
+      "tokens_in": 26968,
+      "tokens_out": 1840,
+      "p50_ms": 901,
+      "p95_ms": 1540,
+      "models": {
+        "simulated/strong": 1.0
+      },
+      "quality_against_strongest": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "cheapest": {
+      "tasks": 500,
+      "graded": 500,
+      "quality": 0.65,
+      "quality_range": [
+        0.526,
+        0.77
+      ],
+      "quality_by_category": {
+        "coding": 0.34,
+        "extraction": 0.79,
+        "maths": 0.33,
+        "summarization": 0.86,
+        "support": 0.93
+      },
+      "completed": 1.0,
+      "first_try": 1.0,
+      "usd_per_1000": 0.007372,
+      "usd_per_correct": 1.1342e-05,
+      "unknown_cost": 0,
+      "tokens_in": 26968,
+      "tokens_out": 1909,
+      "p50_ms": 245,
+      "p95_ms": 446,
+      "models": {
+        "simulated/small": 1.0
+      },
+      "quality_against_strongest": [
+        -0.318,
+        -0.434,
+        -0.206
+      ]
+    },
+    "rules": {
+      "tasks": 500,
+      "graded": 500,
+      "quality": 0.808,
+      "quality_range": [
+        0.704,
+        0.902
+      ],
+      "quality_by_category": {
+        "coding": 0.95,
+        "extraction": 0.82,
+        "maths": 0.44,
+        "summarization": 0.9,
+        "support": 0.93
+      },
+      "completed": 1.0,
+      "first_try": 1.0,
+      "usd_per_1000": 0.033424,
+      "usd_per_correct": 4.1366e-05,
+      "unknown_cost": 0,
+      "tokens_in": 26968,
+      "tokens_out": 1899,
+      "p50_ms": 317,
+      "p95_ms": 1284,
+      "models": {
+        "simulated/middle": 0.1,
+        "simulated/small": 0.634,
+        "simulated/strong": 0.266
+      },
+      "quality_against_strongest": [
+        -0.16,
+        -0.2621,
+        -0.066
+      ]
+    },
+    "learned": {
+      "tasks": 500,
+      "graded": 500,
+      "quality": 0.9204,
+      "quality_range": [
+        0.8832,
+        0.953
+      ],
+      "quality_by_category": {
+        "coding": 0.932,
+        "extraction": 0.9618,
+        "maths": 0.7784,
+        "summarization": 0.952,
+        "support": 0.9779
+      },
+      "completed": 1.0,
+      "first_try": 1.0,
+      "usd_per_1000": 0.071565,
+      "usd_per_correct": 7.7752e-05,
+      "unknown_cost": 0,
+      "tokens_in": 26968,
+      "tokens_out": 1877,
+      "p50_ms": 714,
+      "p95_ms": 1420,
+      "models": {
+        "simulated/middle": 0.3581,
+        "simulated/small": 0.0615,
+        "simulated/strong": 0.5804
+      },
+      "quality_against_strongest": [
+        -0.0476,
+        -0.0783,
+        -0.022
+      ]
+    }
+  }
+}
