@@ -7,16 +7,17 @@ from gateway.providers import ProviderError
 from .runs import UNBILLED
 
 
-def request_for(task):
-    return {"task": task.id, "messages": [{"role": "user", "content": task.input}], "max_tokens": task.max_tokens}
+def request_for(task, thinking=0):
+    """`thinking` is room for models that think first. Those tokens count towards the limit of the answer."""
+    return {"task": task.id, "messages": [{"role": "user", "content": task.input}], "max_tokens": task.max_tokens + thinking}
 
 
-def worst_case(task, target) -> int:
+def worst_case(task, target, thinking=0) -> int:
     """No tokenizer makes more tokens than there are bytes. The 64 are for the wrapping of a message."""
-    return target.cost(len(task.input.encode()) + 64, task.max_tokens)
+    return target.cost(len(task.input.encode()) + 64, task.max_tokens + thinking)
 
 
-async def collect(log, tasks, models, backend, *, max_usd, max_requests, concurrency=4, retries=0, wait_s=1.0):
+async def collect(log, tasks, models, backend, *, max_usd, max_requests, concurrency=4, retries=0, wait_s=1.0, thinking=0):
     limit = int(max_usd * 1_000_000)
     order = list(tasks)
     random.Random(log.header["seed"]).shuffle(order)  # if the money ends early, what we have is still a fair sample
@@ -26,7 +27,7 @@ async def collect(log, tasks, models, backend, *, max_usd, max_requests, concurr
 
     def hold(task, target) -> bool:
         """Nothing here waits, so two workers can never hold the same money."""
-        amount = worst_case(task, target)
+        amount = worst_case(task, target, thinking)
         if state["stopped"]:
             return False
         if log.requests >= max_requests:
@@ -45,7 +46,7 @@ async def collect(log, tasks, models, backend, *, max_usd, max_requests, concurr
                 "tokens_in": None, "tokens_out": None, "ms": None, "finish": None, "text": ""}
         again = None
         try:
-            chunk, ms = await backend.call(target, request_for(task))
+            chunk, ms = await backend.call(target, request_for(task, thinking))
             done.update(outcome="ok", text=chunk.text, finish=chunk.finish, ms=ms,
                         tokens_in=chunk.tokens_in, tokens_out=chunk.tokens_out)
             if chunk.tokens_in is not None and chunk.tokens_out is not None:

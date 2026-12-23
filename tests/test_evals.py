@@ -340,3 +340,14 @@ def test_the_worst_case_is_never_below_a_real_count():
         text = "".join(rng.choice("aé漢😀 \n") for _ in range(rng.randint(1, 400)))
         task = dataset.Task("x", "f", "maths", "easy", text, "1", {"method": "number"}, 30)
         assert plan([task], [t]) >= t.cost(len(text), 30)
+
+
+async def test_room_for_thinking_is_asked_for_and_held(tmp_path, provider, monkeypatch):
+    from evals.collect import request_for, worst_case
+    task, model = TASKS.tasks[0], MODELS[0]
+    assert request_for(task, 1000)["max_tokens"] == task.max_tokens + 1000
+    assert worst_case(task, model, 1000) == pytest.approx(worst_case(task, model) + 1000 * model.output_per_m, abs=1)
+    head = {**runs.header(TASKS, TASKS.tasks, MODELS, "live", 7), "thinking": 1000}
+    runs.Log.open(tmp_path / "r.jsonl", head).close()
+    with pytest.raises(runs.Mismatch, match="thinking"):  # answers with and without room are not comparable
+        runs.Log.open(tmp_path / "r.jsonl", {**head, "thinking": 0})

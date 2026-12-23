@@ -65,6 +65,8 @@ def options():
     v.add_argument("--concurrency", type=whole, default=4)
     v.add_argument("--timeout", type=money, default=60)
     v.add_argument("--retries", type=int, choices=range(4), default=1, help="only after 'rate limited', which is not billed")
+    v.add_argument("--thinking", type=int, choices=range(0, 8001), metavar="0..8000", default=0,
+                   help="more tokens for each answer, for models that think first; they are paid like the answer")
     v.add_argument("--seed", type=int, default=SEED)
     v.add_argument("--send", action="store_true", help="really send the requests and spend money")
     r = sub.add_parser("report", help="compare the policies on a recorded run")
@@ -120,13 +122,13 @@ def ask_live(a):
     tasks = data.tasks[:a.tasks]
     models = live.load_models(a.models, a.allow)
     print(f"{len(tasks)} tasks for {', '.join(m.id for m in models)}: {len(tasks) * len(models)} requests, "
-          f"at most ${live.plan(tasks, models) / 1e6:.4f}. The run stops before ${a.max_usd:g} or {a.max_requests} requests.")
+          f"at most ${live.plan(tasks, models, a.thinking) / 1e6:.4f}. The run stops before ${a.max_usd:g} or {a.max_requests} requests.")
     if not a.send:
         print("Nothing was sent. Add --send to spend money.")
         return 0
     try:
         result = asyncio.run(live.run(a.out, data, tasks, models, seed=a.seed, max_usd=a.max_usd, max_requests=a.max_requests,
-                                      concurrency=a.concurrency, timeout_s=a.timeout, retries=a.retries))
+                                      concurrency=a.concurrency, timeout_s=a.timeout, retries=a.retries, thinking=a.thinking))
     except KeyboardInterrupt:
         print("Stopped. The same command goes on from here.")
         return 130

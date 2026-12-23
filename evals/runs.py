@@ -21,7 +21,7 @@ def baseline(version):
 
 
 RUNS = HERE / "runs"  # raw runs stay out of git
-FIXED = ("schema", "source", "dataset", "tasks", "models", "seed")  # a run is continued only if these agree
+FIXED = ("schema", "source", "dataset", "tasks", "models", "seed", "thinking")  # a run is continued only if these agree
 
 
 class Mismatch(ValueError):
@@ -67,7 +67,7 @@ class Log:
                 return log
             log, good_bytes = cls._replay(path)
             for name in FIXED:
-                if log.header.get(name) != head[name]:
+                if log.header.get(name) != head.get(name):
                     raise Mismatch(f"this run was started with another value for {name}; use a new file")
             file.truncate(good_bytes)  # half a line, from a crash
             log.file = file

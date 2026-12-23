@@ -34,10 +34,10 @@ Copy `evals/models.example.yaml`, compare each price with the provider's page, a
 export GEMINI_API_KEY=...             # in your own terminal
 python -m evals live --models my-models.yaml \
   --allow gemini/gemini-3.8-flash --allow gemini/gemini-3.5-flash-lite \
-  --max-usd 0.50 --max-requests 150 --out evals/runs/gemini.jsonl
+  --max-usd 0.50 --max-requests 150 --thinking 1000 --out evals/runs/gemini.jsonl
 ```
 
-This prints the highest possible bill and sends nothing. Add `--send` to start. Stop it with Ctrl+C; the same command goes on where it stopped.
+`--thinking 1000` leaves room for models that think before they answer; without it their short answers come back empty. This prints the highest possible bill and sends nothing. Add `--send` to start. Stop it with Ctrl+C; the same command goes on where it stopped.
 
 ```bash
 python -m evals review evals/runs/gemini.jsonl --out reviews.jsonl     # answers a person has to judge
@@ -51,6 +51,8 @@ python -m evals report evals/runs/gemini.jsonl --reviews reviews.jsonl
 3. Only "rate limited" is tried again, because the provider refused before doing any work.
 4. If the provider reports no usage, or the call fails in an unclear way, the cost is *unknown*. It is shown as unknown and the hold stays.
 5. If one bill is higher than its hold, a price or a count is wrong, and no new request is sent. Requests that are already on their way finish.
+
+Without a terminal: add the secret `GEMINI_API_KEY` to the repository and start the workflow **real models** by hand. It has the same rules.
 
 These are limits of this tool. Set a spending limit at the provider as well.
 

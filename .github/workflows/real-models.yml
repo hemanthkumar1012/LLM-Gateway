@@ -1,0 +1,52 @@
+# Asks real Gemini models the graded tasks. Starts only by hand: Actions > real models > Run workflow.
+# Needs the repository secret GEMINI_API_KEY. If the daily limit of the key ends the run early, start it
+# again on the next day: it goes on where it stopped and asks nothing twice.
+name: real models
+on:
+  workflow_dispatch:
+    inputs:
+      max_usd: {description: "Stop before this many US dollars", default: "0.50", required: true}
+      tasks: {description: "How many of the 60 tasks", default: "60", required: true}
+      prices_checked: {description: "I compared the prices in evals/models.example.yaml with Google's price page today", type: boolean, default: false}
+permissions: {contents: read}
+concurrency: real-models
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      MAX_USD: ${{ inputs.max_usd }}
+      TASKS: ${{ inputs.tasks }}
+      CHECKED: ${{ inputs.prices_checked }}
+      RUN: evals/runs/gemini-${{ inputs.tasks }}.jsonl
+    steps:
+      - uses: actions/checkout@v5
+      - name: Refuse without a key or checked prices
+        run: |
+          [ -n "$GEMINI_API_KEY" ] || { echo "::error::Add the secret GEMINI_API_KEY first (Settings > Secrets and variables > Actions)"; exit 1; }
+          [ "$CHECKED" = true ] || { echo "::error::Compare the prices first, then tick the box"; exit 1; }
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: sudo apt-get update && sudo apt-get install -y redis-server && pip install -r requirements.txt
+      - uses: actions/cache/restore@v4
+        with:
+          path: evals/runs
+          key: real-models-${{ inputs.tasks }}-${{ github.run_id }}
+          restore-keys: real-models-${{ inputs.tasks }}-
+      - name: Ask
+        run: |
+          sed "s/price_checked:.*/price_checked: $(date -u +%F)/" evals/models.example.yaml > models.yaml
+          python -m evals live --models models.yaml --allow gemini/gemini-3.8-flash --allow gemini/gemini-3.5-flash-lite \
+            --max-usd "$MAX_USD" --max-requests 400 --tasks "$TASKS" --concurrency 1 --retries 2 --thinking 1000 --out "$RUN" --send
+      - name: Compare
+        if: always()
+        run: python -m evals report "$RUN" | tee -a "$GITHUB_STEP_SUMMARY" || echo "Not enough answers yet. Run it again when the daily limit is back." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: evals/runs
+          key: real-models-${{ inputs.tasks }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: real-models, path: evals/runs/*.jsonl}

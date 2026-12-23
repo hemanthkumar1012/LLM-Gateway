@@ -18,11 +18,11 @@ Everything below was measured on one 2-core machine with Python 3.13 on 23 Decem
 | `reviewed_by` | Empty. 120 tasks were read by the assistant that wrote the generator, which does not count as a review |
 | Simulation, seed 7, 500 test tasks | strongest 96.8%, learned 92.0% (34% cheaper), rules 80.8%, cheapest 65.0% |
 
-Pending, needs a key and a budget:
+Pending, needs a key and a budget (or the workflow "real models" on GitHub, started by hand):
 
 ```bash
 python -m evals live --models my-models.yaml --allow gemini/gemini-3.8-flash --allow gemini/gemini-3.5-flash-lite \
-  --max-usd 0.50 --max-requests 150 --out evals/runs/gemini.jsonl --send
+  --max-usd 0.50 --max-requests 150 --thinking 1000 --out evals/runs/gemini.jsonl --send
 ```
 
 ## Phase 2

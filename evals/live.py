@@ -69,9 +69,9 @@ def load_models(path, allowed):
     return [_model(m) for name, m in listed.items() if name in allowed]
 
 
-def plan(tasks, models) -> int:
+def plan(tasks, models, thinking=0) -> int:
     """The highest possible bill, in micro-dollars."""
-    return sum(worst_case(t, m) for t in tasks for m in models)
+    return sum(worst_case(t, m, thinking) for t in tasks for m in models)
 
 
 class Live:
@@ -88,12 +88,12 @@ class Live:
         return chunk, round((time.monotonic() - began) * 1000)
 
 
-async def run(path, data, tasks, models, *, seed, max_usd, max_requests, concurrency, timeout_s, retries=0):
-    log = runs.Log.open(path, runs.header(data, tasks, models, "live", seed))
+async def run(path, data, tasks, models, *, seed, max_usd, max_requests, concurrency, timeout_s, retries=0, thinking=0):
+    log = runs.Log.open(path, {**runs.header(data, tasks, models, "live", seed), "thinking": thinking})
     backend = Live(timeout_s)
     try:
         return await collect(log, tasks, models, backend, max_usd=max_usd, max_requests=max_requests,
-                             concurrency=concurrency, retries=retries)
+                             concurrency=concurrency, retries=retries, thinking=thinking)
     finally:
         await backend.http.close()
         log.close()
