@@ -112,6 +112,28 @@ These savings come from a simulation in which a table decides how often each mod
 
 **Predictions of the design studio.** From the log of one route it predicted six other designs, and then each was really run with 3000 requests. In two runs of this test, the share of answered requests was off by at most 1.4 points, cost by 7%, and the slowest 5% by 15%. (`python bench/design.py`)
 
+**Retries.** Two providers fail together, 40 requests a second. (`python bench/storm.py`)
+
+| | Answered during a 0.6 s outage | Provider calls for each request, in an 8 s outage |
+|---|---|---|
+| No retries (default) | 4.2% | 2.0 |
+| **Retries with an allowance** | **100.0%** | **2.41** |
+| Retries without a limit | 100.0% | 5.63 |
+
+Retries save a short outage. Without a limit they make a long one worse, because a provider that is trying to come back gets almost three times the traffic.
+
+**Trained router.** 1,000 tasks, half of the task families for training and the other half for the test, repeated with seven seeds. The answers are simulated. (`python -m evals.repeat`)
+
+| | Good answers | Cost per 1000 requests |
+|---|---|---|
+| Strongest model | 97.0% | $0.106 |
+| Learning router | 91.8% | $0.070 |
+| Trained router | 90.6% | $0.048 |
+
+It is cheaper on average, but in 1 of the 7 runs it fell to 81.9%, below the promised 85%, because it met kinds of tasks that it had never seen. That is why it is off by default and starts in shadow mode.
+
+**A cache for similar questions was tried and not built.** On the 950 checked tasks, a cache that accepts texts with 95% the same letter groups would have given a wrong answer in 76% of its hits: "Rs 400" and "Rs 900" look alike. These tasks come from templates, so this is close to the worst case. (`python bench/semantic_cache.py`)
+
 **Trials of a new model.** Two equally good models, compared after every request, 400 times over. (`python bench/releases.py`)
 
 | New model | Usual test (z-test at 5%) | This gateway |
@@ -216,6 +238,16 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 **Not every error causes a fallback.** Timeouts, 5xx, 429 and bad credentials do. A 400 does not, because the request itself is wrong. Gemini returns 400 for an invalid API key, so that case is recognised separately.
 
+**When things go wrong half-way.** These options are off until you switch them on in `config.yaml`; the key works at once.
+- *Retries.* When every provider has failed, `retry_rounds` asks them again. The pauses double, half of each is chance, and a hint such as "try again in 2 seconds" is respected. If the hint is longer than the time that is left, the caller hears it at once. All calls for one request share `max_attempts` and one deadline, which a caller can shorten with `x-gateway-timeout-ms`. A call that timed out is never repeated at the same provider, because it may still be writing the first answer.
+- *`Idempotency-Key`.* A caller who lost the connection sends the same request with the same key and gets the first answer, without a second bill. Copies that arrive together wait for one call, across gateways. Another payload under the same key is refused (422). The key counts only inside its team, for 24 hours. Neither the key nor the unmasked text is stored.
+- *No promise about the provider.* If a gateway dies or a stream breaks in the middle, nobody can know whether the provider billed. The next request with that key is told so (409) and is not sent again by itself.
+- *Costs that may still come.* Each call in `gateway.attempts` says `billed`, `possible` or `none`. The highest cost of the unclear ones is reported as `unconfirmed_usd`. The caller does not pay it.
+
+**The trained router** (`gateway/predictor.py`) guesses before the call how likely each model is to be right, and takes the cheapest one above the floor. It sees only the request and how the provider's last calls went. If no model is likely enough, the trusted one is asked. In shadow mode it writes down what it would have chosen, without a single extra call. As a canary it gets a small share, and is taken off by the same "anytime valid" test as a new model. `GET /admin/predictor` compares its guesses with the votes and warns when the traffic has changed.
+
+**Your own GPU server.** The provider type `vllm` speaks the OpenAI format and also reads the server's `/metrics` every 2 seconds. While more than `max_waiting` requests are in its queue, the other providers are asked first. First token, tokens per second, the server's queue and the time added by the gateway are separate numbers in Prometheus and Grafana. Only the stand-in server in `simulator/vllm.py` has been tested; there was no GPU. With one, run `python bench/serving.py --url http://localhost:8000/v1 --model NAME`.
+
 **Streaming falls back only before the first word.** After that the user has already seen text, and a second model would write a different answer. The gateway sends a clear error instead. A stream that closes without a finish reason is treated as cut off, not as complete.
 
 **If Redis is down, requests are refused** (`on_redis_failure: closed`), because spending cannot be checked. Set it to `open` if staying available matters more.
@@ -224,11 +256,10 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-131 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
+269 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
 
 ## Known limits
 
-- The public demo has no permanent database yet, so its workspaces are lost when the free server restarts.
 - Accounts have no e-mail check and no password reset. Invitations are links that you send yourself.
 - Real providers in the console have been tested only against sample replies, not with live keys.
 - The design studio knows nothing about the quality of answers, and nothing about a line that was never asked.
@@ -240,7 +271,9 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 - An answer that must be JSON is sent in one piece even when streaming, because it can be checked only when it is complete.
 - Trials assume that requests are alike over time and do not depend on each other. A real outage breaks that a little: ten failures in a row count as ten pieces of evidence.
 - Holds use an estimate of input tokens (bytes ÷ 3). A prompt with unusually dense tokens can go slightly past a budget.
-- A provider may still charge for a call that timed out here. That cost is not counted.
+- A provider may still charge for a call that timed out here. That cost is reported as `unconfirmed_usd`, but not taken from the budget.
+- The trained router has learned only from simulated answers. Do not switch it on for real models before training it on a real run.
+- The `vllm` provider has not been used with a real vLLM server yet.
 - OpenAI and Anthropic adapters are included but have been tested only against sample replies.
 - Masking finds patterns, not meaning. Names, addresses and numbers written in words are not hidden.
 - Hedge timing is learned from recent answers whatever their length, so a route that mixes very short and very long answers will hedge more than it needs to.
@@ -262,11 +295,14 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/privacy.py` | Hides and restores personal data |
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |
+| `gateway/idempotency.py` | One answer and one bill for a repeated request |
+| `gateway/predictor.py` | The trained router: shadow, canary, drift |
+| `gateway/local.py` | Watches the queue of your own vLLM servers |
 | `gateway/activity.py` | Numbers for the monitoring page |
 | `gateway/limiter.py` | Overload control and priorities |
 | `gateway/batch.py` | Sends Redis scripts of many requests together |
 | `gateway/http.py` | HTTP client for provider calls |
-| `gateway/providers.py` | Gemini, OpenAI/Ollama and Anthropic formats |
+| `gateway/providers.py` | Gemini, OpenAI/Ollama/vLLM and Anthropic formats |
 | `gateway/lua/` | Atomic Redis scripts |
 | `workspaces/` | Console backend: accounts, encrypted keys, routes, request history |
 | `workspaces/planner.py` | Predicts how other designs of a route would behave |

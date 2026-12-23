@@ -142,7 +142,7 @@ export default function Drills() {
       {shown.length > 0 && (
         <>
           <TrainGraph runs={shown} span={span} />
-          <p className="graph-note">Every line is one call. It leaves the gateway at the top and ends when the provider answers. Red crosses are calls that failed or were overtaken.</p>
+          <p className="graph-note">Every line is one call. It leaves the gateway at the top and ends when the provider answers. Red crosses are calls that failed or were overtaken. Grey dots are calls that were no longer needed, because another provider answered first.</p>
         </>
       )}
 

@@ -5,7 +5,9 @@ import overload from '../../../bench/overload.json'
 import design from '../../../bench/design.json'
 import speed from '../../../bench/speed.json'
 import releases from '../../../bench/releases.json'
-import routing from '../../../evals/baselines/simulation-v1.json'
+import storm from '../../../bench/storm.json'
+import routing from '../../../evals/baselines/simulation-v2.json'
+import trained from '../../../evals/baselines/trained-v2-seeds.json'
 import { repo } from './HowItWorks'
 
 const find = (name) => outage.results.find((r) => r.case === name)
@@ -92,9 +94,9 @@ export default function Results() {
         <div>
           <h3>Checking the answers, not only the bill</h3>
           <p>
-            A second test asks every model the same {routing.split.train + routing.split.test} tasks and compares four ways to choose between them.
+            A second test asks every model the same {(routing.split.train + routing.split.test).toLocaleString()} tasks and compares four ways to choose between them.
             After only {routing.split.train} tasks to learn from, the router costs {Math.round(100 * (1 - routing.policies.learned.usd_per_1000 / routing.policies.strongest.usd_per_1000))}% less
-            than the strongest model, but gives fewer good answers. These models are simulated too, and {routing.policies.learned.graded} graded tasks are few, so take it as a rough picture.
+            than the strongest model, but gives fewer good answers. These models are simulated too, so this shows that the method works, not what real models would do.
           </p>
           <p><a href={`${repo}/blob/main/evals/README.md`}>Run it with real models and a fixed budget</a></p>
         </div>
@@ -105,6 +107,47 @@ export default function Results() {
             ['Learning router', 100 * routing.policies.learned.quality, true],
             ['Simple rules', 100 * routing.policies.rules.quality],
             ['Cheapest model', 100 * routing.policies.cheapest.quality],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>A router that guesses before it asks</h3>
+          <p>
+            A classifier reads the request and guesses which models will get it right. Repeated with {trained.seeds.length} different splits, it costs
+            {' '}{Math.round(100 * (1 - trained.mean.trained.usd_per_1000 / trained.mean.learned.usd_per_1000))}% less than the learning router and gives {percent(100 * trained.mean.trained.quality)} good answers
+            against {percent(100 * trained.mean.learned.quality)}. In {trained.below_floor} of the {trained.seeds.length} runs it missed its floor of {100 * trained.floor}%, so it is off by default and first only watches.
+          </p>
+        </div>
+        <Bars
+          caption="Cost of 1,000 requests, simulated models"
+          max={trained.mean.strongest.usd_per_1000}
+          format={(v) => `$${v.toFixed(3)}`}
+          rows={[
+            ['Strongest model', trained.mean.strongest.usd_per_1000],
+            ['Learning router', trained.mean.learned.usd_per_1000],
+            ['Trained router', trained.mean.trained.usd_per_1000, true],
+          ]}
+        />
+      </article>
+
+      <article>
+        <div>
+          <h3>Retries that do not make an outage worse</h3>
+          <p>
+            When all providers fail for {storm.outages.short.seconds} seconds, asking again answers {percent(storm.outages.short.bounded.answered_pct)} of the requests, against {percent(storm.outages.short.off.answered_pct)} without
+            retries. In an outage of {storm.outages.long.seconds} seconds the same retries would flood the provider, so requests share an allowance.
+          </p>
+        </div>
+        <Bars
+          caption={`Provider calls for each request in an outage of ${storm.outages.long.seconds} seconds`}
+          max={storm.outages.long.unbounded.provider_calls_per_request}
+          format={(v) => v.toFixed(1)}
+          rows={[
+            ['No retries', storm.outages.long.off.provider_calls_per_request],
+            ['With an allowance', storm.outages.long.bounded.provider_calls_per_request, true],
+            ['Without a limit', storm.outages.long.unbounded.provider_calls_per_request],
           ]}
         />
       </article>

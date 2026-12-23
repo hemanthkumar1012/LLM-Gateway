@@ -236,6 +236,8 @@ th { font-weight: 600; font-size: 0.92rem; color: var(--muted); }
 .train-graph .failed { stroke-dasharray: 5 4; stroke-width: 1.75; }
 .train-graph circle { fill: currentColor; stroke: var(--white); stroke-width: 1.5; }
 .train-graph path { stroke: currentColor; stroke-width: 2.5; }
+.train-graph .spare { stroke-dasharray: 2 4; stroke-width: 1.75; }
+.train-graph circle.spare { stroke-dasharray: none; }
 .train-graph .lost { fill: var(--red); }
 .trip:hover .call { stroke-width: 5; }
 

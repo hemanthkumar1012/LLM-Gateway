@@ -61,3 +61,27 @@ Each one names what was chosen, what was left out, and the price that is paid fo
 - Left out: A rewrite. The provider takes a second or more, the gateway takes about a millisecond of processor time.
 - Price: More machines at very high traffic. The capacity calculator shows how many.
 - Proof: bench/speed.py
+
+## Tell the caller when nobody can know
+- Chosen: A repeated request with the same key gets the first answer. If the first one broke off, the caller hears "unknown".
+- Left out: A promise of exactly one provider call. A provider can answer and bill while the connection breaks.
+- Price: After a crash the caller must decide whether to ask again with a new key.
+- Proof: tests/test_reliability.py
+
+## Retries with an allowance
+- Chosen: Requests earn retries, at most one for every ten requests, plus a reserve for short outages.
+- Left out: A fixed number of retries for each request. In a long outage that multiplies the traffic just when it hurts most.
+- Price: In a long outage most requests fail without a second round.
+- Proof: bench/storm.py
+
+## The trained router starts in the shadow
+- Chosen: It writes down its choices next to real traffic first, then gets a small share, and is taken off by a statistical test.
+- Left out: Switching it on after a good test result. In one of seven repetitions it missed its quality floor.
+- Price: It saves nothing until somebody has looked at the shadow numbers.
+- Proof: evals/repeat.py
+
+## No cache for similar questions
+- Chosen: Only exact repeats are answered from the cache.
+- Left out: A semantic cache. Questions that differ in one number look the same to it and have other answers.
+- Price: The same question in other words is paid for again.
+- Proof: bench/semantic_cache.py
