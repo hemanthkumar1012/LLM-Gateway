@@ -54,13 +54,41 @@ python -m evals report evals/runs/gemini.jsonl --reviews reviews.jsonl
 
 These are limits of this tool. Set a spending limit at the provider as well.
 
-## The dataset
+## The datasets
 
-`datasets/routing-v1.jsonl`: 60 made-up tasks in 20 families (coding, maths, extraction, summarisation, support). The first line has the version. Each task has `id`, `family`, `category`, `difficulty`, `input`, `reference`, `grading` and `max_tokens`.
+| File | Tasks | For |
+|---|---|---|
+| `datasets/routing-v1.jsonl` | 60 in 20 families, written one by one | Quick checks, small live runs |
+| `datasets/routing-v2.jsonl` | 1,000 in 40 families, 200 for each category | Training and real comparisons |
 
-- Tasks of one family are always on the same side of the split, so the learner never sees a sister of a test task.
+The first line of a file has the version. Each task has `id`, `family`, `category`, `difficulty`, `input`, `reference`, `grading` and `max_tokens`.
+
+- The large file is written by `python -m evals.generate`. References are worked out from the numbers that went into the text. `tests/test_dataset.py` works out 850 of them again from the finished text in another way: programs are run, queries go to SQLite, sums are found by trying. 100 more are checked for the words that must appear.
+- Tasks of one family are always on the same side of the split, so a policy never sees a sister of a test task.
 - Answers are checked as text, numbers or JSON. Nothing that a model writes is ever run.
-- Six tasks need a person. They are left out of the quality until somebody has judged them.
+- 50 tasks of the large file (6 of the small one) need a person. They are left out of the quality until somebody has judged them.
 - Changing a task changes the checksum, and old runs are then refused. Raise the version when you do it.
 
-**It is small.** Eight graded families in the test half give ranges of 30 points and more. That is enough to test the tool, not to choose a model. Nobody but the author's assistant has checked the tasks yet, so `reviewed_by` is empty. The goal is 1,000 reviewed tasks.
+**No person has reviewed the tasks yet**, so `reviewed_by` is empty in both files. Two ways of working out an answer find wrong references, but not a strange or unclear question. The tasks of a family come from one template, so 1,000 tasks are not 1,000 independent ideas; the ranges therefore count families.
+
+```bash
+python -m evals simulate --dataset evals/datasets/routing-v2.jsonl --out evals/runs/sim.jsonl
+```
+
+## Training the router
+
+```bash
+pip install -r requirements-ml.txt
+python -m evals train evals/runs/sim.jsonl --dataset evals/datasets/routing-v2.jsonl --out router.json
+python -m evals.repeat        # the whole experiment with seven seeds
+```
+
+For each model a classifier learns "will it answer this well?" from things that are known before the call: length, numbers, code, the kind of request and so on (`features` in `gateway/predictor.py`). Logistic regression and LightGBM are compared on families of the training half that were held out; the cheaper one above the floor of 85% wins. The test half is looked at only after that. The scores are turned into real chances with Platt scaling.
+
+| Simulated, mean of 7 seeds | Quality | USD per 1,000 |
+|---|---|---|
+| strongest | 97.0% | 0.1056 |
+| learned (Thompson sampling) | 91.8% | 0.0703 |
+| trained | 90.6%, from 81.9% to 96.0% | 0.0478 |
+
+Then set `predictor_file` and `predict_shadow` in `config.yaml`, compare expected and real votes at `GET /admin/predictor`, and only then try `predict_canary: {route: 0.05}`.

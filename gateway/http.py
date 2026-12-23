@@ -9,9 +9,9 @@ import orjson
 
 
 class NetworkProblem(Exception):
-    def __init__(self, kind, name):
+    def __init__(self, kind, name, sent=True):
         super().__init__(name)
-        self.kind = kind
+        self.kind, self.sent = kind, sent
 
 
 class Reply:
@@ -51,7 +51,11 @@ class Http:
                                          proxy=self.proxy if url.startswith("https:") else None,
                                          headers={"content-type": "application/json", **headers}) as response:
                 yield Reply(response)
+        except aiohttp.ConnectionTimeoutError as e:
+            raise NetworkProblem("timeout", type(e).__name__, sent=False) from e
         except asyncio.TimeoutError as e:
             raise NetworkProblem("timeout", type(e).__name__) from e
+        except aiohttp.ClientConnectorError as e:  # nobody was there, so nothing was sent
+            raise NetworkProblem("network", type(e).__name__, sent=False) from e
         except (aiohttp.ClientError, OSError) as e:
             raise NetworkProblem("network", type(e).__name__) from e

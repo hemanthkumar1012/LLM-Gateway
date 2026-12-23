@@ -136,14 +136,14 @@ class Releases:
     async def remember(self, request_id, team, release, arm):
         await self.r.set(f"vote:{request_id}", json.dumps([team.owner, release.id, arm]), ex=86400)
 
-    async def vote(self, request_id, team, good):
+    async def vote(self, request_id, team, good, running=None):
         key = f"vote:{request_id}"
         raw = await self.r.get(key)
         if not raw or json.loads(raw)[0] != team.owner or not await self.r.delete(key):
             return False
         _, release_id, arm = json.loads(raw)
         await self._add(release_id, arm, votes=1, poor=not good)
-        for release in team.space.releases.values():
+        for release in team.space.releases.values() if running is None else running:
             if release.id == release_id:
                 await self.judge(release)
         return True

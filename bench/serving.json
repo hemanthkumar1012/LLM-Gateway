@@ -1,0 +1,45 @@
+{
+ "simulated": true,
+ "server": "simulator/vllm.py, invented speeds",
+ "name": null,
+ "requests": 60,
+ "tokens": 40,
+ "gpu": null,
+ "gateway_adds": {
+  "ttft_direct_p50_ms": 10.4,
+  "ttft_through_gateway_p50_ms": 13.5,
+  "own_metric_mean_ms": 2.0
+ },
+ "one_at_a_time": {
+  "ttft_p50_ms": 43.0,
+  "ttft_p95_ms": 44.0,
+  "tokens_per_s_each": 121.4,
+  "tokens_per_s_all": 109.6,
+  "server_queue_ms": 0.2,
+  "prefix_hits": 0.0
+ },
+ "many_at_once": {
+  "ttft_p50_ms": 877.5,
+  "ttft_p95_ms": 922.5,
+  "tokens_per_s_each": 89.8,
+  "tokens_per_s_all": 469.7,
+  "server_queue_ms": 567.9,
+  "prefix_hits": 0.0
+ },
+ "many_with_the_same_beginning": {
+  "ttft_p50_ms": 446.1,
+  "ttft_p95_ms": 497.3,
+  "tokens_per_s_each": 96.2,
+  "tokens_per_s_all": 702.9,
+  "server_queue_ms": 370.2,
+  "prefix_hits": 0.939
+ },
+ "the_same_without_prefix_cache": {
+  "ttft_p50_ms": 877.2,
+  "ttft_p95_ms": 928.9,
+  "tokens_per_s_each": 89.8,
+  "tokens_per_s_all": 469.7,
+  "server_queue_ms": 568.1,
+  "prefix_hits": 0.0
+ }
+}

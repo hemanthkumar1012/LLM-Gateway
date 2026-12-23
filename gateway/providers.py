@@ -12,13 +12,28 @@ from .http import NetworkProblem
 
 class ProviderError(Exception):
     """failover=False means the request itself is wrong, so another provider will not help.
-    healthy=True means the provider works, although this answer was no use. usage is what it cost."""
+    healthy=True means the provider works, although this answer was no use. usage is what it cost.
+    sent=False means that the provider never saw the request."""
 
-    def __init__(self, kind, message, failover=True, retry_after=0.0, healthy=False, usage=None):
+    def __init__(self, kind, message, failover=True, retry_after=0.0, healthy=False, usage=None, sent=True):
         super().__init__(message)
-        self.kind, self.message = kind, message
+        self.kind, self.message, self.sent = kind, message, sent
         self.failover, self.retry_after = failover, retry_after
         self.healthy, self.usage = healthy or not failover, usage
+
+
+    @property
+    def billing(self) -> str:
+        """Did this call cost money? Only a clear refusal is free. After a timeout or a 500 nobody can say."""
+        if self.usage:
+            return "billed"
+        refused = self.kind in ("rate_limited", "auth", "bad_request", "refused_request", "http_404")
+        return "none" if refused or not self.sent else "possible"
+
+    @property
+    def repeatable(self) -> bool:
+        """May the same provider be asked again? Not after a timeout: it can still be writing the first answer."""
+        return self.kind in ("rate_limited", "network", "http_408") or self.kind.startswith("http_5")
 
 
 @dataclass
@@ -260,7 +275,7 @@ class Anthropic:
         return Chunk()
 
 
-ADAPTERS = {"openai": OpenAIStyle(), "gemini": Gemini(), "anthropic": Anthropic()}
+ADAPTERS = {"openai": OpenAIStyle(), "vllm": OpenAIStyle(), "gemini": Gemini(), "anthropic": Anthropic()}
 
 
 def _retry_after(resp, body: str) -> float:
@@ -297,7 +312,7 @@ async def complete(http, target, req) -> Chunk:
         async with http.send(url, headers, body) as resp:
             raw = await resp.read()
     except NetworkProblem as e:
-        raise ProviderError(e.kind, str(e)) from e
+        raise ProviderError(e.kind, str(e), sent=e.sent) from e
     if resp.status_code != 200:
         raise _for_shape(sort_error(resp, raw.decode(errors="replace")), req)
     try:
@@ -330,7 +345,7 @@ async def stream(http, target, req):
                 finished = finished or bool(chunk.finish)
                 yield chunk
     except NetworkProblem as e:
-        raise ProviderError(e.kind, str(e)) from e
+        raise ProviderError(e.kind, str(e), sent=e.sent) from e
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         raise ProviderError("bad_reply", "provider sent an unreadable stream") from e
     if not finished:  # a clean socket close is not proof that the answer is complete

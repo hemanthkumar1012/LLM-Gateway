@@ -1,0 +1,134 @@
+{
+  "source": "simulation",
+  "dataset": "2.0.0",
+  "floor": 0.85,
+  "seeds": [
+    {
+      "seed": 1,
+      "winner": "logistic",
+      "trained": {
+        "quality": 0.9221,
+        "usd_per_1000": 0.05255
+      },
+      "learned": {
+        "quality": 0.9298,
+        "usd_per_1000": 0.071712
+      },
+      "strongest": {
+        "quality": 0.9705,
+        "usd_per_1000": 0.103086
+      }
+    },
+    {
+      "seed": 2,
+      "winner": "lightgbm",
+      "trained": {
+        "quality": 0.8911,
+        "usd_per_1000": 0.038558
+      },
+      "learned": {
+        "quality": 0.8998,
+        "usd_per_1000": 0.070238
+      },
+      "strongest": {
+        "quality": 0.9644,
+        "usd_per_1000": 0.099958
+      }
+    },
+    {
+      "seed": 3,
+      "winner": "logistic",
+      "trained": {
+        "quality": 0.8189,
+        "usd_per_1000": 0.026526
+      },
+      "learned": {
+        "quality": 0.9299,
+        "usd_per_1000": 0.08257
+      },
+      "strongest": {
+        "quality": 0.9768,
+        "usd_per_1000": 0.109128
+      }
+    },
+    {
+      "seed": 4,
+      "winner": "lightgbm",
+      "trained": {
+        "quality": 0.92,
+        "usd_per_1000": 0.057616
+      },
+      "learned": {
+        "quality": 0.9211,
+        "usd_per_1000": 0.078515
+      },
+      "strongest": {
+        "quality": 0.96,
+        "usd_per_1000": 0.109418
+      }
+    },
+    {
+      "seed": 5,
+      "winner": "lightgbm",
+      "trained": {
+        "quality": 0.8989,
+        "usd_per_1000": 0.03579
+      },
+      "learned": {
+        "quality": 0.8932,
+        "usd_per_1000": 0.043536
+      },
+      "strongest": {
+        "quality": 0.9811,
+        "usd_per_1000": 0.10204
+      }
+    },
+    {
+      "seed": 6,
+      "winner": "lightgbm",
+      "trained": {
+        "quality": 0.96,
+        "usd_per_1000": 0.064332
+      },
+      "learned": {
+        "quality": 0.9335,
+        "usd_per_1000": 0.072889
+      },
+      "strongest": {
+        "quality": 0.9726,
+        "usd_per_1000": 0.106572
+      }
+    },
+    {
+      "seed": 7,
+      "winner": "lightgbm",
+      "trained": {
+        "quality": 0.932,
+        "usd_per_1000": 0.059492
+      },
+      "learned": {
+        "quality": 0.9217,
+        "usd_per_1000": 0.072424
+      },
+      "strongest": {
+        "quality": 0.968,
+        "usd_per_1000": 0.10873
+      }
+    }
+  ],
+  "mean": {
+    "trained": {
+      "quality": 0.9061,
+      "usd_per_1000": 0.0478
+    },
+    "learned": {
+      "quality": 0.9184,
+      "usd_per_1000": 0.0703
+    },
+    "strongest": {
+      "quality": 0.9705,
+      "usd_per_1000": 0.1056
+    }
+  },
+  "below_floor": 1
+}

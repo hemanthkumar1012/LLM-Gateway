@@ -64,7 +64,7 @@ def _quality_range(per_task, families, picks):
     return _range(per_task, families, picks)
 
 
-async def build(log, data, *, repeats=200, vote_share=1.0, reviews=None, everything_in_test=False):
+async def build(log, data, *, repeats=200, vote_share=1.0, reviews=None, everything_in_test=False, extra=None):
     head = log.header
     if head["dataset"]["sha256"] != data.digest:
         raise Mismatch("this run was made with another version of the dataset")
@@ -89,6 +89,7 @@ async def build(log, data, *, repeats=200, vote_share=1.0, reviews=None, everyth
     orders = {"strongest": [[policies.strongest(t, models) for t in test]], "cheapest": [[policies.cheapest(t, models) for t in test]],
               "rules": [[policies.rules(t, models) for t in test]],
               "learned": await policies.learned(train, test, models, good, repeats=repeats, vote_share=vote_share, seed=head["seed"])}
+    orders.update({name: [[policy(t, models) for t in test]] for name, policy in (extra or {}).items()})
 
     graded = [i for i, t in enumerate(test) if all(good(t, m) is not None or cells[t.id][m.id]["outcome"] != "ok" for m in models)]
     families = [test[i].family for i in graded]

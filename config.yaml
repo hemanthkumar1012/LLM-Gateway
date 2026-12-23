@@ -13,6 +13,13 @@ settings:
   cache_ttl_s: 300
   learn_routes: [auto, demo-auto]  # first model = trusted, the others must earn traffic
   quality_floor: 0.85
+  # Off by default; see "When things go wrong half-way" in the README.
+  # retry_rounds: 2             # when every provider has failed, ask again, with growing pauses
+  # max_attempts: 5             # calls for one request, over all providers
+  # cancel_on_disconnect: true  # stop the call when the caller hangs up
+  # predictor_file: router.json # made by python -m evals train
+  # predict_shadow: [auto]      # only writes down what it would choose, makes no extra call
+  # predict_canary: {auto: 0.05}
 
 # A provider whose env variable is empty is left out of every route.
 providers:
@@ -20,6 +27,8 @@ providers:
   ollama:    {type: openai, base_url_env: OLLAMA_URL}
   openai:    {type: openai, base_url: "https://api.openai.com/v1", api_key_env: OPENAI_API_KEY, max_tokens_field: max_completion_tokens}
   anthropic: {type: anthropic, base_url: "https://api.anthropic.com", api_key_env: ANTHROPIC_API_KEY}
+  # Your own GPU server. The gateway reads its queue and asks others first while more than 8 requests wait.
+  vllm:      {type: vllm, base_url_env: VLLM_URL, max_waiting: 8}
   sim-alpha: {type: openai, base_url_env: SIM_ALPHA_URL}
   sim-beta:  {type: openai, base_url_env: SIM_BETA_URL}
   sim-gamma: {type: openai, base_url_env: SIM_GAMMA_URL}

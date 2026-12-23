@@ -14,8 +14,8 @@ from .simulated import MODELS, Simulated
 SEED = 7
 
 
-async def simulation(path):
-    data = dataset.load()
+async def simulation(path, dataset_path=dataset.PATH):
+    data = dataset.load(dataset_path)
     log = runs.Log.open(path, runs.header(data, data.tasks, MODELS, "simulation", SEED))
     try:
         await collect(log, data.tasks, MODELS, Simulated(data.tasks, SEED), max_usd=5, max_requests=10_000)
@@ -51,6 +51,7 @@ def options():
     c = sub.add_parser("check", help="read the dataset and say what is in it")
     c.add_argument("--dataset", default=dataset.PATH)
     s = sub.add_parser("simulate", help="run everything with pretend models, without network")
+    s.add_argument("--dataset", default=dataset.PATH)
     s.add_argument("--out")
     s.add_argument("--publish", action="store_true", help="replace the published simulation")
     v = sub.add_parser("live", help="ask real models; shows the plan unless --send is given")
@@ -76,6 +77,12 @@ def options():
     w.add_argument("run")
     w.add_argument("--dataset", default=dataset.PATH)
     w.add_argument("--out", required=True)
+    t = sub.add_parser("train", help="train a router on a recorded run (needs requirements-ml.txt)")
+    t.add_argument("run")
+    t.add_argument("--dataset", default=dataset.PATH)
+    t.add_argument("--reviews")
+    t.add_argument("--out", required=True, help="the file for predictor_file in the gateway's settings")
+    t.add_argument("--publish", action="store_true", help="replace the published comparison")
     return p
 
 
@@ -99,10 +106,12 @@ def check(a):
 
 def simulate(a):
     path = Path(a.out or runs.RUNS / f"simulation-{datetime.now():%Y%m%d-%H%M%S}.jsonl")
-    result = asyncio.run(simulation(path))
+    result = asyncio.run(simulation(path, a.dataset))
     print(report.text(result), f"\n\nRecorded in {path}")
     if a.publish:
-        runs.BASELINE.write_text(json.dumps(result, indent=2) + "\n")
+        target = runs.baseline(result["dataset"]["version"])
+        target.write_text(json.dumps(result, indent=2) + "\n")
+        print(f"Published in {target}")
     return 0
 
 
@@ -140,7 +149,19 @@ def review(a):
     return 0
 
 
-COMMANDS = {"check": check, "simulate": simulate, "live": ask_live, "report": show_report, "review": review}
+def train_router(a):
+    from . import train
+    reviews = [json.loads(x) for x in Path(a.reviews).read_text().splitlines()] if a.reviews else None
+    model, result = asyncio.run(train.train(runs.read(a.run), dataset.load(a.dataset), reviews=reviews))
+    train.save(a.out, model)
+    print(report.text(result), "\n\n" + json.dumps(result["trained"], indent=2), f"\n\nSaved {result['trained']['winner']} in {a.out}")
+    if a.publish:
+        target = runs.HERE / "baselines" / f"trained-v{result['dataset']['version'].split('.')[0]}.json"
+        target.write_text(json.dumps(result, indent=2) + "\n")
+    return 0
+
+
+COMMANDS = {"check": check, "simulate": simulate, "live": ask_live, "report": show_report, "review": review, "train": train_router}
 
 if __name__ == "__main__":
     sys.exit(main())

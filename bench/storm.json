@@ -1,0 +1,54 @@
+{
+ "rate_per_s": 40,
+ "simulated": true,
+ "outages": {
+  "short": {
+   "seconds": 0.6,
+   "off": {
+    "requests_in_outage": 24,
+    "answered_pct": 4.2,
+    "provider_calls_per_request": 2.04
+   },
+   "bounded": {
+    "requests_in_outage": 24,
+    "answered_pct": 100.0,
+    "provider_calls_per_request": 2.71
+   },
+   "unbounded": {
+    "requests_in_outage": 24,
+    "answered_pct": 100.0,
+    "provider_calls_per_request": 2.79
+   }
+  },
+  "long": {
+   "seconds": 8,
+   "off": {
+    "requests_in_outage": 320,
+    "answered_pct": 0.3,
+    "provider_calls_per_request": 2.0
+   },
+   "bounded": {
+    "requests_in_outage": 320,
+    "answered_pct": 0.9,
+    "provider_calls_per_request": 2.41
+   },
+   "unbounded": {
+    "requests_in_outage": 320,
+    "answered_pct": 15.6,
+    "provider_calls_per_request": 5.63
+   }
+  }
+ },
+ "lost_connections": {
+  "without_key": {
+   "requests": 100,
+   "sent": 200,
+   "provider_calls": 200
+  },
+  "with_key": {
+   "requests": 100,
+   "sent": 200,
+   "provider_calls": 100
+  }
+ }
+}

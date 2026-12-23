@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import json
 import logging
+import math
 import os
 import time
 import uuid
@@ -25,11 +26,14 @@ from . import config as cfg, telemetry as tm
 from .activity import Activity
 from .cache import Cache
 from .http import Http
+from .idempotency import Idempotency
 from .learner import KINDS, Learner, kind_of, owner_scores
 from .limiter import BATCH, INTERACTIVE
+from .local import Watch
 from .privacy import Masker, StreamRestorer
 from .requests import ChatRequest
 from .router import AllFailed, BadRequest, Chunk, Router
+from .predictor import Pilot, Predictor, health_of
 from .providers import ProviderError
 from .releases import Releases
 from .signatures import Signatures
@@ -77,7 +81,8 @@ class Ledger:
             c["function"]["name"] + c["function"]["arguments"] for c in m.get("tool_calls") or ())) + 4 for m in req["messages"])
         if shape := [req[k] for k in ("tools", "response_format") if k in req]:
             self.est_in += guess_tokens(json.dumps(shape))
-        self.est_tokens = self.est_in + req["max_tokens"]
+        self.max_tokens = req["max_tokens"]
+        self.est_tokens = self.est_in + self.max_tokens
         costs = sorted((t.cost(self.est_in, req["max_tokens"]) for t in chain), reverse=True)
         # A hedge can pay two providers. If answers are checked, every line may write one that is no use.
         self.est_cost = sum(costs) if checked else sum(costs[:2]) if hedged else costs[0]
@@ -114,6 +119,21 @@ class Ledger:
         return [(t, t.cost(*((self.est_in, 0) if not usage or usage[0] is None else (usage[0], usage[1] or 0))))
                 for t, usage in losers]
 
+    def unconfirmed(self, attempts, chain, losers=()):
+        """The most that providers may still bill for calls which failed without a clear answer. The caller does
+        not pay this. It is reported, so that a surprise on the provider's invoice can be explained."""
+        prices, charged, total = {t.id: t for t in chain}, [t.id for t, _ in losers], 0
+        for a in attempts:
+            if a.get("billing") == "possible":
+                target = prices[a["target"]]
+                extra = target.cost(self.est_in, self.max_tokens)
+                if target.id in charged:  # its prompt is in the bill already
+                    charged.remove(target.id)
+                    extra -= target.cost(self.est_in, 0)
+                total += extra
+                tm.UNCONFIRMED.labels(target.label).inc(extra / 1e6)
+        return {"unconfirmed_usd": total / 1e6} if total else {}
+
     async def close(self, target=None, tokens_in=0, tokens_out=0, losers=()):
         if self.done:
             return
@@ -141,6 +161,7 @@ def create_app() -> FastAPI:
     admin_key = os.getenv("ADMIN_KEY", "")
     sim_url = os.getenv("SIMULATOR_URL", "") if os.getenv("DEMO_MODE") == "true" else ""
     background: set[asyncio.Task] = set()
+    hold_s = s.route_deadline_s + s.attempt_timeout_s * 10  # longer than any request takes
     service = None
     # Workspaces need the simulator, because every new one starts with simulated providers.
     service_wanted = os.getenv("WORKSPACES") == "true"
@@ -165,10 +186,15 @@ def create_app() -> FastAPI:
             app.state.store = Store(redis, s)
             app.state.router = Router(http, app.state.store, s)
             app.state.cache = Cache(app.state.store, s.cache_ttl_s, s.attempt_timeout_s + 5)
+            app.state.idempotency = Idempotency(app.state.store, s.idempotency_ttl_s, hold_s, s.route_deadline_s)
+            app.state.pilot = Pilot(app.state.store, s, Predictor.load(s.predictor_file)) if s.predictor_file else None
             app.state.learner = Learner(app.state.store, s)
             app.state.signatures = Signatures(redis)
             app.state.activity = Activity(redis)
             app.state.client = client
+            app.state.watch = watch = Watch(conf.targets, client, s.local_poll_s)
+            app.state.router.behind = watch.behind
+            watching = asyncio.ensure_future(watch.run()) if watch.providers else None
             if service_wanted:
                 service = Service(app.state.store, client, http, ask, ApiError)
                 await service.start()
@@ -178,6 +204,8 @@ def create_app() -> FastAPI:
             log.info("routes=%s teams=%s providers not set up=%s", list(conf.routes),
                      [t.name for t in conf.teams], conf.skipped)
             yield
+            if watching:
+                watching.cancel()
             if service:
                 await service.stop()
             if left := background | app.state.router.background:
@@ -229,7 +257,26 @@ def create_app() -> FastAPI:
 
     @app.post("/v1/chat/completions")
     async def chat(body: ChatRequest, request: Request, team=Depends(team_auth)):
-        return await answer(body, request, team)
+        if not s.cancel_on_disconnect or "idempotency-key" in request.headers:
+            return await answer(body, request, team)
+        # A copy of this request may be waiting for the cached answer. It then takes over by itself.
+        working, leaving = asyncio.ensure_future(answer(body, request, team)), asyncio.ensure_future(hung_up(request))
+        try:
+            await asyncio.wait((working, leaving), return_when=asyncio.FIRST_COMPLETED)
+            if not working.done():
+                working.cancel()
+            return await working
+        except asyncio.CancelledError:
+            if not leaving.done():
+                raise
+            return Response(status_code=499)  # nobody reads it
+        finally:
+            working.cancel()
+            leaving.cancel()
+
+    async def hung_up(request):
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
 
     async def ask(team, body):
         """For the console's own work, such as replays: a request without a network round trip."""
@@ -257,6 +304,38 @@ def create_app() -> FastAPI:
             for kind, n in masker.summary.items():
                 tm.MASKED.labels(team.label, kind).inc(n)
 
+        if "idempotency-key" not in request.headers:
+            return await cached_or_new(body, request, team, req, masker, checker, t0)
+        name = request.headers["idempotency-key"]
+        if not 1 <= len(name) <= 255 or not name.isprintable():
+            raise ApiError(400, "invalid_request", "Idempotency-Key must have 1 to 255 printable characters")
+        try:
+            state, slip = await app.state.idempotency.begin(team, name, orjson.dumps(body.model_dump(), option=orjson.OPT_SORT_KEYS))
+        except RedisError as e:
+            tm.REDIS_ERRORS.labels("idempotency").inc()
+            if s.on_redis_failure == "open":
+                return await cached_or_new(body, request, team, req, masker, checker, t0)
+            raise ApiError(503, "limits_unavailable", "cannot check the Idempotency-Key right now") from e
+        if state == "conflict":
+            raise ApiError(422, "idempotency_key_reused", "this Idempotency-Key was used for a different request")
+        if state == "running":
+            raise ApiError(409, "idempotency_in_progress", "the first request with this Idempotency-Key is still running", {"retry-after": "1"})
+        if state == "unknown":
+            raise ApiError(409, "idempotency_outcome_unknown", "the first request with this Idempotency-Key broke off, and the provider "
+                           "may have billed it. To ask again anyway, use a new key.")
+        if state == "done":
+            return cached_reply(slip, masker, body.stream, checker, {"idempotent-replayed": "true"}, slip["id"])
+        try:
+            response = await cached_or_new(body, request, team, req, masker, checker, t0, slip)
+        except ApiError:
+            await slip.end("free")  # the caller knows that there is no answer, and the attempts show what may be billed
+            raise
+        except BaseException:
+            await asyncio.shield(slip.end("unknown"))
+            raise
+        return response
+
+    async def cached_or_new(body, request, team, req, masker, checker, t0, slip=None):
         # From here on everything, including the cache, sees only the masked text.
         cache, key, lock = app.state.cache, None, None
         if body.model in team.space.cache and "no-cache" not in request.headers.get("cache-control", ""):
@@ -276,12 +355,14 @@ def create_app() -> FastAPI:
                          saved=first.cost(hit["in"], hit["out"]), attempts=[])
                     tm.REQUESTS.labels(team.label, route_label(team, body), "ok").inc()
                     tm.DURATION.labels(route_label(team, body)).observe(time.monotonic() - t0)
+                    if slip:
+                        await slip.end("done", {**hit, "id": uuid.uuid4().hex})
                     return cached_reply(hit, masker, body.stream)
             except RedisError:
                 tm.REDIS_ERRORS.labels("cache").inc()
                 key = None
         try:
-            return await serve(body, request, team, req, masker, key, t0, checker)
+            return await serve(body, request, team, req, masker, key, t0, checker, slip)
         finally:
             if lock:
                 try:
@@ -320,28 +401,36 @@ def create_app() -> FastAPI:
 
         in_background(app.state.activity.add(**request))
 
-    def cached_reply(hit, masker, streaming):
-        text = masker.restore(hit["text"])
-        rid = uuid.uuid4().hex
+    def cached_reply(hit, masker, streaming, checker=None, extra_headers=None, rid=None):
+        text = (masker.restore_json if checker and checker.json else masker.restore)(hit["text"])
+        calls, rid = open_calls(hit.get("calls") or (), masker), rid or uuid.uuid4().hex
         base = {"id": f"chatcmpl-{rid}", "created": int(time.time()), "model": hit["model"]}
         usage = {"prompt_tokens": hit["in"], "completion_tokens": hit["out"], "total_tokens": hit["in"] + hit["out"]}
         info = {"attempts": [{"target": "cache", "outcome": "ok", "ms": 0}], "cost_usd": 0.0,
                 "masked": masker.summary}
-        headers = {"x-request-id": rid, "x-gateway-cache": "hit", "x-gateway-target": hit["model"]}
+        headers = {"x-request-id": rid, "x-gateway-target": hit["model"], **(extra_headers or {"x-gateway-cache": "hit"})}
+        finish = hit.get("finish") or "stop"
         if not streaming:
             return JSONResponse({**base, "object": "chat.completion", "usage": usage, "gateway": info, "choices": [
-                {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}]},
+                {"index": 0, "finish_reason": finish, "message": {
+                    "role": "assistant", "content": text if text or not calls else None, **({"tool_calls": calls} if calls else {})}}]},
                 headers=headers)
 
         async def events():
-            for choices, extra in (([{"index": 0, "delta": {"role": "assistant", "content": text},
+            parts = {"tool_calls": [{"index": i, **c} for i, c in enumerate(calls)]} if calls else {}
+            for choices, extra in (([{"index": 0, "delta": {"role": "assistant", "content": text, **parts},
                                       "finish_reason": None}], {}),
-                                   ([{"index": 0, "delta": {}, "finish_reason": "stop"}], {}),
+                                   ([{"index": 0, "delta": {}, "finish_reason": finish}], {}),
                                    ([], {"usage": usage, "gateway": info})):
                 yield "data: " + json.dumps({**base, "object": "chat.completion.chunk",
                                              "choices": choices, **extra}) + "\n\n"
             yield "data: [DONE]\n\n"
         return StreamingResponse(events(), media_type="text/event-stream", headers=headers)
+
+    def open_calls(calls, masker):
+        """Tool calls in the OpenAI format, with the personal data put back."""
+        return [{"id": c["id"], "type": "function", "function": {
+            "name": c["name"], "arguments": masker.restore_json(c["arguments"])}} for c in calls]
 
     async def remember(key, target, result, text, tin, tout):
         if key and result.finish == "stop" and text:
@@ -350,7 +439,7 @@ def create_app() -> FastAPI:
             except RedisError:
                 tm.REDIS_ERRORS.labels("cache").inc()
 
-    async def serve(body, request, team, req, masker, key, t0, checker):
+    async def serve(body, request, team, req, masker, key, t0, checker, slip):
         chain = team.space.routes[body.model]
         hedge = body.model in team.space.hedge
         release, arm = team.space.releases.get(body.model), None
@@ -363,8 +452,7 @@ def create_app() -> FastAPI:
                 req["signatures"] = signatures
         except RedisError:
             tm.REDIS_ERRORS.labels("release").inc()
-        ledger = Ledger(app.state.store, team, chain, req, s.route_deadline_s + s.attempt_timeout_s * 10,
-                        hedge, checker.needed)
+        ledger = Ledger(app.state.store, team, chain, req, hold_s, hedge, checker.needed)
         span = tm.tracer.start_span("gateway.chat", context=propagate.extract(dict(request.headers)),
                                     kind=trace.SpanKind.SERVER,
                                     attributes={"gateway.team": team.name, "gateway.route": body.model})
@@ -376,6 +464,13 @@ def create_app() -> FastAPI:
             kind = kind_of(req["messages"], request.headers.get("x-gateway-task", ""))
             chain = await app.state.learner.order(team, body.model, kind, chain, ledger.est_in, req["max_tokens"])
             span.set_attribute("gateway.kind", kind)
+        pilot, seat, seat_note = app.state.pilot, None, None
+        if pilot and not team.space.id and pilot.covers(body.model):
+            try:
+                chain, seat, seat_note = await pilot.choose(body.model, req, chain, ledger.est_in, body.user, await health_of(app.state.store, chain))
+            except RedisError:
+                tm.REDIS_ERRORS.labels("predict").inc()
+            key = None if seat == "new" else key
 
         def finish(status, target=None, attempts=(), tokens=(0, 0), losers=(), text=""):
             cost, saved = sum(x for _, x in ledger.extra(losers)), 0
@@ -390,13 +485,19 @@ def create_app() -> FastAPI:
             tm.DURATION.labels(route_label(team, body)).observe(time.monotonic() - t0)
             if arm:
                 in_background(app.state.releases.record(release, arm, status, attempts, cost))
+            if seat:
+                in_background(pilot.finished(body.model, seat, status, attempts, cost))
             span.set_attribute("gateway.status", status)
             span.end()
 
+        within, abandoned = request.headers.get("x-gateway-timeout-ms"), []
         try:
+            if within is not None and not (within.isascii() and within.isdigit() and int(within)):
+                raise ApiError(400, "invalid_request", "x-gateway-timeout-ms must be a whole number above 0")
             left = await ledger.open(s.on_redis_failure == "open")
             target, attempts, result, losers = await app.state.router.run(
-                chain, req, route_label(team, body), ctx, body.stream, BATCH if batch else INTERACTIVE, hedge, checker)
+                chain, req, route_label(team, body), ctx, body.stream, BATCH if batch else INTERACTIVE, hedge, checker,
+                int(within) / 1000 if within else None, abandoned)
         except ApiError as e:
             finish(e.code)
             raise
@@ -406,6 +507,7 @@ def create_app() -> FastAPI:
             raise ApiError(400, "provider_rejected_request", str(e))
         except AllFailed as e:
             await ledger.close(losers=e.spent)
+            unconfirmed = ledger.unconfirmed(e.attempts, chain)
             if all(a["outcome"] in ("busy", "breaker_open") for a in e.attempts) and \
                     any(a["outcome"] == "busy" for a in e.attempts):
                 tm.REJECTED.labels(team.label, "overloaded").inc()
@@ -415,19 +517,28 @@ def create_app() -> FastAPI:
             outcomes = {a["outcome"] for a in e.attempts} - {"busy", "breaker_open"}
             if outcomes == {"refused_request"}:
                 finish("bad_request", attempts=e.attempts)
-                raise ApiError(400, "provider_rejected_request", e.message, attempts=e.attempts)
+                raise ApiError(400, "provider_rejected_request", e.message, attempts=e.attempts, **unconfirmed)
             if "broken_output" in outcomes:
                 finish("broken_output", attempts=e.attempts, losers=e.spent)
                 raise ApiError(502, "broken_output", f"no provider wrote an answer that fits. Last problem: {e.message}",
-                               attempts=e.attempts)
+                               attempts=e.attempts, **unconfirmed)
             finish("all_failed", attempts=e.attempts)
             raise ApiError(503, "all_providers_failed", "no provider could answer",
-                           {"retry-after": str(int(s.breaker_open_s) or 1)}, attempts=e.attempts)
+                           {"retry-after": str(max(int(s.breaker_open_s) or 1, math.ceil(min(e.retry_after, 300))))}, attempts=e.attempts, **unconfirmed)
+        except asyncio.CancelledError:  # the caller hung up; the providers have read the prompt by now
+            await asyncio.shield(ledger.close(losers=abandoned))
+            finish("client_left", losers=abandoned)
+            raise
         except BaseException:
             await asyncio.shield(ledger.close())
             finish("internal_error")
             raise
 
+        # What the providers took: until the winner answered, with every failed try and wait before it.
+        outside = max(a["at"] + a["ms"] for a in attempts if a["outcome"] == "ok") / 1000
+
+        def note_overhead():
+            tm.OVERHEAD.labels(route_label(team, body)).observe(max(0, time.monotonic() - t0 - outside))
         base = {"id": f"chatcmpl-{ledger.id}", "created": int(time.time()), "model": target.id}
         headers = {"x-request-id": ledger.id, "x-gateway-target": target.id,
                    "x-gateway-attempts": str(len(attempts)),
@@ -440,6 +551,10 @@ def create_app() -> FastAPI:
         if arm:
             headers["x-gateway-release"] = arm
             in_background(app.state.releases.remember(ledger.id, team, release, arm))
+        if seat_note:
+            await pilot.remember(ledger.id, team, body.model, seat, seat_note, target)
+        if seat:
+            headers["x-gateway-predictor"] = seat
         if left is not None:
             headers["x-ratelimit-remaining-requests"] = str(left)
 
@@ -451,11 +566,14 @@ def create_app() -> FastAPI:
         def cost_usd(tin, tout):
             return (target.cost(tin, tout) + sum(x for _, x in ledger.extra(losers))) / 1e6
 
-        def open_calls(calls):
-            """Tool calls in the OpenAI format, with the personal data put back."""
+        def show_calls(calls):
             in_background(app.state.signatures.save(team, calls))
-            return [{"id": c["id"], "type": "function", "function": {
-                "name": c["name"], "arguments": masker.restore_json(c["arguments"])}} for c in calls]
+            return open_calls(calls, masker)
+
+        async def keep(c, text, calls, tin, tout):
+            if slip:
+                await slip.end("done", {"id": ledger.id, "text": text, "model": target.id, "in": tin, "out": tout, "finish": c.finish,
+                                        "calls": [{k: x[k] for k in ("id", "name", "arguments")} for x in calls]})
 
         def as_text(calls):
             return "".join(f"{c['name']}({c['arguments']})\n" for c in calls)
@@ -465,20 +583,22 @@ def create_app() -> FastAPI:
             written = result.text + as_text(result.tool_calls)
             tin, tout = usage_of(result, written)
             await asyncio.shield(ledger.close(target, tin, tout, losers))
+            await keep(result, result.text, result.tool_calls, tin, tout)
             await remember(key, target, result, result.text, tin, tout)
             finish("ok", target, attempts, (tin, tout), losers, written)
+            note_overhead()
             return Json({**base, "object": "chat.completion",
                                  "choices": [{"index": 0, "finish_reason": result.finish, "message": {
                                      "role": "assistant", "content": restored(result.text) if result.text or not result.tool_calls else None,
-                                     **({"tool_calls": open_calls(result.tool_calls)} if result.tool_calls else {})}}],
+                                     **({"tool_calls": show_calls(result.tool_calls)} if result.tool_calls else {})}}],
                                  "usage": {"prompt_tokens": tin, "completion_tokens": tout,
                                            "total_tokens": tin + tout},
                                  "gateway": {"attempts": attempts, "cost_usd": cost_usd(tin, tout),
-                                             "masked": masker.summary}},
+                                             "masked": masker.summary, **ledger.unconfirmed(attempts, chain, losers)}},
                                 headers=headers)
 
         async def events():
-            total, text, status, restorer = Chunk(), [], "client_left", StreamRestorer(masker)
+            total, text, status, restorer, plain, calls = Chunk(), [], "client_left", StreamRestorer(masker), [], []
 
             def sse(delta, finish_reason=None, **extra):
                 return "data: " + json.dumps({**base, "object": "chat.completion.chunk", "choices": [
@@ -492,24 +612,29 @@ def create_app() -> FastAPI:
                     if c.text:
                         if not text:
                             tm.TTFT.labels(route_label(team, body)).observe(time.monotonic() - t0)
+                            note_overhead()
                         text.append(c.text)
+                        plain.append(c.text)
                         if ready := restorer.feed(c.text):
                             yield sse({"content": ready})
                     if c.tool_calls:
                         if rest := restorer.flush():
                             yield sse({"content": rest})
                         text.append(as_text(c.tool_calls))
-                        yield sse({"tool_calls": [{"index": i, **call} for i, call in enumerate(open_calls(c.tool_calls))]})
+                        calls += c.tool_calls
+                        yield sse({"tool_calls": [{"index": i, **call} for i, call in enumerate(show_calls(c.tool_calls))]})
                 if rest := restorer.flush():
                     yield sse({"content": rest})
                 status = "ok"
                 tin, tout = usage_of(total, "".join(text))
+                await keep(total, "".join(plain), calls, tin, tout)
                 await remember(key, target, total, "".join(text), tin, tout)
                 yield sse({}, total.finish)
                 yield "data: " + json.dumps({**base, "object": "chat.completion.chunk", "choices": [],
                                              "usage": {"prompt_tokens": tin, "completion_tokens": tout,
                                                        "total_tokens": tin + tout},
-                                             "gateway": {"cost_usd": cost_usd(tin, tout)}}) + "\n\n"
+                                             "gateway": {"cost_usd": cost_usd(tin, tout),
+                                                         **ledger.unconfirmed(attempts, chain, losers)}}) + "\n\n"
                 yield "data: [DONE]\n\n"
             except ProviderError as e:
                 # Text has already reached the caller. Another model would start a different
@@ -525,6 +650,8 @@ def create_app() -> FastAPI:
                 tin, tout = usage_of(total, "".join(text))
                 for job in (ledger.close(target, tin, tout, losers), result.aclose()):
                     in_background(job)
+                if slip:  # the caller has part of an answer, or none that it could read to the end
+                    in_background(slip.end("unknown"))
                 finish(status, target, attempts, (tin, tout), losers, "".join(text))
 
         return StreamingResponse(events(), media_type="text/event-stream",
@@ -534,7 +661,8 @@ def create_app() -> FastAPI:
         """The route's learning and a running release can both use the vote."""
         learned = await app.state.learner.feedback(request_id, team, good)
         compared = bool(team.space.releases) and await app.state.releases.vote(request_id, team, good)
-        return learned or compared
+        predicted = bool(app.state.pilot) and await app.state.pilot.vote(request_id, team, good)
+        return learned or compared or predicted
 
     class Feedback(BaseModel):
         model_config = ConfigDict(extra="forbid")
@@ -575,6 +703,12 @@ def create_app() -> FastAPI:
         return {"targets": targets, "teams": teams,
                 "routes": {r: [t.id for t in c] for r, c in conf.routes.items()}, "demo": bool(sim_url),
                 "learn_routes": [r for r in s.learn_routes if r in conf.routes]}
+
+    @app.get("/admin/predictor", dependencies=[Depends(admin_auth)])
+    async def predictor_state():
+        if not app.state.pilot:
+            raise ApiError(404, "no_predictor", "no predictor_file is set")
+        return await app.state.pilot.state()
 
     @app.get("/admin/status", dependencies=[Depends(admin_auth)])
     async def status():

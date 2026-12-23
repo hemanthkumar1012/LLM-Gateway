@@ -1,0 +1,34 @@
+{
+ "tasks": 950,
+ "similarity": "cosine of character trigrams",
+ "limits": {
+  "0.8": {
+   "similar_pairs": 7374,
+   "pairs_with_other_answers": 6522,
+   "answered_from_cache": 835,
+   "of_these_wrong": 677,
+   "wrong_pct": 81.1
+  },
+  "0.9": {
+   "similar_pairs": 3101,
+   "pairs_with_other_answers": 2716,
+   "answered_from_cache": 626,
+   "of_these_wrong": 499,
+   "wrong_pct": 79.7
+  },
+  "0.95": {
+   "similar_pairs": 1533,
+   "pairs_with_other_answers": 1368,
+   "answered_from_cache": 319,
+   "of_these_wrong": 242,
+   "wrong_pct": 75.9
+  },
+  "0.98": {
+   "similar_pairs": 193,
+   "pairs_with_other_answers": 179,
+   "answered_from_cache": 98,
+   "of_these_wrong": 84,
+   "wrong_pct": 85.7
+  }
+ }
+}

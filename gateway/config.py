@@ -13,6 +13,7 @@ class Provider:
     base_url: str
     api_key: str = ""
     max_tokens_field: str = "max_tokens"
+    max_waiting: int | None = None  # vllm only: with more requests in its queue, others are asked first
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,21 @@ class Settings:
     learn_routes: list = field(default_factory=list)
     quality_floor: float = 0.85
     memory: float = 0.99           # 0.99 = about the last 100 votes count
+    # Retries are off by default: every provider is asked once, as before.
+    retry_rounds: int = 0          # when all providers have failed, start again up to this many times
+    max_attempts: int = 0          # calls for one request, over all providers and hedges; 0 = no limit
+    retry_base_s: float = 0.25     # first wait, doubled each time; a longer hint from the provider wins
+    retry_max_s: float = 4.0
+    retry_ratio: float = 0.1       # at most 1 retry per 10 requests over time, so an outage is not made worse
+    retry_burst: int = 100         # a reserve, so that a short outage can be ridden out
+    cancel_on_disconnect: bool = False  # stop the provider call when the caller hangs up
+    idempotency_ttl_s: int = 86400      # how long an Idempotency-Key is remembered
+    # The trained predictor (evals/train.py). Without a file nothing changes.
+    predictor_file: str = ""
+    predict_shadow: list = field(default_factory=list)   # only write down what it would choose; no extra calls
+    predict_canary: dict = field(default_factory=dict)   # route: share of requests that follow it, for example 0.05
+    predict_slow_s: float = 5.0                          # answers slower than this count against it
+    local_poll_s: float = 2.0      # how often the queue of a vllm provider is read
 
 
 @dataclass
@@ -144,7 +160,7 @@ def load(path: str) -> Config:
             skipped.append(name)  # not set up on this machine, leave it out of every route
             continue
         providers[name] = Provider(name, p["type"], url.rstrip("/"), key,
-                                   p.get("max_tokens_field", "max_tokens"))
+                                   p.get("max_tokens_field", "max_tokens"), p.get("max_waiting"))
 
     routes = {}
     for route, chain in raw["routes"].items():
