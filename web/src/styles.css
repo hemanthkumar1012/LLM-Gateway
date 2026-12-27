@@ -344,7 +344,7 @@ input:not([type='checkbox']) { width: 100%; padding: 8px 10px 6px; font: inherit
 .large { padding: 14px 26px 11px; font-size: 1.15rem; }
 :root:has(.at-console) { --gutter: clamp(18px, 2vw, 24px); } /* the menu and the name sit at the side */
 .console { display: grid; grid-template-columns: calc(var(--gutter) + 204px) minmax(0, 1fr); min-height: calc(100vh - 140px); background: linear-gradient(to right, var(--panel) calc(var(--gutter) + 204px), var(--white) 0); }
-.rail { display: flex; flex-direction: column; gap: 0; position: sticky; top: 71px; height: calc(100dvh - 71px); padding: 26px 0 20px var(--gutter); overflow: hidden auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.rail { display: flex; flex-direction: column; gap: 0; position: sticky; top: 71px; height: calc(100dvh - 71px); padding: 26px 0 20px var(--gutter); overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
 .rail strong { margin-bottom: 14px; font-size: 1.05rem; overflow-wrap: anywhere; padding-right: 16px; }
 .rail a { position: relative; padding: 7px 12px 3px 30px; line-height: 1.6; }
 .rail [role='group'] { display: grid; margin-bottom: 14px; }
