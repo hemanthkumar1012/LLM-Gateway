@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { get } from './console/api'
 import Loading from './components/Loading'
 import Entrance from './console/Entrance'
-import { readGoogleNote } from './console/google'
+import { readGoogleNote, secondStepNeeded } from './console/google'
 
 const Session = createContext(null)
 export const useSession = () => useContext(Session)
@@ -23,6 +23,7 @@ export function SessionProvider({ children }) {
   const [hint, setHint] = useState(() => localStorage.getItem(HINT) === 'yes')
   const [waking, setWaking] = useState(false)
   const [note] = useState(readGoogleNote)
+  const [second, setSecond] = useState(secondStepNeeded) // the first step went well, a code is still missing
   const [patient, setPatient] = useState(true)
 
   function setWorkspace(next) {
@@ -42,13 +43,22 @@ export function SessionProvider({ children }) {
     set(null)
   }
 
+  // After the code from the phone.
+  function finish(found) {
+    setWorkspace(found)
+    setSecond(false)
+    const place = sessionStorage.getItem(RETURN)
+    sessionStorage.removeItem(RETURN)
+    if (place) navigate(place, { replace: true })
+  }
+
   function enterAsGuest() {
     sessionStorage.setItem(GUEST, 'yes')
     setGuest(true)
   }
 
   useEffect(() => {
-    if (note) history.replaceState(history.state, '', location.pathname) // a reload should not show it again
+    if (location.hash.startsWith('#google=')) history.replaceState(history.state, '', location.pathname) // a reload should not show it again
     let timer
     const look = () =>
       get('/me').then((found) => {
@@ -73,15 +83,15 @@ export function SessionProvider({ children }) {
 
   const checking = workspace === undefined && patient
   const inside = Boolean(workspace?.email) || guest || (hint && workspace === undefined)
-  return <Session value={{ workspace, setWorkspace, inside, checking, hint, guest, enterAsGuest, leave, waking, note }}>{children}</Session>
+  return <Session value={{ workspace, setWorkspace, inside, checking, hint, guest, enterAsGuest, leave, waking, note, second, setSecond, finish }}>{children}</Session>
 }
 
 // These open without signing in: Google and new members need to read them first.
 const open = ['/privacy', '/console/join']
 
 export function Door({ children }) {
-  const { inside, checking } = useSession()
+  const { inside, checking, second } = useSession()
   const { pathname } = useLocation()
-  if (inside || open.includes(pathname)) return children
-  return checking ? <div className="auth"><Loading>Opening LLM Gateway</Loading></div> : <Entrance />
+  if ((inside && !second) || open.includes(pathname)) return children
+  return checking && !second ? <div className="auth"><Loading>Opening LLM Gateway</Loading></div> : <Entrance />
 }

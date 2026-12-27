@@ -5,13 +5,16 @@ export default function Privacy() {
   return (
     <section className="page privacy">
       <h1>Privacy</h1>
-      <p>LLM Gateway is a student project by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. This page says what it keeps about you. Last changed on 27 December 2026.</p>
+      <p>LLM Gateway is a student project by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. This page says what it keeps about you. Last changed on 28 December 2026.</p>
 
       <h2>When you sign in with Google</h2>
       <p>The site receives your e-mail address, whether Google has confirmed it, Google’s number for your account, your name and your profile photo. It keeps the address and the number to recognise you next time. The name and a copy of the photo are saved once for your Account page, where you can change or remove them. It does not ask for your contacts, mails or files, and it does not store any Google token.</p>
 
       <h2>When you use a password</h2>
       <p>The site keeps your e-mail address and a scrambled form of the password (scrypt). Nobody can read the password itself.</p>
+
+      <h2>When you switch on two-step sign-in</h2>
+      <p>The site keeps the secret that your authenticator app shares with it, encrypted, and a scrambled form of your spare codes. Both are deleted when you switch it off or delete your account.</p>
 
       <h2>Your Account page</h2>
       <p>You can add a photo, a phone number, a city, links and a few words about yourself. All of this is optional. The members of your workspaces can see it, other visitors cannot. The browser makes a photo small before it is sent, which also removes the place and time that phones save inside photos.</p>
@@ -29,7 +32,7 @@ export default function Privacy() {
       <p>The text you send goes to the provider that answers. Simulated providers run on this server. If you choose Google Gemini or connect your own provider, that company receives the text under its own rules. Hiding personal data replaces what it recognises, but it can miss something, so do not send secrets.</p>
 
       <h2>Cookies and addresses</h2>
-      <p>One cookie keeps you signed in for up to 30 days, and another exists for a few minutes while you sign in with Google. Your browser remembers dark mode. There is no advertising and no tracking. Your internet address is used to count sign-in tries, for one hour at most.</p>
+      <p>One cookie keeps you signed in for up to 30 days, and another exists for a few minutes while you sign in with Google or wait to type a code. Your browser remembers dark mode. There is no advertising and no tracking. Your internet address is used to count sign-in tries, for one hour at most.</p>
 
       <h2>Who else handles the data</h2>
       <p>The site runs on Vercel and Render, and its database is at Supabase. They process the data to run the service. They may keep technical logs of their own. Your data is not sold.</p>

@@ -8,6 +8,7 @@ import { goToGoogle, useGoogle } from './google'
 import CropPhoto from './CropPhoto'
 import { openPhoto } from './photo'
 import { useSession } from '../session'
+import TwoSteps from './TwoSteps'
 import useData from './useData'
 import Loading from '../components/Loading'
 
@@ -158,6 +159,7 @@ function Page() {
         <div><dt>Your role here</dt><dd>{{ owner: 'Owner', editor: 'Editor', viewer: 'Viewer' }[workspace.role]}</dd></div>
         <div><dt>Account since</dt><dd>{new Date(account.since * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
       </dl>
+      <TwoSteps />
       <div className="actions sign-out">
         <button disabled={busy} onClick={() => leave('/logout', post)}>Sign out</button>
         <button className="danger" disabled={busy} onClick={() => leave('/account', remove, 'Delete your account, and every workspace that only you are in? This cannot be undone.')}>Delete account</button>

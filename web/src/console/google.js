@@ -19,6 +19,8 @@ export function readGoogleNote() {
   return words[word] ?? null
 }
 
+export const secondStepNeeded = () => location.hash === '#google=second'
+
 export function useGoogle() {
   const [ready, setReady] = useState(false)
   useEffect(() => {

@@ -5,13 +5,14 @@ import { FiEye, FiEyeOff } from 'react-icons/fi'
 import { Link } from 'react-router'
 import { post } from './api'
 import { rememberPlace, useSession } from '../session'
+import CodeStep from './CodeStep'
 import { goToGoogle, useGoogle } from './google'
 
 const Lab = lazy(() => import('../scene/Lab'))
 
 // Sign in and sign up. The menu and the footer of the site are hidden while this page is open, see styles.css.
 export default function Entrance() {
-  const { workspace: earlier, setWorkspace, enterAsGuest, note } = useSession() // earlier: built by a guest
+  const { workspace: earlier, setWorkspace, enterAsGuest, note, second, setSecond, finish } = useSession() // earlier: built by a guest
   const google = useGoogle()
   const [fresh, setFresh] = useState(false) // true while somebody creates an account
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -32,7 +33,13 @@ export default function Entrance() {
     }
   }
 
-  const open = (what, path, body) => act(what, async () => setWorkspace(await post(path, body)))
+  const open = (what, path, body) => act(what, async () => {
+    const found = await post(path, body)
+    if (!found.second_step || found.id) return setWorkspace(found)
+    setBusy('')
+    setForm({ ...form, password: '' })
+    setSecond(true)
+  })
 
   function submit(e) {
     e.preventDefault()
@@ -46,6 +53,18 @@ export default function Entrance() {
     setError('')
     setVisible(false)
     setForm({ ...form, password: '' })
+  }
+
+  if (second) {
+    return (
+      <section className="auth">
+        <Suspense fallback={null}><Lab /></Suspense>
+        <div className="auth-box">
+          <img className="auth-logo" src="/icon.svg" alt="" width="44" height="44" />
+          <CodeStep onDone={finish} onCancel={() => setSecond(false)} />
+        </div>
+      </section>
+    )
   }
 
   const problem = error || (note?.[0] === 'problem' && note[1])

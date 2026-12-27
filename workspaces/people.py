@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import catalog, db, profile, secrets
+from . import catalog, db, profile, second, secrets
 from .common import COOKIE, Email, Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, sign_in, slow_down, tell
 
 INVITE_S = 7 * 86400
@@ -52,6 +52,7 @@ async def describe(service, workspace):
     known = await profile.look_up(service, person) if person else {"name": "", "photo": None}
     return {"id": workspace["id"], "person": {"name": known["name"], "photo": known["photo"]}, "name": workspace["name"], "keep_text": workspace["keep_text"], "role": workspace["role"],
             "email": workspace["who"] if person else None, "temporary": service.temporary,
+            "second_step": bool(person and await second.factor_of(service, person)),
             "google": bool(person and await service.one(select(db.google_accounts.c.id).where(db.google_accounts.c.person_id == person))),
             "workspaces": await workspaces_of(service, person) if person else []}
 
@@ -155,10 +156,49 @@ async def delete_account(workspace: Workspace, response: Response, service: Serv
 async def login(body: Account, request: Request, response: Response, service: Service):
     await slow_down(request, service, "login", 10, 900)
     person = await known_person(service, body)
+    if await second.needed(request, response, service, person["id"], then="enter"):
+        return {"second_step": True}
+    id_ = await enter(request, response, service, person)
+    return await as_member(service, id_, person)
+
+
+async def enter(request, response, service, person):
+    """Signs somebody in to the first workspace of the account."""
     known = await workspaces_of(service, person["id"])
     id_ = known[0]["id"] if known else await create_workspace(service, person_id=person["id"])
     await sign_in(request, response, service, id_, person["id"])
+    return id_
+
+
+@router.post("/second")
+async def second_step(body: second.Code, request: Request, response: Response, service: Service):
+    """The code from the phone. It ends what the password or Google began: signing in, joining a workspace,
+    or keeping what a guest has built."""
+    plan = await second.redeem(request, response, service, body.code)
+    person = await service.one(select(db.people).where(db.people.c.id == plan["person"]))
+    if not person:
+        raise Problem(410, "This account does not exist any more.")
+    if plan["then"] == "join":
+        invitation = await open_invite(service, plan["invitation"])
+        await accept(service, invitation, person)
+        id_ = invitation["workspace_id"]
+        await sign_in(request, response, service, id_, person["id"])
+    elif plan["then"] == "keep":
+        id_ = plan["workspace"]
+        await adopt(service, id_, plan["session"], person)
+    else:
+        id_ = await enter(request, response, service, person)
     return await as_member(service, id_, person)
+
+
+async def adopt(service, workspace_id, session, person):
+    """A guest's workspace now belongs to an account."""
+    s = db.sessions.c
+    changed, = await service.write(update(db.sessions).where((s.token_hash == session) & (s.workspace_id == workspace_id) & s.person_id.is_(None)
+                                                             & (s.expires_at > db.now())).values(person_id=person["id"]))
+    if not changed:
+        raise Problem(410, "This took too long. Please sign in again.")
+    await service.write(insert(db.members).values(workspace_id=workspace_id, person_id=person["id"], role="owner"))
 
 
 @router.post("/logout")
@@ -323,6 +363,8 @@ async def join(body: Join, request: Request, response: Response, service: Servic
     await slow_down(request, service, "login", 10, 900)
     invitation = await open_invite(service, secrets.fingerprint(body.token))
     person = await (new_person if body.new else known_person)(service, body)
+    if not body.new and await second.needed(request, response, service, person["id"], then="join", invitation=invitation["token_hash"]):
+        return {"second_step": True}
     await accept(service, invitation, person)
     await sign_in(request, response, service, invitation["workspace_id"], person["id"])
     return await as_member(service, invitation["workspace_id"], person)

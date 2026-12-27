@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { useSession } from '../session'
 import { post } from './api'
 import { goToGoogle, useGoogle } from './google'
+import CodeStep from './CodeStep'
 import Loading from '../components/Loading'
 
 // Opened from an invitation link. The token stands after the # of the address.
@@ -16,16 +17,24 @@ export default function Join() {
   const [isNew, setIsNew] = useState(true)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [second, setSecond] = useState(false)
 
   useEffect(() => { post('/invitation', { token }).then(setInvitation).catch((e) => setError(e.message)) }, [token])
+
+  function enter(found) {
+    setWorkspace(found)
+    navigate('/console', { replace: true })
+  }
 
   async function join(event) {
     event.preventDefault()
     setBusy(true)
     setError('')
     try {
-      setWorkspace(await post('/join', { token, ...form, new: isNew }))
-      navigate('/console', { replace: true })
+      const found = await post('/join', { token, ...form, new: isNew })
+      if (found.id) return enter(found)
+      setSecond(true)
+      setBusy(false)
     } catch (e) {
       setError(e.message)
       setBusy(false)
@@ -42,6 +51,8 @@ export default function Join() {
       setBusy(false)
     }
   }
+
+  if (second) return <section className="page join"><CodeStep onDone={enter} onCancel={() => setSecond(false)} /></section>
 
   return (
     <section className="page join">

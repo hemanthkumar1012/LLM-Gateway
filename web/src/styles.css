@@ -914,6 +914,16 @@ details[open]:not(.closing) > summary::after { translate: 0 2.5px; rotate: 225de
 .account form label { display: block; margin-bottom: 4px; }
 .account form input { width: 100%; }
 .account .actions span { align-self: center; margin: 0; }
+.second { margin-top: 36px; }
+.second > p { max-width: 68ch; }
+.second-setup { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start; }
+.second-setup > div { flex: 1 1 300px; }
+.qr { flex: none; width: 208px; height: 208px; border-radius: 14px; }
+.second-key { font-size: 1.05rem; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+.second-form > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.second-form .code-field { width: 190px; letter-spacing: 0.1em; }
+.spare-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 20px; max-width: 560px; margin: 18px 0; padding: 0; list-style: none; }
+.spare-codes code { font-size: 1.05rem; }
 .sign-out { margin-top: 20px; }
 .member { display: flex; gap: 14px; align-items: flex-start; }
 .member strong { display: block; }
@@ -1117,6 +1127,8 @@ body:has(.auth) .top, body:has(.auth) footer { display: none; }
 .auth-switch button, .auth-foot button { padding: 0; border: 0; background: none !important; }
 .auth-switch button { color: var(--ink); font-weight: 600; }
 .auth-switch button:hover, .auth-foot button:hover, .auth-foot a:hover { text-decoration: underline; }
+.auth-lead { margin: -14px 0 22px; color: var(--muted); font-size: 0.9375rem; text-align: center; }
+.auth .code-field { font-size: 1.125rem; letter-spacing: 0.14em; }
 .auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: auto; padding-top: 32px; font-size: 0.8125rem; }
 .auth-foot button, .auth-foot a { color: var(--ink); font-weight: 500; text-decoration: none; }
 .auth-error { margin-bottom: 20px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--red) 8%, transparent); color: var(--bad-text); font-size: 0.875rem; }

@@ -60,6 +60,19 @@ google_accounts = table(
     Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, unique=True),
     Column("subject", String(255), nullable=False, unique=True))  # Google's number for the account; it never changes
 
+second_factors = table(  # two-step sign-in, see second.py
+    "second_factors",
+    Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, unique=True),
+    Column("sealed_secret", Text, nullable=False),
+    Column("last_step", BigInteger, nullable=False),  # a code works once
+    Column("confirmed_at", BigInteger))
+
+recovery_codes = table(  # for somebody who lost the phone
+    "recovery_codes",
+    Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("code_hash", String(64), nullable=False),
+    Column("used_at", BigInteger))
+
 members = table(
     "members", workspace_column(),
     Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True),

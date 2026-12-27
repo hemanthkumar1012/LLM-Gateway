@@ -21,9 +21,10 @@ from pydantic import Field
 from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import db, profile, secrets
+from . import db, profile, second, secrets
 from .common import COOKIE, Form, Problem, Service, current, same_site, sign_in, slow_down
-from .people import accept, create_workspace, open_invite, workspaces_of
+from .people import accept, open_invite
+from .people import enter as enter_first
 
 log = logging.getLogger("gateway")
 AUTH_URL = os.getenv("GOOGLE_AUTH_URL", "https://accounts.google.com/o/oauth2/v2/auth")
@@ -96,7 +97,8 @@ async def callback(request: Request, service: Service, state: str = "", code: st
             raise Refused("cancelled")
         google = await ask_google(service, trip, code)
         response = go_home(trip["home"], place, "connected" if trip["purpose"] == "keep" else "")
-        await {"enter": enter, "keep": keep, "join": join}[trip["purpose"]](request, response, service, trip, google)
+        if await {"enter": enter, "keep": keep, "join": join}[trip["purpose"]](request, response, service, trip, google):
+            response.headers["location"] = f"{trip['home']}/console#google=second"  # the console asks for the code
         return response
     except Refused as e:
         return go_home(trip["home"], place, str(e))
@@ -184,18 +186,21 @@ async def person_for(service, google):
     return person
 
 
+# These three return True if a code from the phone is still needed.
 async def enter(request, response, service, trip, google):
     person = await person_for(service, google)
+    if await second.needed(request, response, service, person["id"], then="enter"):
+        return True
     await introduce(service, person, google)
-    known = await workspaces_of(service, person["id"])
-    id_ = known[0]["id"] if known else await create_workspace(service, person_id=person["id"])
-    await sign_in(request, response, service, id_, person["id"])
+    await enter_first(request, response, service, person)
 
 
 async def join(request, response, service, trip, google):
     try:
         invitation = await open_invite(service, trip["invitation"])
         person = await person_for(service, google)
+        if await second.needed(request, response, service, person["id"], then="join", invitation=trip["invitation"]):
+            return True
         await introduce(service, person, google)
         await accept(service, invitation, person)
     except Problem:
@@ -222,6 +227,8 @@ async def keep(request, response, service, trip, google):
         await introduce(service, {"id": session["person_id"]}, google)
         return
     person = await person_for(service, google)
+    if await second.needed(request, response, service, person["id"], then="keep", workspace=trip["workspace"], session=trip["session"]):
+        return True
     await introduce(service, person, google)
     try:
         await service.write(

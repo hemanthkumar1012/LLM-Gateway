@@ -16,7 +16,8 @@ Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, m
                                          pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")]
 
 # Permissions live in one place, and what is not listed is refused for viewers. A new endpoint is safe by default.
-VIEWERS_MAY = {"/api/logout", "/api/switch", "/api/join", "/api/google/start", "/api/account", "/api/account/profile", "/api/account/photo"}
+VIEWERS_MAY = {"/api/logout", "/api/switch", "/api/join", "/api/google/start", "/api/account", "/api/account/profile", "/api/account/photo",
+               "/api/account/second/start", "/api/account/second/confirm", "/api/account/second/off"}
 OWNERS_ONLY = ("/api/members", "/api/invites", "/api/workspace", "/api/settings", "/api/providers", "/api/alerts")
 
 
