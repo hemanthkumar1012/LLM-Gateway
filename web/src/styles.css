@@ -952,6 +952,7 @@ details[open]:not(.closing) > summary::after { translate: 0 2.5px; rotate: 225de
 .host-tabs { margin-top: 34px; }
 .tab { padding: 8px 20px 6px; border-radius: 99px; color: var(--ink); font-weight: 600; text-decoration: none; }
 .tab[aria-current] { background: var(--action); color: var(--on-action); }
+.host-mail .check { display: block; margin: 0 0 8px; }
 .sign-out { margin-top: 20px; }
 .member { display: flex; gap: 14px; align-items: flex-start; }
 .member strong { display: block; }
