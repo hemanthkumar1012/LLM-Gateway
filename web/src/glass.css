@@ -36,6 +36,15 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: 
 .top nav a { padding: 8px clamp(8px, 0.85vw, 14px) 6px; border-radius: 99px; transition: background 0.2s, box-shadow 0.2s; }
 .top nav a:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); text-decoration: none; }
 .top nav a.active { background: color-mix(in srgb, var(--solid) 55%, transparent); box-shadow: var(--rim), 0 3px 10px -5px rgb(0 0 0 / 0.35); }
+@media (min-width: 701px) and (max-width: 1240px) { .top nav svg { display: none; } }
+@media (min-width: 701px) and (max-width: 980px) { .top .name { gap: 0; font-size: 0; } }
+@media (min-width: 701px) and (max-width: 860px) {
+  .top nav { -webkit-mask: linear-gradient(90deg, #000 88%, transparent); mask: linear-gradient(90deg, #000 88%, transparent); }
+}
+@media (min-width: 701px) and (max-width: 1120px) {
+  .top nav { gap: 0; margin-right: 0; }
+  .top nav a { padding-inline: 8px; font-size: 0.93rem; }
+}
 [data-theme='dark'] .top nav a.active { background: rgb(255 255 255 / 0.15); }
 
 /* ---- buttons and fields */
