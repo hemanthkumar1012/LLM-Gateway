@@ -24,7 +24,7 @@ export default function TrainGraph({ runs, span, rightLabel }) {
 
   return (
     <div className="train-graph" ref={box}>
-      <svg width={width} height={height} role="img" aria-label={`Train graph of ${runs.length} requests. ${runs.length - lost} were answered, ${lost} were not.`}>
+      <svg width={width} height={height} role="img" aria-label={`Graph of ${runs.length} requests. ${runs.length - lost} were answered, ${lost} were not.`}>
         {ticks.map((t) => <g key={t}><line className="grid" x1={x(t)} x2={x(t)} y1={TOP - 8} y2={TOP + ROW * 3 + 8} />{!rightLabel && <text x={x(t)} y={height - 6} textAnchor={t ? 'middle' : 'start'}>{t / 1000} s</text>}</g>)}
         {rightLabel && <><text x={left} y={height - 6}>{Math.round(span / 1000)} s ago</text><text x={width - 12} y={height - 6} textAnchor="end">{rightLabel}</text></>}
         {rows.map((name, i) => (

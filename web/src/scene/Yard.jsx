@@ -79,6 +79,6 @@ export default function Yard({ names, lines, runs, place, resting, signs, onArri
   }, [runs, ready])
 
   return (
-    <canvas ref={canvas} className={ready ? 'ready' : ''} role="img" aria-label="A railway yard. Trains are requests. They leave your app, pass the gateway and arrive at one of three providers." />
+    <canvas ref={canvas} className={ready ? 'ready' : ''} role="img" aria-label="Moving AI requests. They leave your app, pass the gateway and arrive at one of three providers." />
   )
 }

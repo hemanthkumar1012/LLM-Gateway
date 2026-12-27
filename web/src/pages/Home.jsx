@@ -21,10 +21,10 @@ const questions = ['Is my order on the way?', 'What is a circuit breaker?', 'Wri
 
 const chapters = [
   ['One line goes dark. The request arrives anyway.',
-    'A line that fails or answers late is overtaken by the next one, often before anyone notices. After a few failures its signal turns red, and no train is sent there until a test run succeeds.'],
+    'A line that fails or answers late is overtaken by the next one, often before anyone notices. After a few failures its signal turns red, and no request is sent there until a test succeeds.'],
   ['An engineer who is already awake.',
     'When a line closes, the AI engineer reads the log, tests every line, names the cause and suggests one change. You say yes or no. Then it checks that the change helped, and takes it back if it did not.'],
-  ['New models wait on the siding.',
+  ['New models are tested first.',
     'Replay the questions of last week on a new model and compare the answers. Then give it 5% of the traffic. If it is worse than the old one, it is taken off by itself.'],
 ]
 const links = [null, ['/console/engineer', 'Practise with an outage'], ['/console/replays', 'Replay some questions']]
@@ -155,8 +155,8 @@ export default function Home() {
           </div>
           <p className="telegraph" role="status">
             {!status ? 'Waking up the free server. This can take a minute.'
-              : !moving && !flat ? <span className="starting"><i aria-hidden="true" />Starting the trains</span>
-              : !last ? 'Every train is a real request to the running gateway. Cut a line and watch.'
+              : !moving && !flat ? <span className="starting"><i aria-hidden="true" />Getting the AI requests ready</span>
+              : !last ? 'Each one moving is a real AI request to the gateway. Cut a line and watch it find another way.'
                 : last.error ? last.error
                   : <><Path stops={last.stops} /> <span>{last.ms} ms</span></>}
           </p>

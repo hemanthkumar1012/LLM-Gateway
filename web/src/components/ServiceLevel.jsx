@@ -39,7 +39,7 @@ export default function ServiceLevel({ runs }) {
   return (
     <section className="band service">
       <div className="service-head">
-        <h2>The timetable is a promise</h2>
+        <h2>Every answer is a promise</h2>
         <p>The promise: {TARGET}% of requests are answered, as long as one provider works. This is how it is kept right now, for all visitors of the last five minutes.</p>
         {share !== null && share < TARGET && <p className="service-missed">It is missed at the moment. That is normal after a visitor stops every provider, because then nobody can answer. The number recovers within five minutes.</p>}
       </div>
@@ -49,9 +49,9 @@ export default function ServiceLevel({ runs }) {
         <div><dt>saved by a second provider</dt><dd>{t ? t.rescued : 'Waiting'}</dd></div>
         <div><dt>is what the slowest 5% waited in the last busy moment</dt><dd>{waits.length ? `${waits.at(-1).p95_ms} ms` : 'Waiting'}</dd></div>
       </dl>
-      <h3>Your trains of the last minute</h3>
+      <h3>Your AI requests of the last minute</h3>
       <TrainGraph runs={recent} span={WINDOW_MS} rightLabel="Now" />
-      <p className="graph-note">Railways plan with this diagram. Time runs to the right, and every line is one of the trains above, from the gateway to the provider that answered.</p>
+      <p className="graph-note">Time runs to the right. Every line is one AI request, from the gateway to the provider that answered.</p>
       <Link className="button primary" to="/live#drills">Run a failure drill</Link>
     </section>
   )

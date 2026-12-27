@@ -158,7 +158,7 @@ function Board({ runs }) {
           ))}
         </tbody>
       </table>
-      <p>Trains are slowed down so that you can follow them. Times on the board are real, from your browser and back.</p>
+      <p>The moving requests are slowed down so that you can follow them. Times on the board are real, from your browser and back.</p>
     </div>
   )
 }
