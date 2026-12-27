@@ -21,7 +21,7 @@ export function makeSky(picture) {
   // The picture shows the sky from just under the horizon up to 65 degrees.
   picture.repeat.x = -1
   const dome = new Mesh(new SphereGeometry(600, 48, 16, 0, Math.PI * 2, Math.PI * 0.14, Math.PI * 0.39), new MeshBasicMaterial({ map: picture, side: BackSide, fog: false, toneMapped: false, depthWrite: false }))
-  dome.renderOrder = -1
+  dome.renderOrder = 1 // after everything solid, so that only the visible part of the sky is worked out
   dome.frustumCulled = false
   return dome
 }

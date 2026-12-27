@@ -6,7 +6,6 @@ import Activity from './console/Activity'
 import Alerts from './console/Alerts'
 import AccountMenu from './components/AccountMenu'
 import Dashboard from './components/Dashboard'
-import useLens from './components/useLens'
 import { icons } from './components/icons'
 import Console from './console/Console'
 import Design from './console/Design'
@@ -59,12 +58,11 @@ function useTheme() {
 
 function Header() {
   const [theme, toggle] = useTheme()
-  const bar = useLens()
   const { workspace, leave, hint } = useSession()
   const { pathname } = useLocation()
   const other = theme === 'dark' ? 'Light mode' : 'Dark mode'
   return (
-    <header ref={bar} className={pathname.startsWith('/console') ? 'top at-console' : 'top'}>
+    <header className={pathname.startsWith('/console') ? 'top at-console' : 'top'}>
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
         {pages.slice(1, 6).map(([path, title]) => {

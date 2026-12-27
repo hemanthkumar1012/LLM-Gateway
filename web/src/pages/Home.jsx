@@ -38,8 +38,9 @@ export default function Home() {
   const [runs, setRuns] = useState([])
   const [last, setLast] = useState(null)
   const [flat, setFlat] = useState(false) // true when the device cannot draw the 3D yard
-  const [chapter, setChapter] = useState(0)
-  const [resting, setResting] = useState(false) // below the story the yard is only a picture behind the text
+  const [story, setStory] = useState(false) // the visitor has scrolled past the first screen
+  const place = useRef(0) // how far into the story, read by the yard for every picture it draws
+  const [resting, setResting] = useState(false) // below the story the yard is replaced by a still picture
   const film = useRef(null)
   const opening = useRef(null)
   const number = useRef(0)
@@ -84,9 +85,10 @@ export default function Home() {
   useEffect(() => {
     const follow = () => {
       const seen = -film.current.getBoundingClientRect().top / opening.current.offsetHeight
-      setChapter(Math.min(chapters.length, Math.max(0, seen)))
+      place.current = Math.min(chapters.length, Math.max(0, seen))
+      setStory(seen > 0.5)
       inSight.current = seen < chapters.length + 1
-      setResting(seen > chapters.length + 0.6)
+      setResting(seen > chapters.length + 0.12)
     }
     follow()
     window.addEventListener('scroll', follow, { passive: true })
@@ -115,10 +117,10 @@ export default function Home() {
   return (
     <div className="home">
       <div className="film" ref={film}>
-        <div className={`scene${chapter > 0.5 ? ' story' : ''}${flat && resting ? ' gone' : ''}`}>
+        <div className={`scene${story ? ' story' : ''}${resting ? ' gone' : ''}`}>
           {flat
             ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} sent={sent} row={84} fast />{controls}</div>
-            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} chapter={chapter} resting={resting} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
+            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} place={place} resting={resting} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
         </div>
 
         <section className="opening" ref={opening}>

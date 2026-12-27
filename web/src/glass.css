@@ -31,8 +31,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: 
 
 /* ---- the bar */
 .top { position: fixed; inset: 12px clamp(10px, 1.4vw, 22px) auto; z-index: 5; min-height: 64px; padding: 10px 14px 10px 20px; border: 0; background: none; }
-.top::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 32px; background: var(--shine), rgb(255 255 255 / 0.62); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
-.top[data-lens]::before { backdrop-filter: url('#lens') blur(9px) saturate(1.7); }
+.top::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 32px; background: var(--shine), rgb(255 255 255 / 0.62); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); }
 :root:has(.at-console) .top { padding-left: 20px; }
 .console { padding-top: var(--bar); }
 .top nav { gap: clamp(0px, 0.35vw, 6px); }
@@ -70,7 +69,7 @@ select, textarea, input:not([type='checkbox'], [type='radio'], [type='range']) {
 .choices button[aria-pressed='true'] { background: var(--dark-glass); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), 0 4px 12px -6px rgb(0 0 0 / 0.5); }
 
 /* ---- over the moving railway and over other things the glass really blurs */
-.line-control, .opening .telegraph, .chapter > div, .opening .large:not(.primary), .drop-box, .auth-box { background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+.line-control, .opening .telegraph, .chapter > div, .opening .large:not(.primary), .drop-box, .auth-box { background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); }
 .line-control { overflow: hidden; border: 0; border-radius: 22px; padding: 12px 14px 14px; }
 .line-control::after { content: ''; width: 26px; height: 4px; margin-top: 9px; border-radius: 9px; background: var(--line); }
 .opening .telegraph { border-radius: 99px; padding: 11px 20px 9px; }
@@ -78,7 +77,7 @@ select, textarea, input:not([type='checkbox'], [type='radio'], [type='range']) {
 .chapter > div, .opening { color: var(--ink); }
 .film .opening { padding-top: calc(var(--bar) + clamp(16px, 4vh, 44px)); }
 .top .drop-box { top: calc(100% + 20px); }
-.drop-box { border: 0; border-radius: 28px; background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); }
+.drop-box { border: 0; border-radius: 28px; background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
 .dash-box form:focus-within { box-shadow: none; }
 .dash-box input:not([type='checkbox'], [type='radio'], [type='range']) { background: none; box-shadow: none; }
 
@@ -95,14 +94,15 @@ select, textarea, input:not([type='checkbox'], [type='radio'], [type='range']) {
 pre { border-radius: 20px; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.2), var(--lift); }
 .scene canvas { border-radius: 0; }
 
-/* ---- every part of a page is a glass card over the yard */
+/* ---- every part of a page is a glass card over the yard. The picture is soft already, so these big cards need no
+   blur of their own, which would be worked out again for every step of scrolling. */
 main > * { animation-fill-mode: backwards; } /* a finished animation that stays switched on would hide the yard from the glass */
 .live, .architecture, .monitor, .results, .how, .agent, .after { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(14px, 2vw, 26px); }
 .live, .architecture, .monitor, .results, .how, .agent { padding: calc(var(--bar) + 6px) var(--gutter) clamp(14px, 2vw, 26px); background: none; }
 .after { position: relative; padding: clamp(14px, 2vw, 26px) var(--gutter); }
 .after > .band, .architecture > section, .live > :not(#drills, .loading), .drills, .monitor > section, .results > *, .how > *, .agent > *, .more a, .page, .room, footer {
   margin: 0; padding: clamp(24px, 3.4vw, 50px) clamp(18px, 3.4vw, 52px); border: 0; border-radius: clamp(24px, 2.6vw, 36px);
-  background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+  background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift);
 }
 .after > .band.dark, .architecture > .dark, .live > .board { --rule: rgb(255 255 255 / 0.2); --page: rgb(255 255 255 / 0.08); background: linear-gradient(165deg, rgb(255 255 255 / 0.16), transparent 42%), var(--night); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.36), inset 0 0 0 0.5px rgb(255 255 255 / 0.2), var(--lift); }
 .live > .desk { padding: 0; }
@@ -122,18 +122,19 @@ main > * { animation-fill-mode: backwards; } /* a finished animation that stays 
 .more a::before { content: ''; display: block; width: 30px; height: 4px; margin-bottom: 14px; border-radius: 9px; background: var(--alpha); }
 .more a:nth-child(2)::before { background: var(--beta); }
 .more a:nth-child(3)::before { background: var(--gamma); }
-main > .loading { width: fit-content; min-height: 0; margin: calc(var(--bar) + 12vh) auto 12vh; padding: 30px 44px; border-radius: 30px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
-.scene.gone { visibility: hidden; }
+main > .loading { width: fit-content; min-height: 0; margin: calc(var(--bar) + 12vh) auto 12vh; padding: 30px 44px; border-radius: 30px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); }
+.scene { transition: opacity 0.5s, visibility 0.5s; }
+.scene.gone { opacity: 0; visibility: hidden; }
 @media (min-width: 1001px) { .flat .map { margin-left: 50%; } } /* the cards go below it */
 
 /* ---- the console */
 :root:has(.at-console) { --gutter: clamp(10px, 1.4vw, 22px); }
 .console { grid-template-columns: 236px minmax(0, 1fr); gap: 0; padding-left: var(--gutter); min-height: calc(100vh - var(--bar) - 80px); }
-.rail { top: var(--bar); height: calc(100dvh - var(--bar) - 14px); padding: 20px 0 14px 22px; border-radius: 28px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
+.rail { top: var(--bar); height: calc(100dvh - var(--bar) - 14px); padding: 20px 0 14px 22px; border-radius: 28px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); }
 .rail a { margin-right: 12px; border-radius: 99px; padding-inline: 12px; }
 .rail .active, .rail .active:hover { background: linear-gradient(170deg, rgb(255 255 255 / 0.2), transparent 50%), var(--dark-glass); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), 0 6px 16px -8px rgb(0 0 0 / 0.6); }
 .room { margin: 0 var(--gutter) clamp(14px, 2vw, 26px); padding: clamp(18px, 2.2vw, 32px) clamp(16px, 2.6vw, 40px) 40px; border-radius: 28px; }
-dialog, .crop { background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--rim), var(--lift); }
+dialog, .crop { background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); box-shadow: var(--rim), var(--lift); }
 dialog:not(.crop) { width: min(760px, calc(100vw - 24px)); height: calc(100dvh - 24px); margin: 12px 12px 12px auto; border-radius: 30px; }
 .crop { border: 0; border-radius: 30px; }
 dialog::backdrop { background: rgb(10 14 20 / 0.32); }
@@ -164,6 +165,10 @@ main:has(.film) + footer { position: relative; margin-top: -84px; } /* the live 
   main:has(.film) + footer { margin-top: -140px; }
   .after { padding-bottom: 160px; }
 }
+/* On a slow graphics chip the glass is thicker and not blurred. */
+[data-calm] :is(.line-control, .telegraph, .chapter > div, .large) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-calm] .top::before { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--shine), color-mix(in srgb, var(--solid) 88%, transparent) !important; }
+[data-calm] { --clear: color-mix(in srgb, var(--solid) 72%, transparent); --frost: color-mix(in srgb, var(--solid) 84%, transparent); }
 /* People who asked their device for less see-through get solid boxes. */
 @media (prefers-reduced-transparency: reduce) {
   :root, :root[data-theme='dark'] { --clear: var(--solid); --night: #14161b; --frost: var(--solid); --white: var(--solid); --pane: var(--solid); }

@@ -21,6 +21,7 @@ const SIGNAL = MAIN + 25
 const CLEAR = MAIN + TRAIN + 4 // the last car has left the junction
 const SPEED = 27
 const TO_JUNCTION = 1.6 // seconds from the first station to the junction
+const MOST_PIXELS = 1.4e6 // about a laptop screen; more is hardly visible behind the glass, but costs a lot
 const LONGEST_QUEUE = 10 // what is shown should not be much older than the traffic
 
 // Camera places: [position, point it looks at]. Wide screens see the yard from the side, phones along the track.
@@ -61,15 +62,16 @@ function glowTexture() {
   return new CanvasTexture(canvas)
 }
 
-export async function createYard(canvas, names, { onFrame, onArrive }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+export async function createYard(canvas, names, { onFrame, onArrive, onSlow, place = () => 0 }) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' })
   const pictures = await loadPictures(Math.min(8, renderer.capabilities.getMaxAnisotropy()))
   const small = Math.min(window.innerWidth, window.innerHeight) < 600
-  let sharpness = Math.min(window.devicePixelRatio, 1.5)
-  renderer.setPixelRatio(sharpness)
+  let sharpness = 1 // pixels for one pixel of the page, see resize()
+  let effort = 1 // goes down on slow graphics chips
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
+  renderer.shadowMap.autoUpdate = false // only trains move, so the shadows are drawn again only while one is running
 
   const scene = new Scene()
   scene.environment = pictures.light
@@ -94,7 +96,7 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
   sun.position.set(82, 44, 46)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -85, right: 85, top: 62, bottom: -62, near: 5, far: 260 })
-  sun.shadow.mapSize.setScalar(small ? 2048 : 3072)
+  sun.shadow.mapSize.setScalar(2048)
   sun.shadow.normalBias = 0.05
   sun.shadow.bias = -0.0004
   scene.add(sun)
@@ -132,7 +134,7 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
   const gateway = makeSignalBox(scene, material)
   gateway.group.position.set(-25, 0, -11)
   // By night the windows throw light on the ground. By day these lights are off and cost nothing.
-  const nightLights = [[-25, 6.4, -6, 130], ...ROWS.map((z) => [36.5, 5.6, z, 170]), [-64, 5.4, 0, 110]].map(([x, y, z, power]) => {
+  const nightLights = [[-25, 6.4, -6, 130], [36, 7, 0, 420], [-64, 5.4, 0, 110]].map(([x, y, z, power]) => {
     const light = new PointLight('#ffc27a', power, 34, 1.7)
     light.position.set(x, y, z)
     scene.add(light)
@@ -296,10 +298,10 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
 
   function setLines(lines) {
     lines.forEach(({ breaker, working }, i) => {
+      if (signals[i].state !== breaker) dirty = true
       signals[i].state = breaker
       terminals[i].wanted = working ? 1 : 0
     })
-    dirty = true
   }
 
   function paintLines(dt) {
@@ -307,9 +309,9 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
       t.power = MathUtils.damp(t.power, t.wanted, 4, dt)
       t.roof.color.copy(dead).lerp(t.color, 0.35 + 0.4 * t.power)
       t.lamps.emissiveIntensity = t.power * (1.2 + time.hall)
-      nightLights[i + 1].intensity = 170 * t.power
       t.inside.emissiveIntensity = t.power * time.hall * 0.4
     })
+    nightLights[1].intensity = 140 * terminals.reduce((sum, t) => sum + t.power, 0)
     signals.forEach(({ lights, state }) => {
       const lit = { open: 0, half_open: 1, closed: 2 }[state]
       lights.forEach(({ bulb, halo }, i) => {
@@ -323,28 +325,24 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
   let chapter = 0
   let seen = 0
   let opening = still ? 1 : 0
-  const pointer = { x: 0, y: 0, sx: 0, sy: 0 }
+  let flownSince = 0
   const from = new Vector3()
   const to = new Vector3()
   const other = new Vector3()
-  function aim(dt, now) {
+  function aim(dt) {
     const set = camera.aspect < 0.85 ? views.tall : views.wide
-    seen = still ? Math.round(chapter) : MathUtils.damp(seen, chapter, 5, dt)
+    seen = still ? chapter : MathUtils.damp(seen, chapter, 5, dt)
     const i = Math.min(set.length - 2, Math.floor(seen))
     const t = MathUtils.smoothstep(seen - i, 0, 1)
     from.fromArray(set[i][0]).lerp(other.fromArray(set[i + 1][0]), t)
     to.fromArray(set[i][1]).lerp(other.fromArray(set[i + 1][1]), t)
     if (camera.aspect >= 0.85 && camera.aspect < 1.75) from.sub(to).multiplyScalar(Math.min(1.7, 1.75 / camera.aspect)).add(to)
     if (!still) {
-      opening = Math.min(1, opening + dt / 3.4)
+      opening = flownSince ? Math.min(1, Math.max(0, performance.now() - flownSince) / 2600) : 0 // by the clock, so it is over in time on a slow computer too
       const rise = (1 - opening) ** 3
       from.x -= 34 * rise
       from.y -= from.y * 0.72 * rise
       from.z -= 38 * rise * (camera.aspect < 0.85 ? 0 : 1)
-      pointer.sx = MathUtils.damp(pointer.sx, pointer.x, 2.5, dt)
-      pointer.sy = MathUtils.damp(pointer.sy, pointer.y, 2.5, dt)
-      from.x += pointer.sx * 4 + Math.sin(now / 5200) * 0.8
-      from.y += pointer.sy * -2 + Math.sin(now / 6900) * 0.4
     }
     camera.position.copy(from)
     camera.lookAt(to)
@@ -353,16 +351,17 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
 
   // Where to put the labels, in CSS pixels.
   const anchor = new Vector3()
+  const size = { w: 0, h: 0 }
   function project(x, y, z) {
     anchor.set(x, y, z).project(camera)
-    return { x: ((anchor.x + 1) / 2) * canvas.clientWidth, y: ((1 - anchor.y) / 2) * canvas.clientHeight, visible: anchor.z < 1 }
+    return { x: ((anchor.x + 1) / 2) * size.w, y: ((1 - anchor.y) / 2) * size.h, visible: anchor.z < 1 }
   }
 
   let frame = 0
   let last = 0
   let dirty = true
   let sinceDeparture = 9
-  function advance(dt, now) {
+  function advance(dt) {
     sinceDeparture += dt
     const hurry = queue.length > 2
     // A train leaves when it can run through. It waits in the station, never on the open track.
@@ -387,37 +386,85 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
       p.sprite.position.set(point.x, 0.9, point.z)
     }
     paintLines(dt)
-    aim(dt, now)
+    aim(dt)
   }
   // A slow graphics chip gets fewer pixels, so that the trains keep running smoothly.
-  let [slow, counted] = [0, 0]
+  let [slow, crawling, counted] = [0, 0, 0]
   function ease(took) {
     counted += 1
-    if (took > 30) slow += 1
-    if (counted < 60) return
-    if (slow > 30 && sharpness > 0.85) {
-      sharpness = Math.max(0.85, sharpness - 0.25)
-      renderer.setPixelRatio(sharpness)
+    if (took > 26) slow += 1
+    if (took > 45) crawling += 1
+    if (counted < 24) return
+    if (slow > 12 && effort > 0.6) {
+      effort = Math.max(0.6, effort - 0.2)
       resize()
-    }
-    slow = counted = 0
+    } else if (crawling > 12) onSlow?.()
+    slow = crawling = counted = 0
   }
-  function draw(now) {
-    if (!document.hidden) ease(now - last)
-    const dt = Math.min(0.05, (now - last) / 1000)
-    last = now
-    if (!still || dirty) {
-      dirty = false
-      advance(still ? 10 : dt, now)
-      renderer.render(scene, camera)
-      onFrame?.(project)
+
+  // The part of the picture that the trains and lights cover, in CSS pixels: [left, top, right, bottom].
+  function covered() {
+    const area = [Infinity, Infinity, -Infinity, -Infinity]
+    const include = ({ x, z }, [left, right], high, [back, front]) => {
+      for (const dx of [left, right]) for (const y of [0, high]) for (const dz of [back, front]) {
+        const at = project(x + dx, y, z + dz)
+        area[0] = Math.min(area[0], at.x)
+        area[1] = Math.min(area[1], at.y)
+        area[2] = Math.max(area[2], at.x)
+        area[3] = Math.max(area[3], at.y)
+      }
     }
+    // a car, with its shadow, which falls to the left and to the back
+    for (const train of trains) for (const car of train.cars) if (car.visible) include(car.position, [-CAR / 2 - 11, CAR / 2 + 5], 7, [-8, 4])
+    for (const { sprite } of pulses) include(sprite.position, [-3, 3], 4, [-3, 3])
+    return area
+  }
+
+  function union(a, b) {
+    return [Math.max(0, Math.min(a[0], b[0]) - 12), Math.max(0, Math.min(a[1], b[1]) - 12), Math.min(size.w, Math.max(a[2], b[2]) + 12), Math.min(size.h, Math.max(a[3], b[3]) + 12)]
+  }
+
+  // Three speeds: nothing moves, so nothing is drawn. Trains move, so only the picture around them is drawn again.
+  // The camera moves or a light changes, so everything is drawn.
+  let turn = 0
+  let before = null // the area that the trains covered in the last picture
+  let drew = false
+  function draw(now) {
     frame = requestAnimationFrame(draw)
+    const dt = Math.min(0.05, (now - last) / 1000)
+    if (drew && !document.hidden) ease(now - last)
+    last = now
+    chapter = place()
+    const whole = dirty || seen !== chapter || (!still && opening < 1) || terminals.some((t) => Math.abs(t.power - t.wanted) > 0.01)
+    flownSince ||= now
+    drew = whole || trains.length + queue.length + pulses.length > 0
+    if (!drew) return
+    if (dirty || (trains.length && ++turn % 3 === 0)) renderer.shadowMap.needsUpdate = true
+    dirty = false
+    if (!still && Math.abs(seen - chapter) < 0.0005) seen = chapter
+    advance(still ? 10 : dt)
+    const around = covered()
+    if (!whole && before) {
+      const [left, top, right, bottom] = union(before, around)
+      before = around
+      if (right <= left || bottom <= top) return
+      renderer.setScissorTest(true)
+      renderer.setScissor(left, size.h - bottom, right - left, bottom - top)
+      renderer.render(scene, camera)
+      renderer.setScissorTest(false)
+      return
+    }
+    before = around
+    renderer.render(scene, camera)
+    onFrame?.(project)
   }
 
   function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
     if (!w || !h) return
+    Object.assign(size, { w, h })
+    sharpness = Math.min(window.devicePixelRatio, 1.5, Math.sqrt(MOST_PIXELS / (w * h))) * effort
+    renderer.setPixelRatio(sharpness)
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
@@ -436,12 +483,10 @@ export async function createYard(canvas, names, { onFrame, onArrive }) {
         if (queue.length > LONGEST_QUEUE) onArrive?.(queue.shift())
       }
     },
-    look(value) { chapter = value; dirty = true },
-    point(x, y) { Object.assign(pointer, { x, y }) },
     start() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(draw) } },
     stop() { cancelAnimationFrame(frame); frame = 0 },
     // Moves the scene by hand, for screenshots.
-    step(seconds) { for (let t = 0; t < seconds; t += 0.04) advance(0.04, t * 1000)
+    step(seconds) { for (let t = 0; t < seconds; t += 0.04) advance(0.04)
       renderer.render(scene, camera); onFrame?.(project) },
     dispose() {
       cancelAnimationFrame(frame)

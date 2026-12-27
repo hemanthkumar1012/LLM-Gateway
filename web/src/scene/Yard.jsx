@@ -5,7 +5,7 @@ import { createYard } from './yard'
 const aboveStations = [38, 9.6, -14]
 
 // names: what is written on the stations   lines: [{ breaker, working }]   runs: [{ number, attempts: [{ line, outcome }] }]
-export default function Yard({ names, lines, runs, chapter, resting, onArrive, onProblem, children }) {
+export default function Yard({ names, lines, runs, place, resting, onArrive, onProblem, children }) {
   const canvas = useRef(null)
   const signs = useRef(null)
   const yard = useRef(null)
@@ -20,12 +20,17 @@ export default function Yard({ names, lines, runs, chapter, resting, onArrive, o
     const [view, labels] = [canvas.current, signs.current] // the last frame can come after React has emptied the refs
     let gone = false
     let close = () => {}
+    let [width, labelsWidth, at] = [0, 0, '']
+    const measure = () => { [width, labelsWidth] = [view.clientWidth, labels.offsetWidth] }
     createYard(view, names, {
+      place: () => place.current,
+      onSlow: () => { document.documentElement.dataset.calm = '' }, // glass without blur, see glass.css
       onArrive: (run) => arrived.current(run),
       onFrame: (project) => {
         const { x, y } = project(...aboveStations)
-        const room = view.clientWidth - labels.offsetWidth - 24
-        labels.style.translate = `${Math.min(room, x - labels.offsetWidth / 3)}px calc(${y}px - 100%)`
+        if (!labelsWidth) measure()
+        const next = `${Math.round(Math.min(width - labelsWidth - 24, x - labelsWidth / 3))}px calc(${Math.round(y)}px - 100%)`
+        if (next !== at) labels.style.translate = at = next
       },
     }).then((scene) => {
       if (gone) return scene.dispose()
@@ -42,14 +47,11 @@ export default function Yard({ names, lines, runs, chapter, resting, onArrive, o
       theme()
       const themes = new MutationObserver(theme)
       themes.observe(document.documentElement, { attributeFilter: ['data-theme'] })
-      const sizes = new ResizeObserver(() => { scene.resize(); wake.current() })
+      const sizes = new ResizeObserver(() => { measure(); scene.resize(); wake.current() })
       sizes.observe(view)
       const sight = new IntersectionObserver(([entry]) => { inSight = entry.isIntersecting; wake.current() })
       sight.observe(view)
-      const move = (e) => scene.point((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1)
-      if (matchMedia('(hover: hover)').matches) window.addEventListener('pointermove', move)
       close = () => {
-        window.removeEventListener('pointermove', move)
         clearTimeout(sleep)
         wake.current = () => {}
         for (const watcher of [themes, sizes, sight]) watcher.disconnect()
@@ -68,7 +70,6 @@ export default function Yard({ names, lines, runs, chapter, resting, onArrive, o
   }, [])
 
   useEffect(() => yard.current?.setLines(lines), [lines, ready])
-  useEffect(() => yard.current?.look(chapter), [chapter, ready])
   useEffect(() => { rests.current = resting; wake.current() }, [resting, ready])
   useEffect(() => {
     if (!yard.current) return

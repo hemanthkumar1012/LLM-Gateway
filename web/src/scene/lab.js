@@ -42,7 +42,7 @@ function label(text, small) {
 
 export function createLab(canvas) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.6, Math.sqrt(1.7e6 / (window.innerWidth * window.innerHeight))))
   renderer.toneMapping = ACESFilmicToneMapping
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = VSMShadowMap
