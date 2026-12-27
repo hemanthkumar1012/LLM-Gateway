@@ -58,9 +58,10 @@ function useTheme() {
 function Header() {
   const [theme, toggle] = useTheme()
   const { workspace, leave, hint } = useSession()
+  const { pathname } = useLocation()
   const other = theme === 'dark' ? 'Light mode' : 'Dark mode'
   return (
-    <header className="top">
+    <header className={pathname.startsWith('/console') ? 'top at-console' : 'top'}>
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
         {pages.slice(1, 6).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}

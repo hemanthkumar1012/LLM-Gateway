@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-router'
 import { useSession } from '../session'
 import { post } from './api'
 import Avatar from './Avatar'
@@ -18,6 +18,20 @@ export default function Console() {
   const { workspace, setWorkspace, guest, waking, note } = useSession()
   const [error, setError] = useState('')
   const opening = useRef(false)
+  const rail = useRef(null)
+  const { pathname } = useLocation()
+  const ready = Boolean(workspace)
+
+  // The menu scrolls on its own, so bring the open page into view.
+  useEffect(() => {
+    const here = rail.current?.querySelector('.active')
+    if (!here) return
+    const [menu, item] = [rail.current.getBoundingClientRect(), here.getBoundingClientRect()]
+    if (item.bottom > menu.bottom) rail.current.scrollTop += item.bottom - menu.bottom + 40
+    if (item.top < menu.top) rail.current.scrollTop -= menu.top - item.top + 40
+    if (item.right > menu.right) rail.current.scrollLeft += item.right - menu.right + 40
+    if (item.left < menu.left) rail.current.scrollLeft -= menu.left - item.left + 40
+  }, [pathname, ready])
 
   // A guest gets a workspace on the first visit to the console, not earlier.
   useEffect(() => {
@@ -32,7 +46,7 @@ export default function Console() {
 
   return (
     <div className="console">
-      <nav className="rail" aria-label="Console">
+      <nav className="rail" ref={rail} aria-label="Console">
         {workspace.workspaces.length > 1
           ? (
             <select aria-label="Workspace" value={workspace.id} onChange={(e) => post('/switch', { id: e.target.value }).then(setWorkspace)}>
