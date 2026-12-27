@@ -3,6 +3,7 @@ import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-
 import Account from './console/Account'
 import Activity from './console/Activity'
 import Alerts from './console/Alerts'
+import AccountMenu from './components/AccountMenu'
 import Palette from './components/Palette'
 import Console from './console/Console'
 import Design from './console/Design'
@@ -19,7 +20,6 @@ import RoutesPage from './console/Routes'
 import Settings from './console/Settings'
 import Team from './console/Team'
 import { GatewayProvider } from './gateway'
-import Avatar from './console/Avatar'
 import { Door, SessionProvider, useSession } from './session'
 import Agent from './pages/Agent'
 import Architecture from './pages/Architecture'
@@ -57,7 +57,6 @@ function useTheme() {
 function Header() {
   const [theme, toggle] = useTheme()
   const { workspace, leave, hint } = useSession()
-  const person = workspace?.email && (workspace.person.name || workspace.email)
   return (
     <header className="top">
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
@@ -67,8 +66,8 @@ function Header() {
       <Link className="button primary" to="/console"><span>Open </span>console</Link>
       <Palette pages={pages} actions={[[theme === 'dark' ? 'Light mode' : 'Dark mode', toggle]]} />
       <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light' : 'Dark'}<span> mode</span></button>
-      {person
-        ? <Link className="my-account" to="/console/account" title={`Account of ${person}`} aria-label="Account"><Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={person} /></Link>
+      {workspace?.email
+        ? <AccountMenu />
         : hint && workspace === undefined
           ? <span className="my-account" aria-hidden="true"><span className="avatar empty" /></span>
           : <button className="theme" onClick={leave}>Sign in</button>}

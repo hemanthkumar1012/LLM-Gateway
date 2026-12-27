@@ -841,9 +841,22 @@ details[open] > summary::after { margin: 5px 6px 0 0; rotate: 225deg; }
 @keyframes appear { from { opacity: 0; } }
 
 /* account */
-.my-account { flex: none; line-height: 0; border-radius: 50%; }
+.my-account { flex: none; padding: 0; border: 0; background: none; line-height: 0; border-radius: 50%; }
 .my-account .avatar { width: 38px; height: 38px; line-height: 1; }
-.my-account:hover .avatar { outline: 2px solid var(--muted); outline-offset: 2px; }
+.my-account:hover .avatar, .my-account[aria-expanded='true'] .avatar { outline: 2px solid var(--muted); outline-offset: 2px; }
+.account-menu { position: relative; flex: none; line-height: 0; }
+.account-box { position: absolute; top: calc(100% + 14px); right: 0; width: min(290px, calc(100vw - 24px)); padding: 6px; border: 1px solid var(--edge); border-radius: 12px; background: var(--white); box-shadow: 0 12px 32px rgb(0 0 0 / 0.18); line-height: 1.4; animation: open-down 0.14s ease-out; }
+.account-who { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; padding: 10px 10px 14px; border-bottom: 1px solid var(--rule); }
+.account-who p { display: grid; flex: 1; min-width: 0; }
+.account-who b, .account-who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-who small { color: var(--muted); font-size: 0.85rem; }
+.account-box ul { padding-bottom: 6px; border-bottom: 1px solid var(--rule); list-style: none; }
+.account-box li a, .account-out { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 10px 8px; border: 0; border-radius: 8px; background: none; color: var(--ink); font-size: 0.98rem; font-weight: 600; text-align: left; }
+.account-box li a:hover { background: var(--hover); }
+.account-box svg { flex: none; width: 18px; height: 18px; margin-top: -2px; color: var(--muted); }
+.account-out { margin-top: 6px; }
+.account-error { padding: 4px 10px 8px; color: var(--bad-text); font-size: 0.88rem; }
+@keyframes open-down { from { opacity: 0; translate: 0 -6px; } }
 .top a { text-decoration: none; }
 .avatar { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; overflow: hidden; border: 1px solid var(--edge); border-radius: 50%; background: var(--action); color: var(--on-action); font-weight: 700; font-size: 0.95rem; }
 .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -935,6 +948,8 @@ footer a { color: var(--ink); font-weight: 700; }
   .drill dl > div { grid-template-columns: minmax(0, 1fr); }
   .verdicts td:nth-child(2) { white-space: normal; }
   .top { flex-wrap: wrap; gap: 6px 10px; }
+  .account-menu { position: static; } /* the box hangs from the whole bar, so it always fits */
+  .account-box { top: calc(100% + 6px); right: 12px; }
   .name { gap: 7px; font-size: 1rem; }
   .top nav { order: 3; width: 100%; margin: 0; }
   .theme { margin-left: auto; }
@@ -1078,3 +1093,4 @@ body:has(.auth) .top, body:has(.auth) footer { display: none; }
   .auth-foot { width: fit-content; margin-inline: auto; margin-bottom: 4px; padding: 10px 20px; border-radius: 99px; background: color-mix(in srgb, var(--white) 97%, transparent); box-shadow: 0 6px 20px -8px rgb(0 0 0 / 0.3); }
   .auth-box { margin-bottom: 28px; }
 }
+@media (max-width: 350px) { .top .name { gap: 0; font-size: 0; } } /* only the sign, so that the bar stays on one line */
