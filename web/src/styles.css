@@ -85,7 +85,7 @@ textarea { display: block; width: 100%; min-height: 92px; padding: 10px 12px; re
 .small { font-size: 0.9rem; }
 
 /* header */
-.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px var(--gutter); background: var(--panel); border-bottom: 1px solid var(--panel-edge); }
+.top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px clamp(18px, 2vw, 24px); background: var(--panel); border-bottom: 1px solid var(--panel-edge); }
 .name { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.3rem; color: var(--ink); text-decoration: none; white-space: nowrap; }
 nav { display: flex; gap: clamp(14px, 2.4vw, 30px); overflow-x: auto; }
 nav a { color: var(--ink); text-decoration: none; font-weight: 600; white-space: nowrap; padding: 4px 0; }
@@ -97,7 +97,11 @@ nav .active { box-shadow: inset 0 -2px var(--ink); }
 .theme-switch svg { grid-area: 1 / 1; width: 19px; height: 19px; transition: rotate 0.55s cubic-bezier(0.3, 0, 0.2, 1), scale 0.55s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.3s; }
 :root:not([data-theme='dark']) .sun { rotate: -270deg; scale: 0.3; opacity: 0; }
 :root[data-theme='dark'] .moon { rotate: 270deg; scale: 0.3; opacity: 0; }
-.top nav { margin-left: auto; scrollbar-width: none; }
+.top nav { margin-inline: auto; scrollbar-width: none; } /* in the middle of the free space */
+@media (min-width: 701px) {
+  .top { min-height: 71px; }
+  .top > .button, .top > .theme { padding-block: 2px 0; font-size: 0.95rem; line-height: 34px; }
+}
 .top .button { white-space: nowrap; }
 
 /* start page */
