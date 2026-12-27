@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import catalog, db, secrets
+from . import catalog, db, profile, secrets
 from .common import COOKIE, Email, Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, sign_in, slow_down, tell
 
 INVITE_S = 7 * 86400
@@ -49,7 +49,8 @@ async def workspaces_of(service, person_id):
 
 async def describe(service, workspace):
     person = workspace["person_id"]
-    return {"id": workspace["id"], "name": workspace["name"], "keep_text": workspace["keep_text"], "role": workspace["role"],
+    known = await profile.look_up(service, person) if person else {"name": "", "photo": None}
+    return {"id": workspace["id"], "person": {"name": known["name"], "photo": known["photo"]}, "name": workspace["name"], "keep_text": workspace["keep_text"], "role": workspace["role"],
             "email": workspace["who"] if person else None, "temporary": service.temporary,
             "google": bool(person and await service.one(select(db.google_accounts.c.id).where(db.google_accounts.c.person_id == person))),
             "workspaces": await workspaces_of(service, person) if person else []}
@@ -194,12 +195,14 @@ async def delete_workspace(workspace: Workspace, response: Response, service: Se
 # ---- members
 @router.get("/members")
 async def list_members(workspace: Workspace, service: Service):
-    m, p, i = db.members.c, db.people.c, db.invites.c
-    people = await service.rows(select(m.id, m.role, m.created_at, p.email, (p.id == workspace["person_id"]).label("you"))
-                                .select_from(db.members.join(db.people, p.id == m.person_id))
+    m, p, i, about = db.members.c, db.people.c, db.invites.c, db.profiles.c
+    people = await service.rows(select(m.id, m.role, m.created_at, p.email, (p.id == workspace["person_id"]).label("you"), about.details, about.photo_at.label("photo"))
+                                .select_from(db.members.join(db.people, p.id == m.person_id).outerjoin(db.profiles, about.person_id == p.id))
                                 .where(m.workspace_id == workspace["id"]).order_by(m.created_at))
     invites = await service.rows(select(i.id, i.role, i.expires_at).where(
         mine(db.invites, workspace) & i.used_at.is_(None) & (i.expires_at > db.now())).order_by(i.created_at.desc()))
+    for row in people:
+        row["details"] = profile.Profile(**(row["details"] or {})).model_dump()
     return {"members": people, "invites": invites if workspace["role"] == "owner" else []}
 
 

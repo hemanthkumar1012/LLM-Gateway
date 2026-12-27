@@ -111,7 +111,7 @@ async def test_a_new_person_gets_an_account_and_comes_back_to_it(browser):
 
 async def test_what_google_is_asked(browser):
     ask = await browser().start()
-    assert ask["scope"] == "openid email" and ask["redirect_uri"] == HOME + "/api/google/callback" and ask["code_challenge_method"] == "S256"
+    assert ask["scope"] == "openid email profile" and ask["redirect_uri"] == HOME + "/api/google/callback" and ask["code_challenge_method"] == "S256"
     assert ask["response_type"] == "code" and "shh" not in str(ask)
 
 
@@ -131,7 +131,7 @@ async def test_a_password_account_is_never_joined_by_its_address(browser):
     assert await victim.google(mail("victim")) == "/console#google=password"
     await victim("GET", "/me", expect=401)
     # The person who knows the password can connect Google, and then both ways lead to the same account.
-    assert await thief.google(mail("victim"), "keep") == "/console/settings#google=connected"
+    assert await thief.google(mail("victim"), "keep") == "/console/account#google=connected"
     assert await victim.google(mail("victim")) == "/console"
     assert (await victim("GET", "/me"))["id"] == (await thief("GET", "/me"))["id"]
 
@@ -141,9 +141,9 @@ async def test_one_google_account_for_one_person(browser):
     assert await a.google(mail("first")) == "/console"
     await b("POST", "/guest")
     await b("POST", "/account", {"email": mail("second"), "password": "correct horse"})
-    assert await b.google(mail("first"), "keep") == "/console/settings#google=taken"
-    assert await b.google(mail("third"), "keep") == "/console/settings#google=connected"
-    assert await b.google(mail("fourth"), "keep") == "/console/settings#google=other"
+    assert await b.google(mail("first"), "keep") == "/console/account#google=taken"
+    assert await b.google(mail("third"), "keep") == "/console/account#google=connected"
+    assert await b.google(mail("fourth"), "keep") == "/console/account#google=other"
 
 
 async def test_joining_with_an_invitation(browser):
@@ -246,3 +246,13 @@ async def test_a_guest_has_no_account_to_delete(browser):
     a = browser()
     await a("POST", "/guest")
     await a("DELETE", "/account", expect=409)
+
+
+async def test_google_fills_in_the_name_only_once(browser):
+    a = browser()
+    await a.google(mail("named"), name="  Asha Rao ", picture="http://127.0.0.1/photo")
+    me = await a("GET", "/account")
+    assert me["name"] == "Asha Rao" and me["photo"] is None
+    await a("PUT", "/account/profile", {"name": ""})
+    await a.google(mail("named"), name="Asha Rao")
+    assert (await a("GET", "/account"))["name"] == ""  # what the person removed stays away

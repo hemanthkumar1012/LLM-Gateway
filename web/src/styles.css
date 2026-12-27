@@ -503,9 +503,9 @@ dialog::backdrop { background: rgb(0 0 0 / 0.55); }
 .lane em { position: absolute; padding-left: 8px; font-style: normal; font-size: 0.88rem; line-height: 25px; color: var(--muted); }
 .scale > div { display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--muted); }
 .facts-list { margin: 0; }
-.facts-list div { display: grid; grid-template-columns: 190px 1fr; padding: 8px 0 6px; border-bottom: 1px solid var(--rule); }
+.facts-list div { display: grid; grid-template-columns: minmax(120px, 190px) minmax(0, 1fr); padding: 8px 0 6px; border-bottom: 1px solid var(--rule); }
 .facts-list dt { color: var(--muted); }
-.facts-list dd { margin: 0; }
+.facts-list dd { margin: 0; overflow-wrap: anywhere; }
 .kept { margin-top: 6px; padding: 14px 18px; background: var(--page); white-space: pre-line; overflow-wrap: anywhere; }
 .rail select { width: calc(100% - 16px); margin-bottom: 14px; font-weight: 700; }
 .empty { padding: 26px 0; color: var(--muted); }
@@ -744,6 +744,37 @@ summary { cursor: pointer; font-weight: 600; }
 .settings-list form { justify-items: stretch; }
 .settings-list button { justify-self: start; margin-top: 10px; }
 .danger { border-color: var(--red); color: var(--bad-text); }
+
+/* account */
+.avatar { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; overflow: hidden; border: 2px solid var(--ink); border-radius: 50%; background: var(--action); color: var(--on-action); font-weight: 700; font-size: 0.95rem; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.avatar.large-avatar { width: 148px; height: 148px; border-width: 5px; font: 600 3rem var(--serif); }
+.rail .me { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 0 12px 0 0; }
+.rail .me::before, .rail .me::after { display: none; }
+.rail .me b { min-width: 0; font-weight: 600; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+.rail .avatar { display: inline-grid; padding: 0; color: var(--on-action); font-size: 0.95rem; }
+.account { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 32px clamp(28px, 4vw, 60px); align-items: start; }
+.card { display: grid; justify-items: start; gap: 12px; padding: 26px 24px; background: var(--panel); overflow-wrap: anywhere; }
+.card h2 { margin: 6px 0 0; font-size: 1.75rem; }
+.photo-actions { display: flex; align-items: center; gap: 14px; }
+.words { padding-top: 12px; border-top: 1px solid var(--panel-edge); white-space: pre-line; }
+.contact { width: 100%; }
+.contact dl { display: grid; gap: 6px; margin: 8px 0 0; }
+.contact dl > div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; font-size: 0.95rem; }
+.contact dt { color: var(--muted); }
+.contact dd { margin: 0; overflow-wrap: anywhere; }
+.account form { display: grid; justify-items: stretch; gap: 12px; max-width: 640px; }
+.account form h2 { margin: 0; }
+.account form div h2, .account form .two + h2, .account form div + h2 { margin-top: 16px; }
+.account .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.account form label { display: block; margin-bottom: 4px; }
+.account form input { width: 100%; }
+.account .actions span { align-self: center; margin: 0; }
+.sign-out { margin-top: 20px; }
+.member { display: flex; gap: 14px; align-items: flex-start; }
+.member strong { display: block; }
+.member .contact dl { gap: 0; }
+td select { min-width: 104px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .invite { display: grid; justify-items: start; gap: 14px; margin: 0 calc(var(--gutter) * -1); padding: 52px var(--gutter); background: var(--white); }
 .invite p { max-width: 62ch; }
@@ -892,4 +923,16 @@ footer a { color: var(--ink); font-weight: 700; }
   .name img { width: 26px; height: 26px; }
   .top .button { padding-inline: 9px; font-size: 0.86rem; }
   .theme { padding-inline: 9px; font-size: 0.86rem; }
+}
+@media (max-width: 860px) {
+  .account { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .account .two { grid-template-columns: minmax(0, 1fr); }
+  .rail .me { margin: 0; padding: 0; }
+  .rail .me b { display: none; }
+  .rail .avatar { width: 34px; height: 34px; }
+  .member { gap: 10px; }
+  .member .contact dl > div { grid-template-columns: 62px minmax(0, 1fr); }
+  .facts-list div { grid-template-columns: 124px minmax(0, 1fr); }
 }

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { post, put, remove } from './api'
+import Avatar from './Avatar'
+import Contact from './Contact'
 import { useWorkspace } from './Console'
 import useData from './useData'
 
@@ -50,7 +52,16 @@ export default function Team() {
             <tbody>
               {data.members.map((m) => (
                 <tr key={m.id}>
-                  <td>{m.email}{m.you && ' (you)'}</td>
+                  <td>
+                    <div className="member">
+                      <Avatar src={m.photo && `/api/members/${m.id}/photo?${m.photo}`} name={m.details.name || m.email} />
+                      <div>
+                        {m.details.name && <strong>{m.details.name}</strong>}
+                        <span>{m.email}{m.you && ' (you)'}</span>
+                        <Contact details={m.details} />
+                      </div>
+                    </div>
+                  </td>
                   <td>
                     {isOwner
                       ? <select aria-label={`Role of ${m.email}`} value={m.role} onChange={(e) => act(() => put(`/members/${m.id}`, { role: e.target.value }))}>{roles.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>

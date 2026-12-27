@@ -31,6 +31,7 @@ Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with o
 - **Reliability.** Set a target such as 99% within 3 seconds. See how much error budget is left, how fast it is used and which line used it. Trials are refused when it is gone.
 - **AI engineer.** When a line closes, it reads the log, tests every line, names the cause and suggests one change. You approve. It checks the result, and takes the change back if it did not help.
 - **Replays.** Ask a new model the questions of the past, and compare the answers side by side before any user sees them.
+- **Account.** A photo, a name, contact details and links that only the members of your workspaces can see.
 - **Team, alerts and activity.** Owners, editors and viewers, invitation links, messages to Slack, Discord or Google Chat, a log of who changed what, and the request log as CSV.
 - **Trials.** Give a new model a small share of the traffic. It is taken off by itself if it is clearly worse.
 
@@ -185,7 +186,7 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 
 **Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
 
-**Sign in with Google.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL`, and the console shows "Continue with Google" for signing in, keeping a guest workspace and accepting an invitation. It uses the authorization code flow with PKCE, a state that works once and only in the browser that started, and a nonce. Only the e-mail address and Google's account number are read, and no Google token is stored. A password account is never joined to Google by its address alone, because password accounts do not prove that the address is theirs: whoever registered it first could otherwise share the account. Its owner signs in with the password once and presses "Connect Google".
+**Sign in with Google.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL`, and the console shows "Continue with Google" for signing in, keeping a guest workspace and accepting an invitation. It uses the authorization code flow with PKCE, a state that works once and only in the browser that started, and a nonce. The e-mail address and Google's account number are read. The name and the photo are copied once to fill in the account page. No Google token is stored. A password account is never joined to Google by its address alone, because password accounts do not prove that the address is theirs: whoever registered it first could otherwise share the account. Its owner signs in with the password once and presses "Connect Google".
 
 **Keeping workspaces.** Set `WORKSPACES=true` to turn on the console. Data goes to Postgres if `DATABASE_URL` is set (tables live in their own schema, `llm_gateway`), otherwise to a local SQLite file. Set `MASTER_KEY` to a long random text and keep it outside the database: it encrypts the provider keys, and saved keys cannot be opened without it.
 
@@ -298,6 +299,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |
 | `workspaces/google.py` | Sign in with Google |
+| `workspaces/profile.py` | The account page: photo, name and contact details |
 | `gateway/idempotency.py` | One answer and one bill for a repeated request |
 | `gateway/predictor.py` | The trained router: shadow, canary, drift |
 | `gateway/local.py` | Watches the queue of your own vLLM servers |

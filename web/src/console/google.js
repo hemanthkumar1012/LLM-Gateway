@@ -8,7 +8,7 @@ const words = {
   expired: ['problem', 'That took too long, or it was started in another tab. Try again.'],
   failed: ['problem', 'Google did not confirm the sign-in. Try again.'],
   unconfirmed: ['problem', 'Google has not confirmed the e-mail address of this account yet. Confirm it there first.'],
-  password: ['problem', 'This address already has an account with a password. Sign in with the password, then connect Google in Settings.'],
+  password: ['problem', 'This address already has an account with a password. Sign in with the password, then connect Google on the Account page.'],
   taken: ['problem', 'This Google account belongs to another account here.'],
   other: ['problem', 'Another Google account is already connected to this account.'],
   invitation: ['problem', 'This invitation was already used or is too old. Ask for a new one.'],

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { post, put, remove } from './api'
 import { useWorkspace } from './Console'
 import { goToGoogle, useGoogle } from './google'
@@ -52,11 +52,7 @@ export default function Settings() {
           ? (
             <div>
               <h2>Account</h2>
-              <p>You are signed in as {workspace.email}.</p>
-              {workspace.google && <p>Google is connected.</p>}
-              {google && !workspace.google && <button onClick={() => act(() => goToGoogle('keep'), '')}>Connect Google</button>}
-              <button onClick={() => leave('/logout', post)}>Sign out</button>
-              <button className="danger" onClick={() => leave('/account', remove, 'Delete your account, and every workspace that only you are in? This cannot be undone.')}>Delete account</button>
+              <p>Your photo, contact details and sign-in are on the <Link to="/console/account">Account page</Link>.</p>
             </div>
           )
           : (

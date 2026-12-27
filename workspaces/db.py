@@ -5,7 +5,7 @@ import random
 import time
 import uuid
 
-from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, MetaData, String, Table, Text, event, text
+from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, LargeBinary, MetaData, String, Table, Text, event, text
 from sqlalchemy import inspect as look_at
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
@@ -45,6 +45,13 @@ people = table(
     "people",
     Column("email", String(200), nullable=False, unique=True),
     Column("password", String(200), nullable=False))
+
+profiles = table(  # what people say about themselves; nobody has to
+    "profiles",
+    Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, unique=True),
+    Column("details", JSON, nullable=False),  # see profile.py
+    Column("photo", LargeBinary),
+    Column("photo_at", BigInteger))  # part of the photo's address, so that a new photo is not taken from a cache
 
 google_accounts = table(
     "google_accounts",

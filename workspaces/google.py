@@ -1,7 +1,7 @@
 """Sign in with Google (OpenID Connect, authorization code with PKCE).
 
-It is off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set. Only the account number, the e-mail
-address and "is it confirmed" are read. No Google token is stored.
+It is off until GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set. The account number, the e-mail address
+and "is it confirmed" are read, and once also the name and the photo. No Google token is stored.
 """
 import base64
 import binascii
@@ -12,7 +12,7 @@ import logging
 import os
 import time
 from typing import Literal
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, Request, Response
@@ -21,7 +21,7 @@ from pydantic import Field
 from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import db, secrets
+from . import db, profile, secrets
 from .common import COOKIE, Form, Problem, Service, current, same_site, sign_in, slow_down
 from .people import accept, create_workspace, open_invite, workspaces_of
 
@@ -69,6 +69,7 @@ async def start(body: Start, request: Request, response: Response, service: Serv
     trip = {"purpose": body.purpose, "home": home, "verifier": secrets.token(), "nonce": secrets.token()}
     if body.purpose == "keep":
         workspace = await current(request, service)
+        trip["place"] = "/console/account" if workspace["person_id"] else "/console/settings"
         trip |= {"workspace": workspace["id"], "session": secrets.fingerprint(request.cookies[COOKIE])}
     if body.purpose == "join":
         await open_invite(service, secrets.fingerprint(body.invitation))
@@ -79,7 +80,7 @@ async def start(body: Start, request: Request, response: Response, service: Serv
     response.set_cookie(TRIP, browser, max_age=TRIP_S, httponly=True, secure=home.startswith("https:"), samesite="lax", path="/api/google")
     challenge = base64.urlsafe_b64encode(hashlib.sha256(trip["verifier"].encode()).digest()).rstrip(b"=").decode()
     return {"url": AUTH_URL + "?" + urlencode({
-        "client_id": client()[0], "redirect_uri": home + "/api/google/callback", "response_type": "code", "scope": "openid email",
+        "client_id": client()[0], "redirect_uri": home + "/api/google/callback", "response_type": "code", "scope": "openid email profile",
         "state": state, "nonce": trip["nonce"], "code_challenge": challenge, "code_challenge_method": "S256", "prompt": "select_account"})}
 
 
@@ -89,7 +90,7 @@ async def callback(request: Request, service: Service, state: str = "", code: st
     trip = json.loads(raw) if raw else None
     if not trip or not hmac.compare_digest(trip["browser"], secrets.fingerprint(request.cookies.get(TRIP, ""))):
         return go_home(addresses()[0] if addresses() else "", "/console", "expired")
-    place = "/console/settings" if trip["purpose"] == "keep" else "/console"
+    place = trip.get("place", "/console")
     try:
         if error or not code:
             raise Refused("cancelled")
@@ -130,7 +131,33 @@ async def ask_google(service, trip, code):
         raise Refused("failed")
     if claims.get("email_verified") is not True:
         raise Refused("unconfirmed")
-    return {"subject": subject, "email": email}
+    return {"subject": subject, "email": email, "name": str(claims.get("name") or ""), "picture": str(claims.get("picture") or "")}
+
+
+async def fetch_photo(client_, address):
+    """Only from Google's own photo server, and only if it is a small photo."""
+    parts = urlsplit(address)
+    if parts.scheme != "https" or not (parts.hostname or "").endswith(".googleusercontent.com"):
+        return None
+    try:
+        r = await client_.get(address, timeout=4, follow_redirects=False)
+    except (httpx.HTTPError, httpx.InvalidURL):
+        return None
+    good = r.status_code == 200 and len(r.content) <= profile.PHOTO_BYTES and profile.kind_of(r.content)
+    return r.content if good else None
+
+
+async def introduce(service, person, google):
+    """Fills in the name and the photo once. Later the account page decides, also if somebody removed them there."""
+    p = db.profiles.c
+    if await service.one(select(p.id).where(p.person_id == person["id"])):
+        return
+    photo = await fetch_photo(service.client, google["picture"])
+    details = profile.Profile(name=google["name"].strip()[:60]).model_dump()
+    try:
+        await service.write(insert(db.profiles).values(person_id=person["id"], details=details, photo=photo, photo_at=db.now() if photo else None))
+    except IntegrityError:  # two tabs at the same moment
+        pass
 
 
 async def owner_of(service, google):
@@ -159,6 +186,7 @@ async def person_for(service, google):
 
 async def enter(request, response, service, trip, google):
     person = await person_for(service, google)
+    await introduce(service, person, google)
     known = await workspaces_of(service, person["id"])
     id_ = known[0]["id"] if known else await create_workspace(service, person_id=person["id"])
     await sign_in(request, response, service, id_, person["id"])
@@ -168,6 +196,7 @@ async def join(request, response, service, trip, google):
     try:
         invitation = await open_invite(service, trip["invitation"])
         person = await person_for(service, google)
+        await introduce(service, person, google)
         await accept(service, invitation, person)
     except Problem:
         raise Refused("invitation") from None
@@ -190,8 +219,10 @@ async def keep(request, response, service, trip, google):
                 await service.write(insert(db.google_accounts).values(person_id=session["person_id"], subject=google["subject"]))
             except IntegrityError:  # another Google account is connected already
                 raise Refused("other") from None
+        await introduce(service, {"id": session["person_id"]}, google)
         return
     person = await person_for(service, google)
+    await introduce(service, person, google)
     try:
         await service.write(
             insert(db.members).values(workspace_id=trip["workspace"], person_id=person["id"], role="owner"),

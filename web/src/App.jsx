@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
+import Account from './console/Account'
 import Activity from './console/Activity'
 import Alerts from './console/Alerts'
 import Palette from './components/Palette'
@@ -104,6 +105,7 @@ export default function App() {
               <Route path="alerts" element={<Alerts />} />
               <Route path="team" element={<Team />} />
               <Route path="activity" element={<Activity />} />
+              <Route path="account" element={<Account />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<section className="how"><h1>This page does not exist</h1><p><Link to="/">Go to the start page</Link></p></section>} />

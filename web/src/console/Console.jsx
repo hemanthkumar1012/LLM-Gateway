@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
 import { get, post } from './api'
+import Avatar from './Avatar'
 import Entrance from './Entrance'
 import { readGoogleNote } from './google'
 
@@ -8,7 +9,7 @@ export const groups = [
   ['Watch', [['/console', 'Overview'], ['/console/reliability', 'Reliability'], ['/console/requests', 'Requests'], ['/console/alerts', 'Alerts']]],
   ['Improve', [['/console/design', 'Design studio'], ['/console/engineer', 'AI engineer'], ['/console/replays', 'Replays'], ['/console/playground', 'Playground']]],
   ['Set up', [['/console/routes', 'Routes'], ['/console/providers', 'Providers'], ['/console/keys', 'Keys']]],
-  ['Workspace', [['/console/team', 'Team'], ['/console/activity', 'Activity'], ['/console/settings', 'Settings']]],
+  ['Workspace', [['/console/team', 'Team'], ['/console/activity', 'Activity'], ['/console/account', 'Account'], ['/console/settings', 'Settings']]],
 ]
 
 export const useWorkspace = () => useOutletContext()
@@ -55,6 +56,12 @@ export default function Console() {
             </select>
           )
           : <strong>{workspace.name}</strong>}
+        {workspace.email && (
+          <Link className="me" to="/console/account">
+            <Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={workspace.person.name || workspace.email} />
+            <b>{workspace.person.name || workspace.email}</b>
+          </Link>
+        )}
         {groups.map(([name, places]) => (
           <div key={name} role="group" aria-label={name}>
             <span>{name}</span>
