@@ -343,19 +343,7 @@ input:not([type='checkbox']) { width: 100%; padding: 8px 10px 6px; font: inherit
 .answer .text { white-space: pre-line; }
 
 /* console */
-.picture { grid-column: 1 / -1; margin-right: calc(var(--gutter) * -1); }
-
 .page { padding: clamp(40px, 6vw, 76px) var(--gutter); min-height: 60vh; }
-.entrance { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 40px clamp(40px, 8vw, 120px); align-items: start; background: var(--panel); min-height: calc(100vh - 160px); }
-.entrance h1 { font-size: clamp(2.4rem, 5.6vw, 4.2rem); }
-.entrance > div:first-child { display: grid; gap: 20px; justify-items: start; }
-.entrance > div:first-child p { max-width: 54ch; }
-.entrance form { padding: 28px; background: var(--white); justify-items: stretch; }
-.entrance form > .primary { margin-top: 10px; }
-.tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; border-bottom: 1.5px solid var(--rule); }
-.tabs button { padding: 6px 4px 8px; border: 0; border-radius: 0; background: none; color: var(--muted); font: 600 1.25rem var(--serif); font-variation-settings: 'opsz' 11; white-space: nowrap; }
-.tabs button:hover:not(:disabled) { background: none; color: var(--ink); }
-.tabs button[aria-pressed='true'] { color: var(--ink); box-shadow: 0 1.5px var(--ink), inset 0 -2.5px var(--ink); }
 .large { padding: 14px 26px 11px; font-size: 1.15rem; }
 .console { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: calc(100vh - 140px); background: var(--white); }
 .rail { display: flex; flex-direction: column; gap: 0; padding: 30px 0 30px var(--gutter); background: var(--panel); overflow: visible; }
@@ -828,7 +816,7 @@ footer a { color: var(--ink); font-weight: 700; }
   .builder { grid-template-columns: 130px minmax(0, 1fr); padding-left: 8px; }
 }
 @media (max-width: 860px) {
-  .why > div, .drill-body, .plug, .measured dl, .goals, .studio, .budget, .plan-body, .books, .arch-proof, .capacity, .case, .intro, .desk, .agent-intro, .agent-desk, .charts, .split, .entrance, .more, .results article, .decisions, .use { grid-template-columns: minmax(0, 1fr); }
+  .why > div, .drill-body, .plug, .measured dl, .goals, .studio, .budget, .plan-body, .books, .arch-proof, .capacity, .case, .intro, .desk, .agent-intro, .agent-desk, .charts, .split, .more, .results article, .decisions, .use { grid-template-columns: minmax(0, 1fr); }
   .intro h1 { grid-row: auto; }
   .books dl { grid-column: 1; grid-row: auto; }
   .agent-desk aside { border-left: 0; border-top: 1px solid var(--rule); }
@@ -941,3 +929,38 @@ footer a { color: var(--ink); font-weight: 700; }
   .member .contact dl > div { grid-template-columns: 62px minmax(0, 1fr); }
   .facts-list div { grid-template-columns: 124px minmax(0, 1fr); }
 }
+
+/* sign in and sign up: one quiet column, without the rest of the site */
+body:has(.auth) .top, body:has(.auth) footer { display: none; }
+.auth { --line-soft: #d9d9d9; display: flex; flex-direction: column; align-items: center; min-height: 100svh; padding: clamp(40px, 11vh, 110px) 20px 28px; background: #fff; font: 400 15px/1.5 'Inter Variable', system-ui, sans-serif; }
+[data-theme='dark'] .auth { --line-soft: #3d3d3d; background: #111; }
+.auth-box { width: 100%; max-width: 360px; }
+.auth-logo { display: block; width: 44px; margin: 0 auto 22px; }
+.auth-logo img { display: block; }
+.auth h1 { max-width: none; margin-bottom: 28px; font: 600 1.5rem/1.3 'Inter Variable', system-ui, sans-serif; letter-spacing: -0.02em; text-align: center; }
+.auth form { display: block; }
+.auth label { display: block; margin: 0 0 6px !important; font-weight: 500; font-size: 0.875rem; }
+.auth input { display: block; width: 100%; height: 42px; margin: 0 0 18px; padding: 0 12px; border: 1px solid var(--line-soft); border-radius: 8px; background: transparent; font: inherit; color: var(--ink); }
+.auth input::placeholder { color: #8c8c8c; }
+.auth input:hover { border-color: #a6a6a6; }
+.auth input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 14%, transparent); }
+.auth-password { position: relative; display: block; width: 100%; max-width: none; margin-bottom: 20px; }
+.auth .auth-password input { width: 100%; max-width: none; margin: 0; padding-right: 46px; }
+.auth-password button { position: absolute; top: 1px; right: 1px; display: grid; place-items: center; width: 42px; height: 40px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 1.1rem; }
+.auth-password button:hover:not(:disabled) { background: none; color: var(--ink); }
+.auth-hint { margin: -12px 0 20px; color: var(--muted); font-size: 0.8125rem; }
+.auth-main, .auth-other { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 42px; padding: 0; border-radius: 8px; font-weight: 500; font-size: 0.9375rem; }
+.auth-main { border: 1px solid var(--action); background: var(--action); color: var(--on-action); }
+.auth-main:hover:not(:disabled) { background: var(--action-hover); }
+.auth-other { border: 1px solid var(--line-soft); background: transparent; }
+.auth-other svg { font-size: 1.25rem; }
+.auth-or { display: flex; align-items: center; gap: 14px; margin: 20px 0; color: var(--muted); font-size: 0.8125rem; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--line-soft); }
+.auth-switch { margin-top: 26px; color: var(--muted); font-size: 0.875rem; text-align: center; }
+.auth-switch button, .auth-foot button { padding: 0; border: 0; background: none !important; }
+.auth-switch button { color: var(--ink); font-weight: 600; }
+.auth-switch button:hover, .auth-foot button:hover, .auth-foot a:hover { text-decoration: underline; }
+.auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: auto; padding-top: 44px; font-size: 0.8125rem; }
+.auth-foot button, .auth-foot a { color: var(--muted); font-weight: 400; text-decoration: none; }
+.auth-error { margin-bottom: 20px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--red) 8%, transparent); color: var(--bad-text); font-size: 0.875rem; }
+@media (max-width: 700px) { .auth input { font-size: 16px; } } /* smaller, and iPhones zoom in while typing */

@@ -1,112 +1,97 @@
-import { useEffect, useState } from 'react'
-import TrackMap from '../components/TrackMap'
+import '@fontsource-variable/inter'
+import { useState } from 'react'
+import { FcGoogle } from 'react-icons/fc'
+import { FiEye, FiEyeOff } from 'react-icons/fi'
+import { Link } from 'react-router'
 import { post } from './api'
 import { goToGoogle, useGoogle } from './google'
 
-// Three small stories for the picture: a normal answer, a slow line, and a closed line.
-const stories = [
-  [['a', 'ok']],
-  [['a', 'overtaken'], ['b', 'ok']],
-  [['a', 'breaker_open'], ['b', 'http_503'], ['c', 'ok']],
-].map((story) => story.map(([target, outcome]) => ({ target, outcome })))
-
-function Picture() {
-  const [runs, setRuns] = useState([{ number: 1, attempts: stories[0] }])
-  useEffect(() => {
-    const timer = setInterval(() => setRuns(([last]) => [{ number: last.number + 1, attempts: stories[last.number % 3] }]), 6500)
-    return () => clearInterval(timer)
-  }, [])
-  const closed = runs[0].number % 3 === 0
-  const stops = ['a', 'b', 'c'].map((target, i) => ({ target, color: `var(--line-${i + 1})`, breaker: i === 0 && closed ? 'open' : 'closed' }))
-  return <TrackMap stops={stops} runs={runs} row={92} />
-}
-
+// Sign in and sign up. The menu and the footer of the site are hidden while this page is open, see styles.css.
+// earlier: the workspace of somebody who looked around without an account.
 export default function Entrance({ onOpen, earlier, note }) {
   const google = useGoogle()
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [fresh, setFresh] = useState(false) // true while somebody creates an account
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [visible, setVisible] = useState(false)
   const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
 
-  async function open(path, body) {
-    setBusy(true)
+  const type = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+
+  async function act(what, work) {
+    setBusy(what)
     setError('')
     try {
-      onOpen(await post(path, body))
+      await work()
     } catch (e) {
       setError(e.message)
-      setBusy(false)
+      setBusy('')
     }
   }
 
-  function turn(next) {
-    setFresh(next)
+  const open = (what, path, body) => act(what, async () => onOpen(await post(path, body)))
+
+  function submit(e) {
+    e.preventDefault()
+    const { name, email, password } = form
+    if (!fresh) open('form', '/login', { email, password })
+    else open('form', earlier ? '/account' : '/register', { name, email, password }) // what was built before stays
+  }
+
+  function turn() {
+    setFresh(!fresh)
     setError('')
+    setVisible(false)
     setForm({ ...form, password: '' })
   }
 
-  function submit() {
-    const { name, email, password } = form
-    if (!fresh) return open('/login', { email, password })
-    // Somebody who looked around first keeps that workspace.
-    return open(earlier ? '/account' : '/register', { name, email, password })
-  }
-
-  async function withGoogle() {
-    setBusy(true)
-    setError('')
-    try {
-      await goToGoogle(fresh && earlier ? 'keep' : 'enter')
-    } catch (e) {
-      setError(e.message)
-      setBusy(false)
-    }
-  }
+  const problem = error || (note?.[0] === 'problem' && note[1])
 
   return (
-    <section className="page entrance">
-      <div>
-        <h1>{fresh ? 'Create an account for your own gateway' : 'Sign in to run your own gateway'}</h1>
-        <p>
-          Your workspace has three simulated providers and a route between them.
-          Break them, send traffic, then connect real providers when you are ready.
-        </p>
-      </div>
-      <form onSubmit={(e) => { e.preventDefault(); submit() }}>
-        <div className="tabs" role="group" aria-label="Sign in or create an account">
-          <button type="button" aria-pressed={!fresh} onClick={() => turn(false)}>Sign in</button>
-          <button type="button" aria-pressed={fresh} onClick={() => turn(true)}>Create account</button>
-        </div>
-        {!error && note && <p className={note[0]} role="alert">{note[1]}</p>}
-        {error && <p className="problem" role="alert">{error}</p>}
-        {fresh && (
-          <>
-            <label htmlFor="name">Name</label>
-            <input id="name" type="text" autoComplete="name" maxLength={60} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          </>
-        )}
-        <label htmlFor="email">E-mail address</label>
-        <input id="email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-        <label htmlFor="password">{fresh ? 'New password, at least 10 characters' : 'Password'}</label>
-        <input id="password" key={String(fresh)} type="password" autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        {fresh && <p className="quiet small">There is no password reset by e-mail yet, so store it in a password manager.</p>}
-        <button className="primary" disabled={busy}>{busy ? 'Please wait' : fresh ? 'Create account' : 'Sign in'}</button>
+    <section className="auth">
+      <div className="auth-box">
+        <Link to="/" className="auth-logo" aria-label="LLM Gateway, start page"><img src="/icon.svg" alt="" width="44" height="44" /></Link>
+        <h1>{fresh ? 'Create your account' : 'Sign in to LLM Gateway'}</h1>
+
+        {problem && <p className="auth-error" role="alert">{problem}</p>}
+
+        <form onSubmit={submit}>
+          {fresh && (
+            <>
+              <label htmlFor="name">Full name</label>
+              <input id="name" type="text" autoComplete="name" maxLength={60} required value={form.name} onChange={type('name')} />
+            </>
+          )}
+          <label htmlFor="email">Email</label>
+          <input id="email" type="email" autoComplete="email" placeholder="you@example.com" required value={form.email} onChange={type('email')} />
+          <label htmlFor="password">Password</label>
+          <div className="auth-password">
+            <input id="password" key={String(fresh)} type={visible ? 'text' : 'password'} autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={10} aria-describedby={fresh ? 'password-rule' : undefined} value={form.password} onChange={type('password')} />
+            <button type="button" aria-label={visible ? 'Hide password' : 'Show password'} onClick={() => setVisible(!visible)}>{visible ? <FiEyeOff /> : <FiEye />}</button>
+          </div>
+          {fresh && <p className="auth-hint" id="password-rule">At least 10 characters. It cannot be reset by email yet, so keep it safe.</p>}
+          <button className="auth-main" disabled={Boolean(busy)}>{busy === 'form' ? 'Please wait…' : fresh ? 'Create account' : 'Sign in'}</button>
+        </form>
+
         {google && (
           <>
-            <p className="or">or</p>
-            <button type="button" disabled={busy} onClick={withGoogle}>Continue with Google</button>
+            <p className="auth-or">or</p>
+            <button type="button" className="auth-other" disabled={Boolean(busy)} onClick={() => act('google', () => goToGoogle(fresh && earlier ? 'keep' : 'enter'))}>
+              <FcGoogle aria-hidden="true" /> Continue with Google
+            </button>
           </>
         )}
-        <p className="small">
-          {fresh ? 'Already have an account?' : 'New here?'} <button type="button" className="link" onClick={() => turn(!fresh)}>{fresh ? 'Sign in' : 'Create an account'}</button>
+
+        <p className="auth-switch">
+          {fresh ? 'Already have an account?' : 'Don’t have an account?'} <button type="button" onClick={turn}>{fresh ? 'Sign in' : 'Sign up'}</button>
         </p>
-        <p className="quiet small">
-          {earlier
-            ? <button type="button" className="link" disabled={busy} onClick={() => onOpen(earlier)}>Go on without an account</button>
-            : <>Only looking? <button type="button" className="link" disabled={busy} onClick={() => open('/guest')}>Try it without an account</button></>}
-        </p>
-      </form>
-      <div className="picture"><Picture /></div>
+      </div>
+
+      <div className="auth-foot">
+        <button type="button" disabled={Boolean(busy)} onClick={() => (earlier ? onOpen(earlier) : open('guest', '/guest'))}>{earlier ? 'Continue as guest' : 'Explore as guest'}</button>
+        <Link to="/privacy">Privacy</Link>
+        <Link to="/">Back to website</Link>
+      </div>
     </section>
   )
 }
