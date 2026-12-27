@@ -79,12 +79,6 @@ export default function Entrance({ onOpen, earlier, note }) {
         </div>
         {!error && note && <p className={note[0]} role="alert">{note[1]}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
-        {google && (
-          <>
-            <button type="button" className="primary" disabled={busy} onClick={withGoogle}>{fresh ? 'Sign up with Google' : 'Continue with Google'}</button>
-            <p className="or">or with a password</p>
-          </>
-        )}
         {fresh && (
           <>
             <label htmlFor="name">Name</label>
@@ -96,7 +90,13 @@ export default function Entrance({ onOpen, earlier, note }) {
         <label htmlFor="password">{fresh ? 'New password, at least 10 characters' : 'Password'}</label>
         <input id="password" key={String(fresh)} type="password" autoComplete={fresh ? 'new-password' : 'current-password'} required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         {fresh && <p className="quiet small">There is no password reset by e-mail yet, so store it in a password manager.</p>}
-        <button disabled={busy}>{busy ? 'Please wait' : fresh ? 'Create account' : 'Sign in'}</button>
+        <button className="primary" disabled={busy}>{busy ? 'Please wait' : fresh ? 'Create account' : 'Sign in'}</button>
+        {google && (
+          <>
+            <p className="or">or</p>
+            <button type="button" disabled={busy} onClick={withGoogle}>Continue with Google</button>
+          </>
+        )}
         <p className="small">
           {fresh ? 'Already have an account?' : 'New here?'} <button type="button" className="link" onClick={() => turn(!fresh)}>{fresh ? 'Sign in' : 'Create an account'}</button>
         </p>

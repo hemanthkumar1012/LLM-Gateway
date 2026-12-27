@@ -351,6 +351,7 @@ input:not([type='checkbox']) { width: 100%; padding: 8px 10px 6px; font: inherit
 .entrance > div:first-child { display: grid; gap: 20px; justify-items: start; }
 .entrance > div:first-child p { max-width: 54ch; }
 .entrance form { padding: 28px; background: var(--white); justify-items: stretch; }
+.entrance form > .primary { margin-top: 10px; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 14px; border-bottom: 1.5px solid var(--rule); }
 .tabs button { padding: 6px 4px 8px; border: 0; border-radius: 0; background: none; color: var(--muted); font: 600 1.25rem var(--serif); font-variation-settings: 'opsz' 11; white-space: nowrap; }
 .tabs button:hover:not(:disabled) { background: none; color: var(--ink); }
