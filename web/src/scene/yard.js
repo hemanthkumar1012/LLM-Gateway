@@ -18,6 +18,10 @@ const CAR = 6.6
 const TRAIN = CARS * (CAR + 0.5)
 const HOLD = MAIN - TRAIN - 5 // trains wait here while another one uses the junction
 const SIGNAL = MAIN + 25
+const CLEAR = MAIN + TRAIN + 4 // the last car has left the junction
+const SPEED = 27
+const TO_JUNCTION = 1.6 // seconds from the first station to the junction
+const LONGEST_QUEUE = 10 // what is shown should not be much older than the traffic
 const UP = new Vector3(0, 1, 0)
 
 // Camera places: [position, point it looks at]. Wide screens see the yard from the side, phones along the track.
@@ -322,6 +326,18 @@ export function createYard(canvas, { onFrame, onArrive }) {
     trains.push({ ...looks, run, steps, s: 20, v: 0, waited: 0 })
   }
 
+  // Seconds until a train has left the junction. A train that turns back at a red signal needs longer.
+  function timeToClear(train) {
+    let { s } = train
+    let seconds = 0
+    for (const step of train.steps) {
+      if (step.arrived || step.lost) return seconds + Math.max(0, (step.arrived ? CLEAR : step.to) - s) / SPEED
+      seconds += Math.abs(step.to - s) / SPEED + 0.8 + (step.wait ?? 0) // braking and starting again
+      s = step.to
+    }
+    return seconds
+  }
+
   function drive(train, dt, ahead, hurry) {
     const step = train.steps[0]
     let goal = step.to
@@ -333,10 +349,10 @@ export function createYard(canvas, { onFrame, onArrive }) {
     if (ahead && ahead.s < MAIN + TRAIN) goal = Math.min(goal, Math.max(train.s, ahead.s - TRAIN - 3))
     const distance = goal - train.s
     const brake = 34
-    const wanted = Math.sign(distance) * Math.min(hurry ? 40 : 27, Math.sqrt(2 * brake * Math.abs(distance)))
+    const wanted = Math.sign(distance) * Math.min(hurry ? 40 : SPEED, Math.sqrt(2 * brake * Math.abs(distance)))
     train.v += MathUtils.clamp(wanted - train.v, -brake * 1.6 * dt, brake * dt)
     train.s += Math.abs(train.v * dt) > Math.abs(distance) ? distance : train.v * dt
-    if (junction === train && step.arrived && train.s > MAIN + TRAIN + 4) junction = null
+    if (junction === train && step.arrived && train.s > CLEAR) junction = null
     if (goal === step.to && Math.abs(step.to - train.s) < 0.3) {
       train.waited += dt
       if (train.waited >= (step.wait ?? 0)) {
@@ -459,7 +475,9 @@ export function createYard(canvas, { onFrame, onArrive }) {
   function advance(dt, now) {
     sinceDeparture += dt
     const hurry = queue.length > 2
-    if (queue.length && sinceDeparture > (hurry ? 0.5 : 1) && !trains.some((t) => t.s < 20 + TRAIN + 4)) {
+    // A train leaves when it can run through. It waits in the station, never on the open track.
+    const road = trains.every((t) => t.s > 20 + TRAIN + 4 && timeToClear(t) < TO_JUNCTION)
+    if (queue.length && sinceDeparture > (hurry ? 0.5 : 1) && road) {
       sinceDeparture = 0
       depart(queue.shift())
     }
@@ -510,7 +528,10 @@ export function createYard(canvas, { onFrame, onArrive }) {
     // attempts: [{ line: 0..2, outcome }]
     send(run) {
       if (still) onArrive?.(run) // no moving trains for people who asked for less motion
-      else if (queue.length < 40) queue.push(run)
+      else {
+        queue.push(run)
+        if (queue.length > LONGEST_QUEUE) onArrive?.(queue.shift())
+      }
     },
     look(value) { chapter = value; dirty = true },
     point(x, y) { Object.assign(pointer, { x, y }) },

@@ -27,7 +27,7 @@ export default function Overview() {
   const number = useRef(0)
 
   const route = routes?.find((r) => r.id === chosen) ?? routes?.[0]
-  const { left, start, stop } = useTraffic(route?.name, 2.5, (attempts) =>
+  const { sent, left, start, stop } = useTraffic(route?.name, 2.5, (attempts) =>
     setRuns((all) => [...all, { number: ++number.current, attempts }].slice(-30)))
 
   if (!routes || !connected) return <p role="status">Loading your workspace.{error && ' The server did not answer yet. Trying again.'}</p>
@@ -68,7 +68,7 @@ export default function Overview() {
       {!route && <p>This workspace has no routes. <Link to="/console/routes">Create a route</Link> to start.</p>}
       {route && (
         <div className="stage">
-          <RouteMap route={route} providers={connected.providers} live={live} onLive={setLive} runs={runs} fast />
+          <RouteMap route={route} providers={connected.providers} live={live} onLive={setLive} runs={runs} sent={sent} fast />
           <div className="actions">
             {left > 0
               ? <button onClick={stop}>Stop traffic ({left} s left)</button>

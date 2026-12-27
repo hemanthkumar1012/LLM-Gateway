@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import spaced from '../spaced'
 import useWidth from '../useWidth'
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -42,12 +43,12 @@ function downwards(width) {
   }
 }
 
-function Train({ path, color, reverse, stopAt = 1, duration, onArrive }) {
+function Train({ path, color, reverse, stopAt = 1, fade, duration, onArrive }) {
   const ref = useRef(null)
 
   useLayoutEffect(() => {
-    const length = path.getTotalLength()
     const place = (progress) => {
+      const length = path.getTotalLength() // the track changes when the window does
       const at = (reverse ? 1 - progress : progress) * length
       const a = path.getPointAtLength(Math.max(0, at - 1))
       const b = path.getPointAtLength(Math.min(length, at + 1))
@@ -60,6 +61,7 @@ function Train({ path, color, reverse, stopAt = 1, duration, onArrive }) {
       started ??= now
       const t = Math.min(1, (now - started) / duration)
       place((1 - (1 - t) ** 2) * stopAt)
+      if (fade) ref.current?.setAttribute('opacity', Math.min(1, (1 - t) * 2.5))
       if (t < 1) frame = requestAnimationFrame(tick)
       else onArrive()
     }
@@ -76,23 +78,36 @@ function Train({ path, color, reverse, stopAt = 1, duration, onArrive }) {
 }
 
 // stops: [{ target, color, breaker }]   runs: [{ number, attempts }]
-export default function TrackMap({ stops, runs = [], row = 134, vertical = false, fast = false }) {
+// sent: how many requests have left so far. Their trains wait in the gateway until the answer is known.
+export default function TrackMap({ stops, runs = [], sent = 0, row = 134, vertical = false, fast = false }) {
   const [box, width] = useWidth()
   const inbound = useRef(null)
   const lines = useRef([])
   const played = useRef(0)
   const nextTrain = useRef(0)
+  const departed = useRef(sent)
+  const onTheWay = useRef([])
+  const [waiting, setWaiting] = useState(0)
+  const [leaveApp] = useState(() => spaced())
+  const [leaveGateway] = useState(() => spaced())
   const [trains, setTrains] = useState([])
   const map = vertical && width < 640 ? downwards(width || 360) : sideways(width || 900, stops.length, row)
 
   useEffect(() => {
     if (!width) return
+    const still = reducedMotion() || document.hidden
+    const starting = sent - departed.current
     const fresh = runs.filter((run) => run.number > played.current)
-    if (!fresh.length) return
-    played.current = fresh.at(-1).number
-    if (reducedMotion() || document.hidden) return
-    fresh.forEach((run, i) => pause(i * 90).then(() => play(run, fast || fresh.length > 1 ? 0.6 : 1)))
-  }, [runs, width])
+    const speed = fast || starting > 1 || fresh.length > 1 || onTheWay.current.length > 1 ? 0.6 : 1
+    departed.current = sent
+    for (let i = 0; i < starting; i++) onTheWay.current.push(still ? Promise.resolve() : ride(speed))
+    if (fresh.length) played.current = fresh.at(-1).number
+    for (const run of fresh) {
+      const arrival = onTheWay.current.shift()
+      if (!still) play(run, speed, arrival ?? ride(speed))
+    }
+    setWaiting(onTheWay.current.length)
+  }, [runs, sent, width])
 
   const removeTrain = (id) => setTrains((all) => all.filter((train) => train.id !== id))
 
@@ -105,9 +120,14 @@ export default function TrackMap({ stops, runs = [], row = 134, vertical = false
     })
   }
 
-  async function play(run, speed) {
-    const parked = []
+  async function ride(speed) {
+    await leaveApp()
     removeTrain(await send(inbound.current, { color: 'var(--ink)', duration: 650 * speed }))
+  }
+
+  async function play(run, speed, arrival) {
+    await arrival
+    await leaveGateway()
     for (const attempt of run.attempts) {
       if (attempt.outcome === 'breaker_open' || attempt.outcome === 'busy') continue
       const index = stops.findIndex((stop) => stop.target === attempt.target)
@@ -119,7 +139,7 @@ export default function TrackMap({ stops, runs = [], row = 134, vertical = false
         break
       }
       if (attempt.outcome === 'overtaken' || attempt.outcome === 'still_checking') {
-        send(track, { color: 'var(--late)', stopAt: 0.62, duration: 1300 * speed }).then((id) => parked.push(id))
+        send(track, { color: 'var(--late)', stopAt: 0.62, fade: true, duration: 1300 * speed }).then(removeTrain)
         await pause(800 * speed)
         continue
       }
@@ -134,8 +154,6 @@ export default function TrackMap({ stops, runs = [], row = 134, vertical = false
       await pause(350 * speed)
       removeTrain(id)
     }
-    await pause(300)
-    parked.forEach(removeTrain)
   }
 
   return (
@@ -146,7 +164,7 @@ export default function TrackMap({ stops, runs = [], row = 134, vertical = false
         ))}
         <path ref={inbound} d={map.inbound} className="track" style={{ stroke: 'var(--ink)' }} />
         <circle cx={map.app[0]} cy={map.app[1]} r={map.narrow ? 7 : 13} className="station" />
-        <circle cx={map.junction[0]} cy={map.junction[1]} r={map.narrow ? 11 : 19} className="station" />
+        <circle cx={map.junction[0]} cy={map.junction[1]} r={map.narrow ? 11 : 19} className={waiting ? 'station waiting' : 'station'} />
         {map.signals.map(([x, y], i) => <circle key={stops[i].target} cx={x} cy={y} r="7" className={`signal ${stops[i].breaker ?? 'unknown'}`} />)}
         {map.labels.map(([text, x, y, anchor]) => <text key={text} x={x} y={y} textAnchor={anchor}>{text}</text>)}
         {trains.map((train) => <Train key={train.id} {...train} />)}

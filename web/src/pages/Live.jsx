@@ -22,6 +22,7 @@ export default function Live() {
   const [useCache, setUseCache] = useState(false)
   const [runs, setRuns] = useState([])
   const [waiting, setWaiting] = useState(0)
+  const [sent, setSent] = useState(0)
   const [voted, setVoted] = useState('')
   const number = useRef(0)
   const greeted = useRef(false)
@@ -40,6 +41,7 @@ export default function Live() {
 
   async function send(count, options = { key, route, prompt, useCache }) {
     setWaiting((n) => n + count)
+    setSent((n) => n + count)
     setVoted('')
     const one = async () => {
       let result
@@ -83,7 +85,7 @@ export default function Live() {
       </div>
 
       <Tour send={sendSimulated} />
-      <Junction runs={runs} />
+      <Junction runs={runs} sent={sent} />
 
       <div className="desk">
         <form onSubmit={(e) => { e.preventDefault(); send(1) }}>

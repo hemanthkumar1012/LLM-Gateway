@@ -18,7 +18,7 @@ async function readJson(response) {
   return data
 }
 
-const read = (path) => fetch(path, { headers: headers(demoKeys.admin) }).then(readJson)
+const read = (path) => fetch(path, { headers: headers(demoKeys.admin), signal: AbortSignal.timeout(20000) }).then(readJson)
 const post = (path, key, body) =>
   fetch(path, { method: 'POST', headers: headers(key), body: JSON.stringify(body) }).then(readJson)
 
@@ -33,9 +33,10 @@ export async function ask({ key, route, prompt, useCache, maxTokens }) {
   const started = performance.now()
   const response = await fetch('/v1/chat/completions', {
     method: 'POST',
+    signal: AbortSignal.timeout(60000),
     headers: { ...headers(key), 'cache-control': useCache ? 'max-age=300' : 'no-cache' },
     body: JSON.stringify({ model: route, max_tokens: maxTokens, messages: [{ role: 'user', content: prompt }] }),
-  })
+  }).catch(() => { throw new Error('The answer did not arrive. Check your connection and send it again.') })
   const data = await readJson(response)
   return {
     id: data.id,

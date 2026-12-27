@@ -1,10 +1,10 @@
 // These work for a while or ask a provider before they answer.
 const SLOW = /^\/designs\/|\/models$/
 
-async function call(method, path, body) {
+async function call(method, path, body, patience) {
   const response = await fetch(`/api${path}`, {
     method,
-    signal: method === 'GET' ? AbortSignal.timeout(SLOW.test(path) ? 60000 : 12000) : undefined, // useData.js tries again
+    signal: patience && AbortSignal.timeout(patience),
     headers: { 'x-console': '1', ...(body && { 'content-type': 'application/json' }) },
     body: body && JSON.stringify(body),
   })
@@ -22,8 +22,8 @@ async function call(method, path, body) {
   return data
 }
 
-export const get = (path) => call('GET', path)
-export const post = (path, body) => call('POST', path, body)
+export const get = (path) => call('GET', path, undefined, SLOW.test(path) ? 60000 : 12000) // useData.js tries again
+export const post = (path, body, patience) => call('POST', path, body, patience)
 export const put = (path, body) => call('PUT', path, body)
 export const remove = (path) => call('DELETE', path)
 

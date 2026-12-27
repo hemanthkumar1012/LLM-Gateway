@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useGateway } from '../gateway'
 
+const LONGEST_WAIT = 20000
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const scenes = [
@@ -22,10 +23,15 @@ export default function Tour({ send }) {
     for (const [i, step] of scenes.entries()) {
       if (!active.current) break
       setScene(i)
-      await changeMode('alpha', step.alpha)
+      try {
+        await changeMode('alpha', step.alpha)
+      } catch {
+        break // without the change the story would not be true
+      }
       await pause(step.wait ?? 600)
       if (!active.current) break
-      send(step.requests)
+      // On a slow connection the story waits for the answers, so that the text fits the trains.
+      await Promise.race([send(step.requests), pause(LONGEST_WAIT)])
       await pause(step.time)
     }
     stop()
@@ -35,7 +41,7 @@ export default function Tour({ send }) {
     if (!active.current) return
     active.current = false
     setScene(-1)
-    changeMode('alpha', 'ok')
+    changeMode('alpha', 'ok').catch(() => {})
   }
 
   if (scene < 0) {

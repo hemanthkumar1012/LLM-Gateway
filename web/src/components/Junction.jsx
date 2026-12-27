@@ -3,7 +3,7 @@ import { lineState, providers } from '../providers'
 import ConditionSelect from './ConditionSelect'
 import TrackMap from './TrackMap'
 
-export default function Junction({ runs }) {
+export default function Junction({ runs, sent }) {
   const { status } = useGateway()
   const stops = providers.map((provider) => ({
     ...provider,
@@ -11,7 +11,7 @@ export default function Junction({ runs }) {
   }))
   return (
     <div className="junction">
-      <TrackMap stops={stops} runs={runs} vertical />
+      <TrackMap stops={stops} runs={runs} sent={sent} vertical />
       <ul className="terminals">
         {stops.map((stop) => (
           <li key={stop.name} style={{ '--line': stop.color }}>

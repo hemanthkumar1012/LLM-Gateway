@@ -5,7 +5,7 @@ import { put } from './api'
 const conditions = [['ok', 'Working'], ['error', 'Down'], ['hang', 'No answer'], ['slow', 'Slow by 1.5 s'], ['ratelimit', 'Rate limited'], ['cut', 'Cuts off midway'], ['badjson', 'Writes broken JSON']]
 
 // A route drawn as a map, with a switch on every simulated line.
-export default function RouteMap({ route, providers, live, onLive, runs, fast }) {
+export default function RouteMap({ route, providers, live, onLive, runs, sent, fast }) {
   const trial = route.release?.state === 'running' ? route.release : null
   const known = trial && route.targets.some((t) => t.provider_id === trial.target.provider_id && t.model === trial.target.model)
   const lines = trial && !known ? [...route.targets, trial.target] : route.targets
@@ -23,7 +23,7 @@ export default function RouteMap({ route, providers, live, onLive, runs, fast })
 
   return (
     <div className="junction route-map">
-      <TrackMap key={route.id} stops={stops} runs={runs} row={112} fast={fast} />
+      <TrackMap key={route.id} stops={stops} runs={runs} sent={sent} row={112} fast={fast} />
       <ul className="terminals">
         {stops.map((stop) => (
           <li key={stop.target} style={{ '--line': stop.color }}>

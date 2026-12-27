@@ -40,6 +40,8 @@ export default function Home() {
   const [chapter, setChapter] = useState(0)
   const film = useRef(null)
   const number = useRef(0)
+  const waiting = useRef(0)
+  const [sent, setSent] = useState(0)
   const left = useRef(PATIENCE)
   const inSight = useRef(true)
 
@@ -50,12 +52,15 @@ export default function Home() {
 
   async function send() {
     const began = performance.now()
+    waiting.current += 1
+    setSent((n) => n + 1)
     let result
     try {
       result = await ask({ key: demoKeys.search, route: 'demo', prompt: questions[number.current % questions.length], maxTokens: 40 })
     } catch (error) {
       result = { attempts: error.attempts ?? [], error: error.message }
     }
+    waiting.current -= 1
     const run = { ...result, number: ++number.current, began, stops: result.attempts }
     run.attempts = result.attempts.map((a) => ({ ...a, line: providers.findIndex((p) => p.target === a.target) }))
     setRuns((all) => [...all, run].slice(-40))
@@ -66,7 +71,7 @@ export default function Home() {
     if (!connected) return
     send()
     const timer = setInterval(() => {
-      if (document.hidden || !inSight.current || left.current <= 0) return
+      if (document.hidden || !inSight.current || left.current <= 0 || waiting.current > 1) return
       left.current -= 1
       send()
     }, EVERY_MS)
@@ -109,7 +114,7 @@ export default function Home() {
       <div className="film" ref={film}>
         <div className={chapter > 0.5 ? 'scene story' : 'scene'}>
           {flat
-            ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} row={84} fast />{controls}</div>
+            ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} sent={sent} row={84} fast />{controls}</div>
             : <Suspense fallback={null}><Yard lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
         </div>
 

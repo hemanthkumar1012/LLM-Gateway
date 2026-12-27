@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { getLearned, getProviderModes, getStatus, setProviderMode } from './api'
 
+const PATIENCE = 4 // a slow network loses a request now and then, so one lost answer does not mean that the server is gone
+
 const Gateway = createContext(null)
 export const useGateway = () => useContext(Gateway)
 
@@ -10,6 +12,7 @@ export function GatewayProvider({ children }) {
   const [learned, setLearned] = useState([])
   const [modes, setModes] = useState({})
   const connected = useRef(false)
+  const lost = useRef(0)
 
   async function refresh() {
     try {
@@ -18,8 +21,10 @@ export function GatewayProvider({ children }) {
       setLearned(nextLearned)
       setModes(Object.fromEntries(Object.entries(simulator).map(([name, s]) => [name, s.mode])))
       connected.current = true
+      lost.current = 0
     } catch {
-      setStatus(null)
+      lost.current += 1
+      if (lost.current >= PATIENCE) setStatus(null)
       connected.current = false
     }
   }

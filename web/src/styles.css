@@ -148,6 +148,8 @@ nav .active { box-shadow: inset 0 -3px var(--ink); }
 .track { fill: none; stroke-width: 13; stroke-linejoin: round; }
 .track.closed { stroke-dasharray: 5 9; opacity: 0.55; }
 .station { fill: var(--white); stroke: var(--ink); stroke-width: 6; }
+@media (prefers-reduced-motion: no-preference) { .station.waiting { animation: waiting 1.1s ease-in-out infinite alternate; } }
+@keyframes waiting { to { fill: var(--amber); } }
 .train { stroke: var(--white); stroke-width: 2.5; }
 .signal { fill: #8b9999; stroke: var(--ink); stroke-width: 3; }
 .signal.closed { fill: #17b36d; }
