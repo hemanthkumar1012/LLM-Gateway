@@ -1,6 +1,10 @@
+// These work for a while or ask a provider before they answer.
+const SLOW = /^\/designs\/|\/models$/
+
 async function call(method, path, body) {
   const response = await fetch(`/api${path}`, {
     method,
+    signal: method === 'GET' ? AbortSignal.timeout(SLOW.test(path) ? 60000 : 12000) : undefined, // useData.js tries again
     headers: { 'x-console': '1', ...(body && { 'content-type': 'application/json' }) },
     body: body && JSON.stringify(body),
   })

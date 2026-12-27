@@ -16,7 +16,7 @@ const waits = [
 
 export default function Overview() {
   const [period, setPeriod] = useState('15m')
-  const { data: routes } = useData('/routes')
+  const { data: routes, error } = useData('/routes')
   const { data: connected } = useData('/providers')
   const { data: live, setData: setLive } = useData('/live', 3000)
   const { data: stats } = useData(`/stats?period=${period}`, period === '15m' ? 3000 : 30000)
@@ -30,7 +30,7 @@ export default function Overview() {
   const { left, start, stop } = useTraffic(route?.name, 2.5, (attempts) =>
     setRuns((all) => [...all, { number: ++number.current, attempts }].slice(-30)))
 
-  if (!routes || !connected) return <p role="status">Loading your workspace.</p>
+  if (!routes || !connected) return <p role="status">Loading your workspace.{error && ' The server did not answer yet. Trying again.'}</p>
 
   // A line keeps its colour in the chart: the one it has on the first route that uses it.
   const colors = {}
