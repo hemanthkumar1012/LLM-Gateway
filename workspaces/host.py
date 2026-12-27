@@ -57,7 +57,7 @@ async def summary(service: Service):
     return {
         "customers": await count(service, db.people), "new_7d": sum(at > now - 7 * DAY for at in joined),
         "active_7d": await count(service, db.people, p.seen_at > now - 7 * DAY),
-        "guests": await count(service, db.workspaces, w.id.not_in(select(db.members.c.workspace_id))),
+        "recruiters_7d": await count(service, db.workspaces, w.recruiter.is_(True), w.created_at > now - 7 * DAY),
         "requests_30d": used["n"], "answered_30d": int(used["ok"] or 0), "workspaces_used_30d": used["by"], "cost_30d_usd": int(used["cost"] or 0) / 1e6,
         "step": DAY, "days": [{"start": first + i * DAY, "joined": n} for i, n in enumerate(days)]}
 

@@ -49,7 +49,7 @@ export default function Settings() {
 
         <div>
           <h2>Account</h2>
-          <p>Your photo, contact details and sign-in are on the <Link to="/console/account">Account page</Link>.</p>
+          <p>{workspace.email ? <>Your photo, contact details and sign-in are on the <Link to="/console/account">Account page</Link>.</> : 'You are looking around without an account.'}</p>
         </div>
 
         <div>

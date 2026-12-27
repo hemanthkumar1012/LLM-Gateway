@@ -27,6 +27,17 @@ const fields = [...about, ...contact].map(([key]) => key).concat('about')
 const onlyFields = (account) => Object.fromEntries(fields.map((key) => [key, account[key]]))
 
 export default function Account() {
+  const { workspace } = useWorkspace()
+  if (workspace.email) return <Page />
+  return (
+    <>
+      <h1>Account</h1>
+      <p className="lead">With an account you can add your photo and contact details, invite a team and keep your workspace.</p>
+    </>
+  )
+}
+
+function Page() {
   const { workspace, setWorkspace } = useWorkspace()
   const navigate = useNavigate()
   const session = useSession()

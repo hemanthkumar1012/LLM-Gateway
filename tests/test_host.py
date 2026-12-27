@@ -58,3 +58,16 @@ async def test_typing_the_hosts_address_is_not_enough(browser):  # noqa: F811
     assert await thief.google(mail("h-thief"), purpose="keep") == "/console/account#google=connected"  # his own Google does not help
     assert (await thief("GET", "/me"))["host"] is False
     await thief("GET", "/host/customers", expect=404)
+
+
+async def test_a_recruiter_looks_around_and_is_counted(browser):  # noqa: F811
+    one, two, host = browser(), browser(), browser()
+    await host.google(HOST)
+    before = (await host("GET", "/host/summary"))["recruiters_7d"]
+    first, second = await one("POST", "/recruiter"), await two("POST", "/recruiter")
+    assert first["recruiter"] and first["email"] is None and first["host"] is False and first["id"] != second["id"]
+    assert (await one("GET", "/me"))["recruiter"] is True
+    await one("GET", "/host/customers", expect=404)
+    assert (await host("GET", "/host/summary"))["recruiters_7d"] == before + 2
+    guest = await browser()("POST", "/guest")
+    assert guest["recruiter"] is False

@@ -41,6 +41,7 @@ workspaces = table(
     Column("email", String(200), unique=True),  # before version 6 an account belonged to one workspace
     Column("password", String(200)),
     Column("keep_text", Boolean, nullable=False, default=False),
+    Column("recruiter", Boolean),  # opened with one click to look around, without an account
     Column("seen_at", BigInteger, nullable=False, default=now))
 
 people = table(

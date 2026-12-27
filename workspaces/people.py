@@ -20,11 +20,11 @@ Role = Literal["owner", "editor", "viewer"]
 router = APIRouter(prefix="/api", dependencies=[Depends(same_site)])
 
 
-async def create_workspace(service, name="My workspace", person_id=None):
+async def create_workspace(service, name="My workspace", person_id=None, recruiter=False):
     id_ = db.new_id()
     simulated = {slot: db.new_id() for slot in catalog.SIMULATED}
     queries = [
-        insert(db.workspaces).values(id=id_, name=name, keep_text=False),
+        insert(db.workspaces).values(id=id_, name=name, keep_text=False, recruiter=recruiter),
         insert(db.providers).values([
             {"id": p, "workspace_id": id_, "name": catalog.SIMULATED[slot][0], "kind": slot,
              "created_at": db.now(), "sealed_key": None, "key_hint": None} for slot, p in simulated.items()]),
@@ -35,7 +35,7 @@ async def create_workspace(service, name="My workspace", person_id=None):
         # The console runs on its own key. Nobody knows this key, so it cannot be used from outside.
         insert(db.keys).values(workspace_id=id_, name="Playground", hint="", internal=True,
                                key_hash=secrets.fingerprint(secrets.token()), rpm=600, budget_usd=20.0),
-        insert(db.events).values(workspace_id=id_, kind="created", text="Workspace opened", who="Guest")]
+        insert(db.events).values(workspace_id=id_, kind="created", text="Workspace opened", who="Recruiter" if recruiter else "Guest")]
     if person_id:
         queries.append(insert(db.members).values(workspace_id=id_, person_id=person_id, role="owner"))
     await service.write(*queries)
@@ -53,7 +53,7 @@ async def describe(service, workspace):
     known = await profile.look_up(service, person) if person else {"name": "", "photo": None}
     google = person and await service.one(select(db.google_accounts.c.email).where(db.google_accounts.c.person_id == person))
     return {"id": workspace["id"], "person": {"name": known["name"], "photo": known["photo"]}, "name": workspace["name"], "keep_text": workspace["keep_text"], "role": workspace["role"],
-            "email": workspace["who"] if person else None, "temporary": service.temporary,
+            "email": workspace["who"] if person else None, "temporary": service.temporary, "recruiter": bool(not person and workspace.get("recruiter")),
             "second_step": bool(person and await second.factor_of(service, person)),
             "google": bool(google), "host": bool(google) and host.is_host(google["email"]),
             "workspaces": await workspaces_of(service, person) if person else []}
@@ -75,6 +75,15 @@ async def open_guest(request: Request, response: Response, service: Service):
     id_ = await create_workspace(service)
     await sign_in(request, response, service, id_)
     return await describe(service, {"id": id_, "name": "My workspace", "keep_text": False, "role": "owner", "person_id": None})
+
+
+@router.post("/recruiter")
+async def open_for_a_recruiter(request: Request, response: Response, service: Service):
+    """A look around without an account. Everybody gets a workspace of their own, so visitors cannot disturb each other."""
+    await slow_down(request, service, "recruiter", 20, 3600)
+    id_ = await create_workspace(service, "Recruiter demo", recruiter=True)
+    await sign_in(request, response, service, id_)
+    return await describe(service, {"id": id_, "name": "Recruiter demo", "keep_text": False, "role": "owner", "person_id": None, "recruiter": True})
 
 
 # ---- accounts

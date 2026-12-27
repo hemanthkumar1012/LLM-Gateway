@@ -13,7 +13,7 @@ const roles = [
 ]
 
 export default function Team() {
-  const { isOwner } = useWorkspace()
+  const { workspace, isOwner } = useWorkspace()
   const { data, reload } = useData('/members')
   const [role, setRole] = useState('editor')
   const [link, setLink] = useState('')
@@ -43,6 +43,8 @@ export default function Team() {
       <h1>Team</h1>
       <p className="lead">Everyone signs in with their own account, and the activity log shows who changed what.</p>
       {error && <p className="problem" role="alert">{error}</p>}
+
+      {!workspace.email && <p className="notice">Inviting others needs an account.</p>}
 
       {data.members.length > 0 && (
         <div className="scroll">
@@ -74,7 +76,7 @@ export default function Team() {
         </div>
       )}
 
-      {isOwner && (
+      {isOwner && workspace.email && (
         <>
           <h2>Invite someone</h2>
           <div className="actions">

@@ -25,7 +25,7 @@ export default function Privacy() {
         <li>For each request: time, route, provider, duration, tokens and cost, for 30 days. The text is kept only if you switch that on in Settings.</li>
         <li>If a route reuses answers, an answer is held for 5 minutes. If your app sends an Idempotency-Key, it is held for 24 hours.</li>
         <li>An activity log with the e-mail address of the person who changed something. Other members of the workspace can see your address.</li>
-        <li>A workspace without an account is deleted after 7 days without use.</li>
+        <li>A recruiter can look around without an account. That workspace is counted for the person who runs the site, and it is deleted after 7 days without use.</li>
       </ul>
 
       <h2>What the person who runs the site can see</h2>

@@ -18,7 +18,7 @@ The result is drawn as a train graph, the diagram that railways plan with. The r
 
 ## The console
 
-The website asks everybody to sign in first. An account gives you a [workspace](https://llm-gateway-lac.vercel.app/console) to run a gateway of their own.
+The website asks everybody to sign in first; recruiters can look around with one click. An account gives you a [workspace](https://llm-gateway-lac.vercel.app/console) to run a gateway of their own.
 
 ![A workspace under traffic: the first line has failed and is closed](docs/console.png)
 

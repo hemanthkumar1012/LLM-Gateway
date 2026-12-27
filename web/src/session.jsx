@@ -12,6 +12,7 @@ const HINT = 'signed-in' // only says what to show while the server is asked; th
 const PATIENCE_MS = 2500
 const RETURN = 'return-to' // the page to open after Google
 
+const mayEnter = (workspace) => Boolean(workspace?.email || workspace?.recruiter)
 export const rememberPlace = () => sessionStorage.setItem(RETURN, location.pathname)
 
 // Who is here. Shared by the website, the console and the bar at the top.
@@ -27,7 +28,7 @@ export function SessionProvider({ children }) {
   function setWorkspace(next) {
     set(next)
     if (typeof next === 'function') return
-    const known = Boolean(next?.email)
+    const known = mayEnter(next)
     setHint(known)
     if (known) localStorage.setItem(HINT, 'yes')
     else localStorage.removeItem(HINT)
@@ -73,7 +74,7 @@ export function SessionProvider({ children }) {
   }, [])
 
   const checking = workspace === undefined && patient
-  const inside = Boolean(workspace?.email) || (hint && workspace === undefined)
+  const inside = mayEnter(workspace) || (hint && workspace === undefined)
   return <Session value={{ workspace, setWorkspace, inside, checking, hint, leave, waking, note, second, setSecond, finish }}>{children}</Session>
 }
 

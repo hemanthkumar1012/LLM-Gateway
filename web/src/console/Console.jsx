@@ -16,7 +16,7 @@ export const groups = [
 export const useWorkspace = () => useOutletContext()
 
 export default function Console() {
-  const { workspace, setWorkspace, waking, note } = useSession()
+  const { workspace, setWorkspace, leave, waking, note } = useSession()
   const rail = useRef(null)
   const { pathname } = useLocation()
   const ready = Boolean(workspace)
@@ -46,13 +46,15 @@ export default function Console() {
             </select>
           )
           : <strong>{workspace.name}</strong>}
-        <Link className="me" to="/console/account">
-          <Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={workspace.person.name || workspace.email} />
-          <span className="who" title={workspace.email}>
-            <b>{workspace.person.name || workspace.email.split('@')[0]}</b>
-            <small>{workspace.email}</small>
-          </span>
-        </Link>
+        {workspace.email && (
+          <Link className="me" to="/console/account">
+            <Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={workspace.person.name || workspace.email} />
+            <span className="who" title={workspace.email}>
+              <b>{workspace.person.name || workspace.email.split('@')[0]}</b>
+              <small>{workspace.email}</small>
+            </span>
+          </Link>
+        )}
         {(workspace.host ? [['Host', [['/host', 'Your customers']]], ...groups] : groups).map(([name, places]) => (
           <div key={name} role="group" aria-label={name}>
             <span>{name}</span>
@@ -64,6 +66,7 @@ export default function Console() {
         ))}
       </nav>
       <div className="room">
+        {workspace.recruiter && <p className="notice">You are looking around without an account. This workspace is only yours, so try anything. It is deleted after 7 quiet days. <Link to="/" onClick={leave}>Create an account</Link></p>}
         {note && <p className={note[0]} role="status">{note[1]}</p>}
         {workspace.role === 'viewer' && <p className="notice">You are a viewer here. You can look at everything, but changes are refused.</p>}
         <Outlet key={workspace.id} context={{ workspace, setWorkspace, isOwner: workspace.role === 'owner', mayEdit: workspace.role !== 'viewer' }} />

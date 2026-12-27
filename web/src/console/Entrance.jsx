@@ -110,6 +110,14 @@ export default function Entrance() {
         </p>
       </div>
 
+      <aside className="auth-recruiter">
+        <div>
+          <h2>Are you a recruiter?</h2>
+          <p>See the whole project without an account.</p>
+        </div>
+        <button type="button" disabled={Boolean(busy)} onClick={() => open('recruiter', '/recruiter')}>{busy === 'recruiter' ? 'Opening…' : 'View the project'}</button>
+      </aside>
+
       <div className="auth-foot">
         <Link to="/privacy">Privacy</Link>
         <a href="https://github.com/hemanthkumar1012/LLM-Gateway">GitHub</a>
