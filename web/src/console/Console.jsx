@@ -64,7 +64,7 @@ export default function Console() {
             </span>
           </Link>
         )}
-        {groups.map(([name, places]) => (
+        {(workspace.host ? [['Host', [['/host', 'Your customers']]], ...groups] : groups).map(([name, places]) => (
           <div key={name} role="group" aria-label={name}>
             <span>{name}</span>
             {places.map(([path, title]) => {

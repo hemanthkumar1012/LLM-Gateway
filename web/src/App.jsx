@@ -26,6 +26,7 @@ import { Door, SessionProvider, useSession } from './session'
 import Agent from './pages/Agent'
 import Architecture from './pages/Architecture'
 import Home from './pages/Home'
+import Host from './pages/Host'
 import HowItWorks, { repo } from './pages/HowItWorks'
 import Live from './pages/Live'
 import Monitor from './pages/Monitor'
@@ -88,7 +89,7 @@ function PageTitle() {
     const place = hash && document.getElementById(hash.slice(1))
     if (place) place.scrollIntoView()
     else window.scrollTo(0, 0)
-    const title = pathname.startsWith('/console') ? 'Console' : pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
+    const title = pathname.startsWith('/console') ? 'Console' : pathname.startsWith('/host') ? 'Host' : pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
     document.title = pathname === '/' ? 'LLM Gateway by V. Hemanth Kumar' : `${title} | LLM Gateway by V. Hemanth Kumar`
   }, [pathname, hash])
   return null
@@ -104,6 +105,8 @@ export default function App() {
         <main>
           <Door><Routes>
             {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
+            <Route path="/host" element={<Host />} />
+            <Route path="/host/:id" element={<Host />} />
             <Route path="/console/join" element={<Join />} />
             <Route path="/console" element={<Console />}>
               <Route index element={<Overview />} />

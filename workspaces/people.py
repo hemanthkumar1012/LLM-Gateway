@@ -10,7 +10,7 @@ from pydantic import Field
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import catalog, db, profile, second, secrets
+from . import catalog, db, host, profile, second, secrets
 from .common import COOKIE, Email, Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, sign_in, slow_down, tell
 
 INVITE_S = 7 * 86400
@@ -50,10 +50,11 @@ async def workspaces_of(service, person_id):
 async def describe(service, workspace):
     person = workspace["person_id"]
     known = await profile.look_up(service, person) if person else {"name": "", "photo": None}
+    google = person and await service.one(select(db.google_accounts.c.email).where(db.google_accounts.c.person_id == person))
     return {"id": workspace["id"], "person": {"name": known["name"], "photo": known["photo"]}, "name": workspace["name"], "keep_text": workspace["keep_text"], "role": workspace["role"],
             "email": workspace["who"] if person else None, "temporary": service.temporary,
             "second_step": bool(person and await second.factor_of(service, person)),
-            "google": bool(person and await service.one(select(db.google_accounts.c.id).where(db.google_accounts.c.person_id == person))),
+            "google": bool(google), "host": bool(google) and host.is_host(google["email"]),
             "workspaces": await workspaces_of(service, person) if person else []}
 
 

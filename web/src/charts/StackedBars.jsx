@@ -6,7 +6,7 @@ const HEIGHT = 230
 const LEFT = 38
 const BOTTOM = 26
 
-export default function StackedBars({ title, buckets, series, step }) {
+export default function StackedBars({ title, buckets, series, step, empty = 'No requests' }) {
   const [box, width] = useWidth()
   const [hover, setHover] = useState(null)
   const total = (bucket) => series.reduce((sum, s) => sum + s.value(bucket), 0)
@@ -52,7 +52,7 @@ export default function StackedBars({ title, buckets, series, step }) {
           <div className="tip" style={{ left: Math.min(Math.max(0, LEFT + hover * slot - 70), width - 180) }}>
             <strong>{timeLabel(shown.start, step)}</strong>
             {series.filter((s) => s.value(shown)).map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name} {s.value(shown)}</span>)}
-            {total(shown) === 0 && <span>No requests</span>}
+            {total(shown) === 0 && <span>{empty}</span>}
           </div>
         )}
       </div>

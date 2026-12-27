@@ -299,6 +299,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |
 | `workspaces/google.py` | Sign in with Google |
+| `workspaces/host.py` | The host's page: all accounts and their use. Set `HOST_EMAILS` to the Google address of the host |
 | `workspaces/second.py` | Two-step sign-in with codes from a phone |
 | `workspaces/profile.py` | The account page: photo, name and contact details |
 | `gateway/idempotency.py` | One answer and one bill for a repeated request |

@@ -17,7 +17,7 @@ export default function Privacy() {
       <p>The site keeps the secret that your authenticator app shares with it, encrypted, and a scrambled form of your spare codes. Both are deleted when you switch it off or delete your account.</p>
 
       <h2>Your Account page</h2>
-      <p>You can add a photo, a phone number, a city, links and a few words about yourself. All of this is optional. The members of your workspaces can see it, other visitors cannot. The browser makes a photo small before it is sent, which also removes the place and time that phones save inside photos.</p>
+      <p>You can add a photo, a phone number, a city, links and a few words about yourself. All of this is optional. The members of your workspaces can see it, other visitors cannot. The person who runs the site can see it too. The browser makes a photo small before it is sent, which also removes the place and time that phones save inside photos.</p>
 
       <h2>What a workspace keeps</h2>
       <ul>
@@ -27,6 +27,9 @@ export default function Privacy() {
         <li>An activity log with the e-mail address of the person who changed something. Other members of the workspace can see your address.</li>
         <li>A workspace without an account is deleted after 7 days without use.</li>
       </ul>
+
+      <h2>What the person who runs the site can see</h2>
+      <p>V. Hemanth Kumar has a page that lists the accounts: name, e-mail address, photo and contact details, when the account was made and last used, how it signs in, the names of its workspaces and providers, the latest entries of its activity log, and how many requests it sent. That page does not show passwords, provider keys, questions or answers.</p>
 
       <h2>Where your text goes</h2>
       <p>The text you send goes to the provider that answers. Simulated providers run on this server. If you choose Google Gemini or connect your own provider, that company receives the text under its own rules. Hiding personal data replaces what it recognises, but it can miss something, so do not send secrets.</p>

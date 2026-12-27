@@ -164,7 +164,10 @@ async def introduce(service, person, google):
 
 async def owner_of(service, google):
     g, p = db.google_accounts.c, db.people.c
-    return await service.one(select(p.id, p.email).join(db.google_accounts, g.person_id == p.id).where(g.subject == google["subject"]))
+    found = await service.one(select(p.id, p.email, g.email.label("proven")).join(db.google_accounts, g.person_id == p.id).where(g.subject == google["subject"]))
+    if found and found.pop("proven") != google["email"]:
+        await service.write(update(db.google_accounts).where(g.subject == google["subject"]).values(email=google["email"]))
+    return found
 
 
 async def person_for(service, google):
@@ -178,7 +181,7 @@ async def person_for(service, google):
     try:
         await service.write(
             insert(db.people).values(**person, password=secrets.hash_password(secrets.token())),  # nobody knows this one
-            insert(db.google_accounts).values(person_id=person["id"], subject=google["subject"]))
+            insert(db.google_accounts).values(person_id=person["id"], subject=google["subject"], email=google["email"]))
     except IntegrityError:  # two tabs at the same moment
         person = await owner_of(service, google)
         if not person:
@@ -221,7 +224,7 @@ async def keep(request, response, service, trip, google):
             raise Refused("taken")
         if not owner:
             try:
-                await service.write(insert(db.google_accounts).values(person_id=session["person_id"], subject=google["subject"]))
+                await service.write(insert(db.google_accounts).values(person_id=session["person_id"], subject=google["subject"], email=google["email"]))
             except IntegrityError:  # another Google account is connected already
                 raise Refused("other") from None
         await introduce(service, {"id": session["person_id"]}, google)

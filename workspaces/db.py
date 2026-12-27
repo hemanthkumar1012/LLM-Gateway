@@ -46,7 +46,8 @@ workspaces = table(
 people = table(
     "people",
     Column("email", String(200), nullable=False, unique=True),
-    Column("password", String(200), nullable=False))
+    Column("password", String(200), nullable=False),
+    Column("seen_at", BigInteger))  # last use of the console, to about ten minutes
 
 profiles = table(  # what people say about themselves; nobody has to
     "profiles",
@@ -58,7 +59,8 @@ profiles = table(  # what people say about themselves; nobody has to
 google_accounts = table(
     "google_accounts",
     Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, unique=True),
-    Column("subject", String(255), nullable=False, unique=True))  # Google's number for the account; it never changes
+    Column("subject", String(255), nullable=False, unique=True),  # Google's number for the account; it never changes
+    Column("email", String(200)))  # as Google last confirmed it
 
 second_factors = table(  # two-step sign-in, see second.py
     "second_factors",

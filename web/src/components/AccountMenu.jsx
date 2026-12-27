@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { FiLogOut, FiSettings, FiUser, FiUsers } from 'react-icons/fi'
+import { FiEye, FiLogOut, FiSettings, FiUser, FiUsers } from 'react-icons/fi'
 import { post } from '../console/api'
 import Avatar from '../console/Avatar'
 import { useSession } from '../session'
@@ -50,7 +50,7 @@ export default function AccountMenu() {
             <p><b>{name}</b><small title={email}>{email}</small></p>
           </div>
           <ul>
-            {places.map(([path, title, Icon]) => <li key={path}><Link to={path} onClick={() => setOpen(false)}><Icon aria-hidden="true" />{title}</Link></li>)}
+            {(workspace.host ? [['/host', 'Your customers', FiEye], ...places] : places).map(([path, title, Icon]) => <li key={path}><Link to={path} onClick={() => setOpen(false)}><Icon aria-hidden="true" />{title}</Link></li>)}
           </ul>
           <button className="account-out" disabled={busy} onClick={signOut}><FiLogOut aria-hidden="true" />{busy ? 'Signing out' : 'Sign out'}</button>
           {error && <p className="account-error" role="alert">{error}</p>}

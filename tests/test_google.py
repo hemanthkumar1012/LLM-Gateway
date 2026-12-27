@@ -51,7 +51,7 @@ def door(stack):
     env = {**os.environ, "GATEWAY_CONFIG": f"{ROOT}/tests/config.yaml", "REDIS_URL": stack["redis_url"], "ADMIN_KEY": "admin", "WORKSPACES": "true",
            "MASTER_KEY": "test", "DATABASE_URL": os.getenv("TEST_DATABASE_URL", ""), "SQLITE_PATH": os.path.join(tempfile.mkdtemp(), "g.db"),
            "SIM_ALPHA_URL": f"{stack['sim']}/alpha", "SIM_BETA_URL": f"{stack['sim']}/beta", "SIMULATOR_URL": stack["sim"], "K_BIG": "big", "K_SLOW": "slow",
-           "K_SMALL": "small", "K_MASK": "masked", "GOOGLE_CLIENT_ID": "me", "GOOGLE_CLIENT_SECRET": "shh", "PUBLIC_URL": f"{HOME}, http://localhost:8000",
+           "K_SMALL": "small", "K_MASK": "masked", "GOOGLE_CLIENT_ID": "me", "GOOGLE_CLIENT_SECRET": "shh", "HOST_EMAILS": f"the.host-{RUN}@gmail.com", "PUBLIC_URL": f"{HOME}, http://localhost:8000",
            "GOOGLE_TOKEN_URL": f"http://127.0.0.1:{google.server_port}/token", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "--log-level", "warning", "--port", str(port), "--factory", "gateway.main:create_app"], cwd=ROOT, env=env)
     try:

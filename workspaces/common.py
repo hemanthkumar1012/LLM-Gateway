@@ -4,12 +4,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, insert, select, update
 
 from . import db, secrets
 
 COOKIE = "workspace"
 SESSION_S = 30 * 86400
+SEEN_S = 600
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200,
@@ -49,7 +50,7 @@ async def current(request: Request, service=Depends(service_of)):
     token = request.cookies.get(COOKIE, "")
     s, m = db.sessions.c, db.members.c
     row = token and await service.one(
-        select(db.workspaces, s.person_id, db.people.c.email.label("who"), m.role)
+        select(db.workspaces, s.person_id, db.people.c.email.label("who"), db.people.c.seen_at.label("person_seen_at"), m.role)
         .select_from(db.sessions.join(db.workspaces, s.workspace_id == db.workspaces.c.id)
                      .outerjoin(db.people, db.people.c.id == s.person_id)
                      .outerjoin(db.members, (m.workspace_id == s.workspace_id) & (m.person_id == s.person_id)))
@@ -60,6 +61,8 @@ async def current(request: Request, service=Depends(service_of)):
         row.update(role="owner", who="Guest")
     if not row["role"]:
         raise Problem(401, "You are no longer a member of this workspace.")
+    if row["person_id"] and (row["person_seen_at"] or 0) < db.now() - SEEN_S:
+        service.later(service.write(update(db.people).where(db.people.c.id == row["person_id"]).values(seen_at=db.now())))
     path = request.url.path
     if request.method != "GET":
         if row["role"] == "viewer" and path not in VIEWERS_MAY:
