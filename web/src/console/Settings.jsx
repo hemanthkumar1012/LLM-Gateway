@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { post, put, remove } from './api'
+import { put, remove } from './api'
 import { useSession } from '../session'
 import { useWorkspace } from './Console'
-import { goToGoogle, useGoogle } from './google'
 
 export default function Settings() {
   const { workspace, setWorkspace } = useWorkspace()
   const navigate = useNavigate()
   const session = useSession()
-  const google = useGoogle()
   const [form, setForm] = useState({ name: workspace.name, keep_text: workspace.keep_text })
-  const [account, setAccount] = useState({ email: '', password: '' })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -50,30 +47,10 @@ export default function Settings() {
           <button className="primary">Save settings</button>
         </form>
 
-        {workspace.email
-          ? (
-            <div>
-              <h2>Account</h2>
-              <p>Your photo, contact details and sign-in are on the <Link to="/console/account">Account page</Link>.</p>
-            </div>
-          )
-          : (
-            <form onSubmit={(e) => { e.preventDefault(); act(async () => setWorkspace(await post('/account', account)), 'Account added. You can now sign in from any browser.') }}>
-              <h2>Keep this workspace</h2>
-              {google && (
-                <>
-                  <button type="button" className="primary" onClick={() => act(() => goToGoogle('keep'), '')}>Keep it with Google</button>
-                  <p className="or">or with a password</p>
-                </>
-              )}
-              <label htmlFor="new-email">E-mail address</label>
-              <input id="new-email" type="email" autoComplete="email" required value={account.email} onChange={(e) => setAccount({ ...account, email: e.target.value })} />
-              <label htmlFor="new-password">New password, at least 10 characters</label>
-              <input id="new-password" type="password" autoComplete="new-password" required minLength={10} value={account.password} onChange={(e) => setAccount({ ...account, password: e.target.value })} />
-              <p className="quiet small">There is no password reset by e-mail yet, so store it in a password manager.</p>
-              <button className="primary">Add account</button>
-            </form>
-          )}
+        <div>
+          <h2>Account</h2>
+          <p>Your photo, contact details and sign-in are on the <Link to="/console/account">Account page</Link>.</p>
+        </div>
 
         <div>
           <h2>Delete workspace</h2>

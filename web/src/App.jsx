@@ -78,7 +78,7 @@ function Header() {
         ? <AccountMenu />
         : hint && workspace === undefined
           ? <span className="my-account" aria-hidden="true"><span className="avatar empty" /></span>
-          : <button className="theme" onClick={leave}>Sign in</button>}
+          : <Link className="button theme" to="/" onClick={leave}>Sign in</Link>}
     </header>
   )
 }

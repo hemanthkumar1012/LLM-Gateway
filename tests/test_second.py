@@ -2,10 +2,14 @@
 import base64
 import time
 
+import pytest
+
 from test_google import RUN, browser, door, mail  # noqa: F401  (fixtures)
 from test_team import account, with_account
 from test_workspaces import open_console  # noqa: F401
 from workspaces import second
+from workspaces.common import Problem
+from workspaces.people import open_guest
 
 
 def now():
@@ -121,3 +125,10 @@ async def test_the_secret_is_sealed_and_goes_with_the_account(open_console):
     await me("DELETE", "/account")
     again = await open_console(guest=False)
     assert (await again("POST", "/register", account("s-gone")))["second_step"] is False
+
+
+async def test_a_server_can_refuse_guests(monkeypatch):
+    monkeypatch.setenv("GUESTS", "no")
+    with pytest.raises(Problem) as refused:
+        await open_guest(None, None, None)
+    assert refused.value.status == 403

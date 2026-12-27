@@ -3,6 +3,7 @@
 A visitor gets a workspace with one click. An account keeps it, and an account can belong to several
 workspaces, with one role in each: owners decide, editors work, viewers look.
 """
+import os
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -68,6 +69,8 @@ async def as_member(service, workspace_id, person):
 
 @router.post("/guest")
 async def open_guest(request: Request, response: Response, service: Service):
+    if os.getenv("GUESTS") == "no":
+        raise Problem(403, "Sign in or create an account first.")
     await slow_down(request, service, "guest", 20, 3600)
     id_ = await create_workspace(service)
     await sign_in(request, response, service, id_)

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Public demo. The team keys are public on purpose.
 set -euo pipefail
-export DEMO_MODE=true AGENT_DEMO=true WORKSPACES=true SQLITE_PATH=/tmp/workspaces.db ADMIN_KEY=demo-admin TEAM_SEARCH_KEY=demo-search TEAM_SUPPORT_KEY=demo-support TEAM_VISITOR_KEY=demo-visitor
+export DEMO_MODE=true AGENT_DEMO=true WORKSPACES=true GUESTS=no SQLITE_PATH=/tmp/workspaces.db ADMIN_KEY=demo-admin TEAM_SEARCH_KEY=demo-search TEAM_SUPPORT_KEY=demo-support TEAM_VISITOR_KEY=demo-visitor
 export SIMULATOR_URL=http://127.0.0.1:9000 SIM_RESET_S=120 SIM_CHARACTERS=true REDIS_URL=redis://127.0.0.1:6379
 export SIM_ALPHA_URL=$SIMULATOR_URL/alpha SIM_BETA_URL=$SIMULATOR_URL/beta SIM_GAMMA_URL=$SIMULATOR_URL/gamma
 # Google may send people back only to these addresses. Google sign-in also needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.

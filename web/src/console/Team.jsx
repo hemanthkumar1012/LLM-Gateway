@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { post, put, remove } from './api'
 import Avatar from './Avatar'
 import Contact from './Contact'
@@ -14,7 +13,7 @@ const roles = [
 ]
 
 export default function Team() {
-  const { workspace, isOwner } = useWorkspace()
+  const { isOwner } = useWorkspace()
   const { data, reload } = useData('/members')
   const [role, setRole] = useState('editor')
   const [link, setLink] = useState('')
@@ -44,7 +43,6 @@ export default function Team() {
       <h1>Team</h1>
       <p className="lead">Everyone signs in with their own account, and the activity log shows who changed what.</p>
       {error && <p className="problem" role="alert">{error}</p>}
-      {!workspace.email && <p className="notice">First <Link to="/console/settings">add an account to this workspace</Link>. Then you can invite others.</p>}
 
       {data.members.length > 0 && (
         <div className="scroll">
@@ -76,7 +74,7 @@ export default function Team() {
         </div>
       )}
 
-      {isOwner && workspace.email && (
+      {isOwner && (
         <>
           <h2>Invite someone</h2>
           <div className="actions">

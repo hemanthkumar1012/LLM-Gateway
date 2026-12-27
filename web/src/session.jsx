@@ -8,7 +8,6 @@ import { readGoogleNote, secondStepNeeded } from './console/google'
 const Session = createContext(null)
 export const useSession = () => useContext(Session)
 
-const GUEST = 'without-account' // for this visit
 const HINT = 'signed-in' // only says what to show while the server is asked; the cookie decides
 const PATIENCE_MS = 2500
 const RETURN = 'return-to' // the page to open after Google
@@ -19,7 +18,6 @@ export const rememberPlace = () => sessionStorage.setItem(RETURN, location.pathn
 export function SessionProvider({ children }) {
   const navigate = useNavigate()
   const [workspace, set] = useState(undefined) // undefined = not known yet, null = none
-  const [guest, setGuest] = useState(() => sessionStorage.getItem(GUEST) === 'yes')
   const [hint, setHint] = useState(() => localStorage.getItem(HINT) === 'yes')
   const [waking, setWaking] = useState(false)
   const [note] = useState(readGoogleNote)
@@ -28,7 +26,7 @@ export function SessionProvider({ children }) {
 
   function setWorkspace(next) {
     set(next)
-    if (typeof next === 'function' || (next === null && guest)) return
+    if (typeof next === 'function') return
     const known = Boolean(next?.email)
     setHint(known)
     if (known) localStorage.setItem(HINT, 'yes')
@@ -36,8 +34,6 @@ export function SessionProvider({ children }) {
   }
 
   function leave() {
-    sessionStorage.removeItem(GUEST)
-    setGuest(false)
     localStorage.removeItem(HINT)
     setHint(false)
     set(null)
@@ -50,11 +46,6 @@ export function SessionProvider({ children }) {
     const place = sessionStorage.getItem(RETURN)
     sessionStorage.removeItem(RETURN)
     if (place) navigate(place, { replace: true })
-  }
-
-  function enterAsGuest() {
-    sessionStorage.setItem(GUEST, 'yes')
-    setGuest(true)
   }
 
   useEffect(() => {
@@ -82,8 +73,8 @@ export function SessionProvider({ children }) {
   }, [])
 
   const checking = workspace === undefined && patient
-  const inside = Boolean(workspace?.email) || guest || (hint && workspace === undefined)
-  return <Session value={{ workspace, setWorkspace, inside, checking, hint, guest, enterAsGuest, leave, waking, note, second, setSecond, finish }}>{children}</Session>
+  const inside = Boolean(workspace?.email) || (hint && workspace === undefined)
+  return <Session value={{ workspace, setWorkspace, inside, checking, hint, leave, waking, note, second, setSecond, finish }}>{children}</Session>
 }
 
 // These open without signing in: Google and new members need to read them first.

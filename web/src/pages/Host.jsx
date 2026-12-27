@@ -57,7 +57,7 @@ function Everyone() {
             <div><dt>Accounts</dt><dd>{count(numbers.customers)}</dd></div>
             <div><dt>New in the last 7 days</dt><dd>{count(numbers.new_7d)}</dd></div>
             <div><dt>Used the site in the last 7 days</dt><dd>{count(numbers.active_7d)}</dd></div>
-            <div><dt>Guest workspaces, without an account</dt><dd>{count(numbers.guests)}</dd></div>
+            <div><dt>Old guest workspaces, deleted after 7 quiet days</dt><dd>{count(numbers.guests)}</dd></div>
           </dl>
           <dl className="figures">
             <div><dt>Requests in 30 days</dt><dd>{count(numbers.requests_30d)}</dd></div>

@@ -18,7 +18,7 @@ The result is drawn as a train graph, the diagram that railways plan with. The r
 
 ## The console
 
-Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with one click and run a gateway of their own.
+The website asks everybody to sign in first. An account gives you a [workspace](https://llm-gateway-lac.vercel.app/console) to run a gateway of their own.
 
 ![A workspace under traffic: the first line has failed and is closed](docs/console.png)
 
@@ -186,7 +186,7 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 
 **Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
 
-**Sign in with Google.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL`, and the console shows "Continue with Google" for signing in, keeping a guest workspace and accepting an invitation. It uses the authorization code flow with PKCE, a state that works once and only in the browser that started, and a nonce. The e-mail address and Google's account number are read. The name and the photo are copied once to fill in the account page. No Google token is stored. A password account is never joined to Google by its address alone, because password accounts do not prove that the address is theirs: whoever registered it first could otherwise share the account. Its owner signs in with the password once and presses "Connect Google".
+**Sign in with Google.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL`, and the console shows "Continue with Google" for signing in and accepting an invitation. It uses the authorization code flow with PKCE, a state that works once and only in the browser that started, and a nonce. The e-mail address and Google's account number are read. The name and the photo are copied once to fill in the account page. No Google token is stored. A password account is never joined to Google by its address alone, because password accounts do not prove that the address is theirs: whoever registered it first could otherwise share the account. Its owner signs in with the password once and presses "Connect Google".
 
 **Keeping workspaces.** Set `WORKSPACES=true` to turn on the console. Data goes to Postgres if `DATABASE_URL` is set (tables live in their own schema, `llm_gateway`), otherwise to a local SQLite file. Set `MASTER_KEY` to a long random text and keep it outside the database: it encrypts the provider keys, and saved keys cannot be opened without it.
 

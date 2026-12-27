@@ -12,7 +12,7 @@ const Lab = lazy(() => import('../scene/Lab'))
 
 // Sign in and sign up. The menu and the footer of the site are hidden while this page is open, see styles.css.
 export default function Entrance() {
-  const { workspace: earlier, setWorkspace, enterAsGuest, note, second, setSecond, finish } = useSession() // earlier: built by a guest
+  const { workspace: earlier, setWorkspace, note, second, setSecond, finish } = useSession() // earlier: built before there was an account
   const google = useGoogle()
   const [fresh, setFresh] = useState(false) // true while somebody creates an account
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -111,7 +111,6 @@ export default function Entrance() {
       </div>
 
       <div className="auth-foot">
-        <button type="button" disabled={Boolean(busy)} onClick={enterAsGuest}>Continue as guest</button>
         <Link to="/privacy">Privacy</Link>
         <a href="https://github.com/hemanthkumar1012/LLM-Gateway">GitHub</a>
       </div>
