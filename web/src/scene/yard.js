@@ -1,20 +1,20 @@
 // A small railway yard, drawn with three.js. It knows nothing about the gateway:
 // it gets signal colours and attempts, and moves trains.
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CubicBezierCurve3, CurvePath, CylinderGeometry,
-  DirectionalLight, DoubleSide, Float32BufferAttribute, Fog, Group, HemisphereLight, InstancedMesh, Line, LineBasicMaterial, LineCurve3, MathUtils, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, Object3D, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector3, WebGLRenderer,
+  AdditiveBlending, ACESFilmicToneMapping, CanvasTexture, Color, CubicBezierCurve3, CurvePath, DirectionalLight, Fog, LineCurve3, MathUtils, Mesh,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Scene, Sprite, SpriteMaterial, Vector3, WebGLRenderer,
 } from 'three'
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { makePoles, makeSignal, makeSignalBox, makeStation } from './buildings'
+import { makeForest, makeSky, makeTracks, makeTufts, RAIL_TOP } from './land'
+import { loadPictures, makeMaterials } from './materials'
+import { BOGIE, CAR, forgetCar, makeCar, makeLamp } from './train'
 
 const START = -90 // the track begins out of sight, behind the first station
 const JUNCTION = -16
 const END = 60
 const ROWS = [-14, 0, 14]
 const MAIN = JUNCTION - START // distance along the track where the lines part
-const CARS = 3
-const CAR = 6.6
+const CARS = 2
 const TRAIN = CARS * (CAR + 0.5)
 const HOLD = MAIN - TRAIN - 5 // trains wait here while another one uses the junction
 const SIGNAL = MAIN + 25
@@ -22,17 +22,17 @@ const CLEAR = MAIN + TRAIN + 4 // the last car has left the junction
 const SPEED = 27
 const TO_JUNCTION = 1.6 // seconds from the first station to the junction
 const LONGEST_QUEUE = 10 // what is shown should not be much older than the traffic
-const UP = new Vector3(0, 1, 0)
 
 // Camera places: [position, point it looks at]. Wide screens see the yard from the side, phones along the track.
 const views = {
-  wide: [[[-22, 25, 92], [5, 18.5, 0]], [[-38, 9, 23], [2, 3.5, -3]], [[-46, 11, 26], [-24, 5.5, -8]], [[-66, 9, 36], [-36, 1, 4]]],
-  tall: [[[-112, 44, 0], [6, 17, 0]], [[-52, 24, 14], [6, -2, 0]], [[-52, 13, 25], [-22, -1, -7]], [[-78, 17, 30], [-42, -3, 4]]],
+  wide: [[[-22, 12, 84], [4, 18.6, 0]], [[-40, 7, 24], [2, 4.4, -3]], [[-47, 8, 23], [-24, 6, -8]], [[-68, 7, 33], [-36, 2.6, 2]]],
+  tall: [[[-104, 23, 8], [6, 14.5, 0]], [[-52, 17, 14], [6, 3, 0]], [[-52, 11, 23], [-22, 3, -7]], [[-80, 13, 28], [-42, 1, 2]]],
 }
 
-const palettes = {
-  light: { ground: '#c9c9c9', ballast: '#b3b3b3', sleeper: '#7a7a7a', rail: '#474747', wall: '#f7f7f7', dark: '#141414', tree: '#a3a3a3', glass: '#2b2b2b', body: '#ffffff', sky: 2.1, sun: 2.3, lamp: 0.75 },
-  dark: { ground: '#2b2b2b', ballast: '#383838', sleeper: '#161616', rail: '#8a8a8a', wall: '#404040', dark: '#0a0a0a', tree: '#242424', glass: '#f0f0f0', body: '#e6e6e6', sky: 0.75, sun: 0.55, lamp: 1 },
+// The same place by day and by night. `haze` is the colour of the far distance, `sky` dims the photograph of the sky.
+const times = {
+  light: { haze: '#b9c1c4', sky: '#ffffff', sun: '#ffdcae', sunlight: 5.2, air: 0.8, exposure: 0.95, room: 0.05, hall: 0.35, halo: 0.55, head: 0.35 },
+dark: { haze: '#374459', sky: '#3c4a66', sun: '#a9c2f0', sunlight: 0.75, air: 0.2, exposure: 1.15, room: 0.75, hall: 1.2, halo: 0.9, head: 1 },
 }
 
 function trackTo(z) {
@@ -41,7 +41,7 @@ function trackTo(z) {
   path.add(new LineCurve3(at(START, 0), at(JUNCTION, 0)))
   if (z === 0) path.add(new LineCurve3(at(JUNCTION, 0), at(END, 0)))
   else {
-    path.add(new CubicBezierCurve3(at(JUNCTION, 0), at(JUNCTION + 11, 0), at(JUNCTION + 13, z), at(10, z)))
+    path.add(new CubicBezierCurve3(at(JUNCTION, 0), at(JUNCTION + 10, 0), at(0, z), at(10, z)))
     path.add(new LineCurve3(at(10, z), at(END, z)))
   }
   path.arcLengthDivisions = 400
@@ -61,48 +61,27 @@ function glowTexture() {
   return new CanvasTexture(canvas)
 }
 
-function signTexture(text) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 512
-  canvas.height = 96
-  const c = canvas.getContext('2d')
-  c.fillStyle = '#141414'
-  c.fillRect(0, 0, 512, 96)
-  c.fillStyle = '#fff'
-  c.font = "800 62px 'Overpass Variable', sans-serif"
-  c.textAlign = 'center'
-  c.textBaseline = 'middle'
-  c.fillText(text, 256, 53)
-  const texture = new CanvasTexture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.anisotropy = 4
-  return texture
-}
-
-export function createYard(canvas, { onFrame, onArrive }) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'low-power' })
+export async function createYard(canvas, names, { onFrame, onArrive }) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
+  const pictures = await loadPictures(Math.min(8, renderer.capabilities.getMaxAnisotropy()))
   const small = Math.min(window.innerWidth, window.innerHeight) < 600
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.5 : 1.75))
-  renderer.shadowMap.enabled = !small
+  let sharpness = Math.min(window.devicePixelRatio, 1.5)
+  renderer.setPixelRatio(sharpness)
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFShadowMap
 
   const scene = new Scene()
-  scene.fog = new Fog('#fff', 70, 190)
-  const camera = new PerspectiveCamera(34, 1, 1, 400)
-  const paint = {} // one material for each named colour, so that a theme change is one assignment
-  for (const name of ['ground', 'ballast', 'sleeper', 'rail', 'wall', 'dark', 'tree', 'body']) paint[name] = new MeshLambertMaterial()
-  paint.glass = new MeshLambertMaterial()
-  paint.ballast.side = DoubleSide
+  scene.environment = pictures.light
+  scene.fog = new Fog('#fff', 90, 800)
+  const camera = new PerspectiveCamera(34, 1, 1, 900)
+  const material = makeMaterials(pictures)
+  material.trainGlass = material.glass.clone()
+  material.trainGlass.emissive.set('#ffd9a0')
+  material.door = new MeshStandardMaterial({ color: '#c9ccd0', roughness: 0.35 })
   const glow = glowTexture()
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  const add = (geometry, material, x = 0, y = 0, z = 0, parent = scene) => {
-    const mesh = new Mesh(geometry, material)
-    mesh.position.set(x, y, z)
-    mesh.castShadow = mesh.receiveShadow = true
-    parent.add(mesh)
-    return mesh
-  }
   const lamp = (color, size, parent = scene) => {
     const sprite = new Sprite(new SpriteMaterial({ map: glow, color, blending: AdditiveBlending, depthWrite: false, transparent: true, fog: false }))
     sprite.scale.setScalar(size)
@@ -110,189 +89,103 @@ export function createYard(canvas, { onFrame, onArrive }) {
     return sprite
   }
 
-  // ---- light and ground
-  const sky = new HemisphereLight('#ffffff', '#a3a3a3')
-  const sun = new DirectionalLight('#ffffff')
-  sun.position.set(-50, 70, 45)
+  // ---- light. The sun stands where it stands in the photograph of the sky.
+  const sun = new DirectionalLight()
+  sun.position.set(82, 44, 46)
   sun.castShadow = true
-  Object.assign(sun.shadow.camera, { left: -95, right: 75, top: 60, bottom: -60, near: 10, far: 220 })
-  sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.normalBias = 0.12
-  scene.add(sky, sun)
-  const ground = add(new PlaneGeometry(700, 500), paint.ground)
-  ground.rotation.x = -Math.PI / 2
-  ground.castShadow = false
+  Object.assign(sun.shadow.camera, { left: -85, right: 85, top: 62, bottom: -62, near: 5, far: 260 })
+  sun.shadow.mapSize.setScalar(small ? 2048 : 3072)
+  sun.shadow.normalBias = 0.05
+  sun.shadow.bias = -0.0004
+  scene.add(sun)
+  const sky = makeSky(pictures.sky)
+  scene.add(sky)
 
-  // ---- track
+  // ---- land and tracks
+  const ground = new Mesh(new PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), material.grass)
+  const uv = ground.geometry.attributes.uv
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1200, uv.getY(i) * 1200)
+  ground.receiveShadow = true
+  scene.add(ground)
   const paths = ROWS.map(trackTo)
   const siding = new CurvePath()
   siding.add(new LineCurve3(new Vector3(-66, 0, 7), new Vector3(-40, 0, 7)))
   siding.add(new CubicBezierCurve3(new Vector3(-40, 0, 7), new Vector3(-30, 0, 7), new Vector3(-28, 0, 0), new Vector3(-18, 0, 0)))
-  const backTrack = new LineCurve3(new Vector3(-90, 0, -24), new Vector3(90, 0, -24))
+  const backTrack = new LineCurve3(new Vector3(-250, 0, -24), new Vector3(250, 0, -24))
+  const whole = (path) => ({ path, from: 0, to: path.getLength() })
+  const beside = makeTracks(scene, material, [whole(paths[1]), ...[0, 2].map((i) => ({ ...whole(paths[i]), from: MAIN })), whole(siding), whole(backTrack)])
 
-  const sleepers = []
-  function layTrack(path, from, to) {
-    const length = path.getLength()
-    const steps = Math.ceil((to - from) / 1.4)
-    const frames = Array.from({ length: steps + 1 }, (_, i) => {
-      const u = MathUtils.clamp((from + ((to - from) * i) / steps) / length, 0, 1)
-      const tangent = path.getTangentAt(u)
-      return { point: path.getPointAt(u), side: new Vector3().crossVectors(UP, tangent).normalize(), angle: Math.atan2(-tangent.z, tangent.x) }
-    })
-    sleepers.push(...frames)
-    ribbon(frames, 0, 2.5, 0.06, paint.ballast, false)
-    for (const offset of [-0.85, 0.85]) ribbon(frames, offset, 0.13, 0.42, paint.rail, true)
+  // ---- buildings
+  const terminals = ROWS.map((z, i) => {
+    const parts = makeStation(scene, material, { x: 45, z, length: 18, name: names[i], tint: '#777' })
+    return { ...parts, color: new Color(), power: 1, wanted: 1 }
+  })
+  const home = makeStation(scene, material, { x: -71, z: 0, length: 16, tint: '#5d656d' })
+  const signals = ROWS.map((z) => ({
+    state: '',
+    lights: makeSignal(scene, material, 9.5, z - 3.6).map(({ bulb, color, x, y, z: across }) => {
+      const halo = lamp(color, 2.6)
+      halo.position.set(x, y, across)
+      return { bulb, halo }
+    }),
+  }))
+  const gateway = makeSignalBox(scene, material)
+  gateway.group.position.set(-25, 0, -11)
+  // By night the windows throw light on the ground. By day these lights are off and cost nothing.
+  const nightLights = [[-25, 6.4, -6, 130], ...ROWS.map((z) => [36.5, 5.6, z, 170]), [-64, 5.4, 0, 110]].map(([x, y, z, power]) => {
+    const light = new PointLight('#ffc27a', power, 34, 1.7)
+    light.position.set(x, y, z)
+    scene.add(light)
+    return light
+  })
+  makePoles(scene, material, -18.6)
+
+  // ---- plants, where nothing else stands
+  const taken = [...beside.map((p) => [p.x, p.z, 0]), [-25, -11, 6.5], [-31, -9, 5], ...ROWS.flatMap((z) => [36, 45, 54].map((x) => [x, z, 7])), [-71, 0, 7], [-64, 0, 7], [-78, 0, 7]]
+  const cells = new Map()
+  for (const place of taken) {
+    const key = `${Math.floor(place[0] / 10)},${Math.floor(place[1] / 10)}`
+    cells.set(key, [...(cells.get(key) ?? []), place])
   }
-  // A flat strip along the track. Rails also get their two sides.
-  function ribbon(frames, offset, half, y, material, sides) {
-    const strips = sides ? [[-half, y, half, y], [half, y, half, 0.1], [-half, 0.1, -half, y]] : [[-half, y, half, y]]
-    const positions = []
-    for (const [a, ya, b, yb] of strips) {
-      for (let i = 1; i < frames.length; i++) {
-        const corner = (f, across, height) => [f.point.x + f.side.x * (offset + across), height, f.point.z + f.side.z * (offset + across)]
-        const [p, q] = [frames[i - 1], frames[i]]
-        const [a1, b1, a2, b2] = [corner(p, a, ya), corner(p, b, yb), corner(q, a, ya), corner(q, b, yb)]
-        positions.push(...a1, ...b1, ...a2, ...b1, ...b2, ...a2)
+  const free = (x, z, room) => {
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        for (const [px, pz, size] of cells.get(`${Math.floor(x / 10) + i},${Math.floor(z / 10) + j}`) ?? []) {
+          if ((px - x) ** 2 + (pz - z) ** 2 < (room + size) ** 2) return false
+        }
       }
     }
-    const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
-    geometry.computeVertexNormals()
-    const mesh = add(geometry, material)
-    mesh.castShadow = false
+    return true
   }
-  layTrack(paths[1], 0, paths[1].getLength())
-  for (const i of [0, 2]) layTrack(paths[i], MAIN, paths[i].getLength())
-  layTrack(siding, 0, siding.getLength())
-  layTrack(backTrack, 0, 180)
-  const place = new Object3D()
-  const ties = new InstancedMesh(new BoxGeometry(0.55, 0.22, 3.6), paint.sleeper, sleepers.length)
-  sleepers.forEach(({ point, angle }, i) => {
-    place.position.set(point.x, 0.14, point.z)
-    place.rotation.set(0, angle, 0)
-    place.updateMatrix()
-    ties.setMatrixAt(i, place.matrix)
-  })
-  ties.receiveShadow = true
-  scene.add(ties)
-
-  // ---- stations: a glass roof over the track, in the colour of the line
-  function station(x, z, length, material) {
-    const roof = add(new CylinderGeometry(6, 6, length, 28, 1, true, 0, Math.PI), material, x, 1.6, z)
-    roof.rotation.set(0, 0, Math.PI / 2)
-    roof.rotation.order = 'ZXY'
-    const ribs = Array.from({ length: 5 }, (_, i) => new CylinderGeometry(6.18, 6.18, 0.45, 28, 1, true, 0, Math.PI).translate(0, (i / 4 - 0.5) * (length - 0.45), 0))
-    const rib = add(mergeGeometries(ribs), paint.wall, x, 1.6, z)
-    rib.rotation.copy(roof.rotation)
-    for (const side of [-1, 1]) {
-      add(new BoxGeometry(length, 1.8, 0.5), paint.wall, x, 0.8, z + side * 6)
-      add(new BoxGeometry(length, 0.8, 2.4), paint.ballast, x, 0.4, z + side * 3.9)
-    }
-  }
-  const terminals = ROWS.map((z) => {
-    const material = new MeshLambertMaterial({ side: DoubleSide })
-    station(45, z, 18, material)
-    const inside = new MeshBasicMaterial({ fog: true })
-    const back = add(new CircleGeometry(5.8, 28, 0, Math.PI), inside, 53.8, 1.6, z)
-    back.rotation.y = -Math.PI / 2
-    back.castShadow = false
-    const light = lamp('#ffffff', 26)
-    light.position.set(40, 4.5, z)
-    return { material, inside, light, color: new Color(), power: 1, wanted: 1 }
-  })
-  const home = new MeshLambertMaterial({ side: DoubleSide })
-  station(-71, 0, 16, home)
-
-  // ---- signals
-  const signals = ROWS.map((z) => {
-    const x = 9.5
-    add(new CylinderGeometry(0.16, 0.2, 6.4, 8), paint.dark, x, 3.2, z - 3.2)
-    add(new RoundedBoxGeometry(0.7, 3, 1.5, 3, 0.3), paint.dark, x, 7, z - 3.2)
-    const lights = ['#ff4a3d', '#ffb52e', '#25e08a'].map((color, i) => {
-      const bulb = add(new CylinderGeometry(0.36, 0.36, 0.12, 14), new MeshBasicMaterial({ color }), x - 0.4, 7.9 - i * 0.9, z - 3.2)
-      bulb.rotation.z = Math.PI / 2
-      bulb.castShadow = false
-      const halo = lamp(color, 4.6)
-      halo.position.set(x - 0.7, 7.9 - i * 0.9, z - 3.2)
-      return { bulb, halo, color: new Color(color) }
-    })
-    return { lights, state: '' }
-  })
-
-  // ---- the signal box is the gateway
-  const box = new Group()
-  box.position.set(-25, 0, -10)
-  scene.add(box)
-  add(new BoxGeometry(9, 4.6, 5.4), paint.wall, 0, 2.3, 0, box)
-  add(new BoxGeometry(10, 0.4, 6.4), paint.dark, 0, 4.7, 0, box)
-  add(new BoxGeometry(9.4, 2.7, 5.8), paint.glass, 0, 6.2, 0, box)
-  const frames = []
-  for (let x = -4.7; x <= 4.8; x += 1.88) frames.push(new BoxGeometry(0.22, 2.8, 6).translate(x, 6.2, 0))
-  add(mergeGeometries(frames), paint.wall, 0, 0, 0, box)
-  add(new BoxGeometry(11.4, 0.5, 7.8), paint.dark, 0, 7.8, 0, box)
-  add(new BoxGeometry(8, 1.1, 5), paint.dark, 0, 8.5, 0, box)
-  add(new CylinderGeometry(0.1, 0.1, 5, 6), paint.dark, 3.4, 11, 0, box)
-  add(new PlaneGeometry(7.4, 1.4), new MeshBasicMaterial({ map: signTexture('LLM Gateway') }), 0, 2.6, 2.74, box).castShadow = false
-  const boxLight = lamp('#ffffff', 22, box)
-  boxLight.position.set(0, 6.4, 3.4)
-
-  // ---- poles, wires and trees
-  const wire = new LineBasicMaterial({ transparent: true, opacity: 0.5 })
-  const poles = []
-  for (let x = -100; x <= 100; x += 20) {
-    poles.push(new CylinderGeometry(0.13, 0.17, 9, 6).translate(x, 4.5, 0), new BoxGeometry(0.2, 0.2, 2.6).translate(x, 8.2, 0))
-    if (x === 100) break
-    for (const z of [-1.1, 1.1]) {
-      const sag = Array.from({ length: 13 }, (_, i) => new Vector3(x + (20 * i) / 12, 8.3 - Math.sin((Math.PI * i) / 12) * 0.9, z - 19))
-      scene.add(new Line(new BufferGeometry().setFromPoints(sag), wire))
-    }
-  }
-  add(mergeGeometries(poles.map((g) => g.toNonIndexed())), paint.dark, 0, 0, -19)
-  const spots = [[-52, -36, 1.3], [-46, -41, 1], [-10, -38, 1.5], [-3, -42, 1.1], [3, -36, 0.9], [36, -39, 1.4], [44, -35, 1], [52, -41, 1.2], [70, -34, 1.5], [78, -8, 1.2], [80, 12, 1], [-86, -34, 1.4], [-94, 26, 1.2], [20, -45, 1.2], [66, 26, 1.1], [-70, -44, 1.6]]
-  const forest = new InstancedMesh(mergeGeometries([new ConeGeometry(3, 7, 7).translate(0, 5, 0), new ConeGeometry(2.2, 5.5, 7).translate(0, 8.4, 0)]), paint.tree, spots.length)
-  spots.forEach(([x, z, size], i) => {
-    place.position.set(x, 0, z)
-    place.rotation.set(0, i, 0)
-    place.scale.setScalar(size)
-    place.updateMatrix()
-    forest.setMatrixAt(i, place.matrix)
-  })
-  forest.castShadow = true
-  scene.add(forest)
+  makeForest(scene, pictures, free, small)
+  makeTufts(scene, pictures, free, small ? 3500 : 9000)
 
   // ---- trains
-  const shapes = {
-    body: new RoundedBoxGeometry(CAR, 2.5, 2.7, 3, 0.45).translate(0, 2.2, 0),
-    band: new BoxGeometry(CAR + 0.04, 0.55, 2.76).translate(0, 1.5, 0),
-    glass: new BoxGeometry(CAR - 1.1, 0.75, 2.78).translate(0, 2.55, 0),
-    under: new BoxGeometry(CAR - 1.2, 0.7, 2).translate(0, 0.75, 0),
-  }
   function buildTrain(color) {
-    const band = new MeshLambertMaterial({ color })
-    const cars = Array.from({ length: CARS }, () => {
-      const car = new Group()
-      add(shapes.body, paint.body, 0, 0, 0, car)
-      add(shapes.band, band, 0, 0, 0, car)
-      add(shapes.glass, paint.glass, 0, 0, 0, car)
-      add(shapes.under, paint.dark, 0, 0, 0, car)
+    const band = new MeshStandardMaterial({ color, roughness: 0.3 })
+    const lights = makeLamp()
+    const cars = Array.from({ length: CARS }, (_, i) => {
+      const car = makeCar(material, band, lights)
+      if (i) car.turned = true
       scene.add(car)
       return car
     })
-    const head = lamp('#ffffff', 7, cars[0])
-    head.position.set(CAR / 2 + 0.3, 1.7, 0)
+    const head = lamp('#fff1d6', 5, cars[0])
+    head.position.set(CAR / 2 + 0.4, 1.3, 0)
     return { cars, band, head }
   }
   const point = new Vector3()
-  const tangent = new Vector3()
+  const behind = new Vector3()
   function putTrain(train, path, s, hide) {
     const length = path.getLength()
     train.cars.forEach((car, i) => {
-      const u = MathUtils.clamp((s - CAR / 2 - i * (CAR + 0.5)) / length, 0, 1)
-      path.getPointAt(u, point)
-      path.getTangentAt(u, tangent)
-      car.position.set(point.x, 0.25, point.z)
-      car.rotation.y = Math.atan2(-tangent.z, tangent.x)
-      car.visible = !hide || (point.x > -70 && point.x < 46)
+      const middle = s - CAR / 2 - i * (CAR + 0.5)
+      path.getPointAt(MathUtils.clamp((middle + BOGIE) / length, 0, 1), point)
+      path.getPointAt(MathUtils.clamp((middle - BOGIE) / length, 0, 1), behind)
+      car.position.addVectors(point, behind).multiplyScalar(0.5)
+      car.position.y = RAIL_TOP
+      car.rotation.y = Math.atan2(behind.z - point.z, point.x - behind.x) + (car.turned ? Math.PI : 0)
+      car.visible = !hide || (car.position.x > -71 && car.position.x < 46)
     })
   }
   const parked = buildTrain('#2b2b2b')
@@ -303,7 +196,7 @@ export function createYard(canvas, { onFrame, onArrive }) {
   const trains = []
   const queue = []
   const pulses = []
-  let headlight = 0.3
+  let headlight = times.light.head
   let junction = null // the train that may use the junction now
 
   function plan(run) {
@@ -373,34 +266,31 @@ export function createYard(canvas, { onFrame, onArrive }) {
 
   // The answer travels back as light.
   function sendPulse(line) {
-    const sprite = lamp(terminals[line].color.clone().lerp(new Color('#fff'), 0.35), 9)
+    const sprite = lamp('#ffe9c4', 5)
     pulses.push({ sprite, line, s: paths[line].getLength() - 14 })
   }
 
   // ---- look
-  let palette = palettes.light
-  const inkColor = new Color()
-  const lampOn = new Color('#ffffff')
-  const lampOff = new Color('#1a1a1a')
-  const grey = new Color('#777777')
+  let time = times.light
+  const inkColor = new Color('#17191c')
+  const dead = new Color('#6b6b6b')
 
   function setTheme(theme) {
-    palette = palettes[theme]
+    time = times[theme]
     const css = getComputedStyle(document.documentElement)
-    for (const name of Object.keys(paint)) paint[name].color.set(palette[name])
-    paint.glass.emissive.set(theme === 'dark' ? '#ffffff' : '#000')
-    paint.glass.emissiveIntensity = theme === 'dark' ? 0.75 : 0
-    scene.fog.color.set(css.getPropertyValue('--panel').trim())
-    inkColor.set(theme === 'dark' ? '#a6a6a6' : '#141414')
-    home.color.set(theme === 'dark' ? '#666666' : '#929292')
-    wire.color.set(palette.dark)
-    sky.intensity = palette.sky
-    sun.intensity = palette.sun
+    scene.fog.color.set(time.haze)
+    sky.material.color.set(time.sky)
+    sun.color.set(time.sun)
+    sun.intensity = time.sunlight
+    scene.environmentIntensity = time.air
+    renderer.toneMappingExposure = time.exposure
+    gateway.room.emissiveIntensity = time.room
+    for (const light of nightLights) light.visible = theme === 'dark'
+    material.trainGlass.emissiveIntensity = theme === 'dark' ? 0.55 : 0
     terminals.forEach((t, i) => t.color.set(css.getPropertyValue(`--line-${i + 1}`).trim()))
-    boxLight.material.opacity = theme === 'dark' ? 0.55 : 0
-    parked.band.color.set(css.getPropertyValue('--line-4').trim())
-    headlight = theme === 'dark' ? 0.9 : 0.16
+    headlight = time.head
     for (const t of [...trains, ...spare]) t.head.material.opacity = headlight
+    for (const part of [home.lamps, home.inside]) part.emissiveIntensity = time.hall * 0.5
     dirty = true
   }
 
@@ -413,18 +303,18 @@ export function createYard(canvas, { onFrame, onArrive }) {
   }
 
   function paintLines(dt) {
-    terminals.forEach((t) => {
+    terminals.forEach((t, i) => {
       t.power = MathUtils.damp(t.power, t.wanted, 4, dt)
-      t.material.color.copy(grey).lerp(t.color, 0.25 + 0.75 * t.power)
-      t.inside.color.copy(lampOff).lerp(lampOn, t.power * 0.95)
-      t.light.material.color.copy(lampOn)
-      t.light.material.opacity = t.power * (palette === palettes.dark ? 0.4 : 0.12)
+      t.roof.color.copy(dead).lerp(t.color, 0.35 + 0.4 * t.power)
+      t.lamps.emissiveIntensity = t.power * (1.2 + time.hall)
+      nightLights[i + 1].intensity = 170 * t.power
+      t.inside.emissiveIntensity = t.power * time.hall * 0.4
     })
     signals.forEach(({ lights, state }) => {
       const lit = { open: 0, half_open: 1, closed: 2 }[state]
-      lights.forEach(({ bulb, halo, color }, i) => {
-        bulb.material.color.copy(color).multiplyScalar(i === lit ? 1 : 0.14)
-        halo.material.opacity = i === lit ? palette.lamp : 0
+      lights.forEach(({ bulb, halo }, i) => {
+        bulb.material.emissiveIntensity = i === lit ? 1.5 : 0.02
+        halo.material.opacity = i === lit ? time.halo : 0
       })
     })
   }
@@ -458,6 +348,7 @@ export function createYard(canvas, { onFrame, onArrive }) {
     }
     camera.position.copy(from)
     camera.lookAt(to)
+    sky.position.set(from.x, 0, from.z)
   }
 
   // Where to put the labels, in CSS pixels.
@@ -493,12 +384,26 @@ export function createYard(canvas, { onFrame, onArrive }) {
         continue
       }
       paths[p.line].getPointAt(p.s / paths[p.line].getLength(), point)
-      p.sprite.position.set(point.x, 1.4, point.z)
+      p.sprite.position.set(point.x, 0.9, point.z)
     }
     paintLines(dt)
     aim(dt, now)
   }
+  // A slow graphics chip gets fewer pixels, so that the trains keep running smoothly.
+  let [slow, counted] = [0, 0]
+  function ease(took) {
+    counted += 1
+    if (took > 30) slow += 1
+    if (counted < 60) return
+    if (slow > 30 && sharpness > 0.85) {
+      sharpness = Math.max(0.85, sharpness - 0.25)
+      renderer.setPixelRatio(sharpness)
+      resize()
+    }
+    slow = counted = 0
+  }
   function draw(now) {
+    if (!document.hidden) ease(now - last)
     const dt = Math.min(0.05, (now - last) / 1000)
     last = now
     if (!still || dirty) {
@@ -516,7 +421,6 @@ export function createYard(canvas, { onFrame, onArrive }) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    scene.fog.far = w / h < 0.85 ? 330 : 190
     dirty = true
   }
 
@@ -537,10 +441,13 @@ export function createYard(canvas, { onFrame, onArrive }) {
     start() { if (!frame) { last = performance.now(); frame = requestAnimationFrame(draw) } },
     stop() { cancelAnimationFrame(frame); frame = 0 },
     // Moves the scene by hand, for screenshots.
-    step(seconds) { for (let t = 0; t < seconds; t += 0.04) advance(0.04, t * 1000); renderer.render(scene, camera); onFrame?.(project) },
+    step(seconds) { for (let t = 0; t < seconds; t += 0.04) advance(0.04, t * 1000)
+      renderer.render(scene, camera); onFrame?.(project) },
     dispose() {
       cancelAnimationFrame(frame)
       renderer.dispose()
+      Object.values(pictures).forEach((picture) => picture.dispose())
+      forgetCar()
       scene.traverse((o) => { o.geometry?.dispose(); [o.material].flat().forEach((m) => m?.dispose()) })
     },
   }

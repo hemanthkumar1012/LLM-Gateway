@@ -111,7 +111,8 @@ nav .active { box-shadow: inset 0 -2px var(--ink); }
 /* start page */
 .film { position: relative; --screen: calc(100svh - 71px); background: var(--panel); }
 .scene { position: sticky; top: 71px; height: var(--screen); overflow: hidden; }
-.scene canvas { display: block; width: 100%; height: 100%; }
+.scene canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.8s; }
+.scene canvas.ready { opacity: 1; }
 .film > section { position: relative; height: var(--screen); padding: clamp(28px, 6vh, 64px) var(--gutter); pointer-events: none; }
 .film > section > * , .film > section .actions > * { pointer-events: auto; }
 .film .opening { margin-top: calc(var(--screen) * -1); }

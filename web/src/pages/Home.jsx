@@ -116,7 +116,7 @@ export default function Home() {
         <div className={chapter > 0.5 ? 'scene story' : 'scene'}>
           {flat
             ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} sent={sent} row={84} fast />{controls}</div>
-            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
+            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
         </div>
 
         <section className="opening">
