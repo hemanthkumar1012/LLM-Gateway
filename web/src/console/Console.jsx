@@ -59,7 +59,10 @@ export default function Console() {
         {workspace.email && (
           <Link className="me" to="/console/account">
             <Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={workspace.person.name || workspace.email} />
-            <b>{workspace.person.name || workspace.email}</b>
+            <span className="who" title={workspace.email}>
+              <b>{workspace.person.name || workspace.email.split('@')[0]}</b>
+              <small>{workspace.email}</small>
+            </span>
           </Link>
         )}
         {groups.map(([name, places]) => (

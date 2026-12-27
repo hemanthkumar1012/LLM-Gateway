@@ -345,12 +345,12 @@ input:not([type='checkbox']) { width: 100%; padding: 8px 10px 6px; font: inherit
 /* console */
 .page { padding: clamp(40px, 6vw, 76px) var(--gutter); min-height: 60vh; }
 .large { padding: 14px 26px 11px; font-size: 1.15rem; }
-.console { display: grid; grid-template-columns: 212px minmax(0, 1fr); min-height: calc(100vh - 140px); background: var(--white); }
+.console { display: grid; grid-template-columns: calc(var(--gutter) + 204px) minmax(0, 1fr); min-height: calc(100vh - 140px); background: var(--white); }
 .rail { display: flex; flex-direction: column; gap: 0; padding: 30px 0 30px var(--gutter); background: var(--panel); overflow: visible; }
 .rail strong { margin-bottom: 14px; font-size: 1.05rem; overflow-wrap: anywhere; padding-right: 16px; }
-.rail a { position: relative; padding: 6px 12px 4px 28px; }
+.rail a { position: relative; padding: 7px 12px 3px 30px; line-height: 1.6; }
 .rail a::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 6px; background: var(--ink); }
-.rail a::after { content: ''; position: absolute; left: 1px; top: 10px; width: 16px; height: 16px; border: 4px solid var(--ink); border-radius: 50%; background: var(--panel); }
+.rail a::after { content: ''; position: absolute; left: 1px; top: 50%; translate: 0 -50%; box-sizing: border-box; width: 18px; height: 18px; border: 4px solid var(--ink); border-radius: 50%; background: var(--panel); }
 .rail [role='group'] { display: grid; margin-bottom: 14px; }
 .rail span { padding: 0 0 3px 1px; color: var(--muted); font-size: 0.86rem; }
 .rail .active { box-shadow: none; background: var(--white); }
@@ -744,7 +744,10 @@ summary { cursor: pointer; font-weight: 600; }
 .avatar.large-avatar { width: 148px; height: 148px; border-width: 5px; font: 600 3rem var(--serif); }
 .rail .me { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; padding: 0 12px 0 0; }
 .rail .me::before, .rail .me::after { display: none; }
-.rail .me b { min-width: 0; font-weight: 600; line-height: 1.2; white-space: normal; overflow-wrap: anywhere; }
+.rail .me .who { display: grid; flex: 1; min-width: 0; padding: 3px 0 0; color: var(--ink); line-height: 1.3; }
+.rail .me b, .rail .me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail .me b { font-weight: 600; font-size: 1rem; }
+.rail .me small { color: var(--muted); font-weight: 400; font-size: 0.8rem; }
 .rail .avatar { display: inline-grid; padding: 0; color: var(--on-action); font-size: 0.95rem; }
 .account { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 32px clamp(28px, 4vw, 60px); align-items: start; }
 .card { display: grid; justify-items: start; gap: 12px; padding: 26px 24px; background: var(--panel); overflow-wrap: anywhere; }
@@ -923,7 +926,7 @@ footer a { color: var(--ink); font-weight: 700; }
 @media (max-width: 700px) {
   .account .two { grid-template-columns: minmax(0, 1fr); }
   .rail .me { margin: 0; padding: 0; }
-  .rail .me b { display: none; }
+  .rail .me .who { display: none; }
   .rail .avatar { width: 34px; height: 34px; }
   .member { gap: 10px; }
   .member .contact dl > div { grid-template-columns: 62px minmax(0, 1fr); }
