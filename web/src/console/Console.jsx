@@ -17,6 +17,8 @@ export default function Console() {
   const [workspace, setWorkspace] = useState(undefined) // undefined = not known yet, null = signed out
   const [note] = useState(readGoogleNote)
   const [waking, setWaking] = useState(false)
+  // Without an account people see the sign-in page first, once in every visit.
+  const [asked, setAsked] = useState(() => sessionStorage.getItem('without-account') === 'yes')
 
   useEffect(() => {
     if (note) history.replaceState(history.state, '', location.pathname) // a reload should not show it again
@@ -34,7 +36,14 @@ export default function Console() {
   if (workspace === undefined) {
     return <section className="page"><p role="status">{waking ? 'Waking up the free server. This can take a minute.' : 'Opening the console.'}</p></section>
   }
-  if (!workspace) return <Entrance onOpen={setWorkspace} note={note} />
+  if (!workspace || (!workspace.email && !asked)) {
+    const enter = (opened) => {
+      if (!opened.email) sessionStorage.setItem('without-account', 'yes')
+      setAsked(true)
+      setWorkspace(opened)
+    }
+    return <Entrance onOpen={enter} earlier={workspace} note={note} />
+  }
 
   return (
     <div className="console">

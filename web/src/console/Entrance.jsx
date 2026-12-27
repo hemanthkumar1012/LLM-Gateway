@@ -21,7 +21,7 @@ function Picture() {
   return <TrackMap stops={stops} runs={runs} row={92} />
 }
 
-export default function Entrance({ onOpen, note }) {
+export default function Entrance({ onOpen, earlier, note }) {
   const google = useGoogle()
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
@@ -74,7 +74,9 @@ export default function Entrance({ onOpen, note }) {
         <input id="password" type="password" autoComplete="current-password" required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <button disabled={busy}>Sign in</button>
         <p className="quiet small">
-          Only looking? <button type="button" className="link" disabled={busy} onClick={() => open('/guest')}>Try it without an account</button>
+          {earlier
+            ? <button type="button" className="link" disabled={busy} onClick={() => onOpen(earlier)}>Go on without an account</button>
+            : <>Only looking? <button type="button" className="link" disabled={busy} onClick={() => open('/guest')}>Try it without an account</button></>}
         </p>
       </form>
       <div className="picture"><Picture /></div>
