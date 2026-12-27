@@ -5,6 +5,7 @@ import { describe, titleOf } from '../providers'
 import { put, remove } from './api'
 import { useWorkspace } from './Console'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const states = {
   ok: ['On target', 'fixed'], no_data: ['No requests yet', ''], used_up: ['Budget used up', 'undone'],
@@ -15,7 +16,7 @@ const number = (v) => v.toLocaleString(undefined, { maximumFractionDigits: v < 1
 
 export default function Reliability() {
   const { data, reload } = useData('/objectives', 4000)
-  if (!data) return <p role="status">Loading the targets.</p>
+  if (!data) return <Loading>Loading your reliability targets</Loading>
   return (
     <>
       <h1>Reliability</h1>

@@ -7,6 +7,7 @@ import RouteMap from './RouteMap'
 import { ago, dollars } from './format'
 import useData from './useData'
 import useTraffic from './useTraffic'
+import Loading from '../components/Loading'
 
 const periods = [['15m', '15 minutes'], ['24h', '24 hours'], ['7d', '7 days'], ['30d', '30 days']]
 const waits = [
@@ -16,7 +17,7 @@ const waits = [
 
 export default function Overview() {
   const [period, setPeriod] = useState('15m')
-  const { data: routes, error } = useData('/routes')
+  const { data: routes } = useData('/routes')
   const { data: connected } = useData('/providers')
   const { data: live, setData: setLive } = useData('/live', 3000)
   const { data: stats } = useData(`/stats?period=${period}`, period === '15m' ? 3000 : 30000)
@@ -30,7 +31,7 @@ export default function Overview() {
   const { sent, left, start, stop } = useTraffic(route?.name, 2.5, (attempts) =>
     setRuns((all) => [...all, { number: ++number.current, attempts }].slice(-30)))
 
-  if (!routes || !connected) return <p role="status">Loading your workspace.{error && ' The server did not answer yet. Trying again.'}</p>
+  if (!routes || !connected) return <Loading>Loading your workspace</Loading>
 
   // A line keeps its colour in the chart: the one it has on the first route that uses it.
   const colors = {}
@@ -86,6 +87,7 @@ export default function Overview() {
           {periods.map(([value, title]) => <button key={value} aria-pressed={period === value} onClick={() => setPeriod(value)}>{title}</button>)}
         </div>
       </div>
+      {!totals && <Loading small>Loading the numbers</Loading>}
       {totals && (
         <>
           <dl className="figures">
@@ -114,6 +116,7 @@ export default function Overview() {
       )}
 
       <h2>What happened</h2>
+      {!events && <Loading small>Loading the latest events</Loading>}
       <ul className="events">
         {events?.slice(0, 8).map((e) => <li key={e.id} className={e.kind}><span>{e.text}</span><time>{ago(e.created_at)}</time></li>)}
       </ul>

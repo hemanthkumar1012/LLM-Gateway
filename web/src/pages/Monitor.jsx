@@ -6,6 +6,7 @@ import { timeLabel } from '../charts/scale'
 import ConditionSelect from '../components/ConditionSelect'
 import { useGateway } from '../gateway'
 import { providers, titleOf } from '../providers'
+import Loading from '../components/Loading'
 
 const TRAFFIC_SECONDS = 40
 const EVERY_MS = 250
@@ -79,7 +80,7 @@ export default function Monitor() {
         ))}
       </div>
 
-      {!data && <p className="quiet">{status ? 'Loading the numbers.' : 'Waking up the free server. This can take a minute.'}</p>}
+      {!data && <Loading small>{status ? 'Loading the numbers' : 'Waking up the server'}</Loading>}
       {data && (
         <>
           <dl className="figures">

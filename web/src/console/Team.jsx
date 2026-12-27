@@ -5,6 +5,7 @@ import Avatar from './Avatar'
 import Contact from './Contact'
 import { useWorkspace } from './Console'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const roles = [
   ['owner', 'Owner', 'Everything, also members, providers and alerts'],
@@ -37,7 +38,7 @@ export default function Team() {
     setCopied(false)
   })
 
-  if (!data) return <p role="status">Loading the team.</p>
+  if (!data) return <Loading>Loading your team</Loading>
   return (
     <>
       <h1>Team</h1>

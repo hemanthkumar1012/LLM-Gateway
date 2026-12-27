@@ -6,6 +6,7 @@ import { useWorkspace } from './Console'
 import { ago, dollars } from './format'
 import PickLine from './PickLine'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const verdicts = { better: 'New answer is better', equal: 'Equal', worse: 'New answer is worse', not_judged: 'Not judged', failed: 'Failed' }
 const percent = (v) => `${Math.round(100 * v)}%`
@@ -28,7 +29,7 @@ function Start() {
   const route = form.route || routes?.[0]?.name
   const { data: material } = useData(route ? `/replays/material/${encodeURIComponent(route)}` : '/me')
 
-  if (!routes || !connected || !replays) return <p role="status">Loading replays.</p>
+  if (!routes || !connected || !replays) return <Loading>Loading your replays</Loading>
   const set = (change) => setForm({ ...form, ...change })
   const providerName = (t) => connected.providers.find((p) => p.id === t.provider_id)?.name ?? 'Removed provider'
   const enough = form.source === 'samples' || material?.kept >= 5
@@ -127,7 +128,7 @@ function Report({ id }) {
   const [only, setOnly] = useState('all')
 
   if (error && !replay) return <p className="problem">{error}</p>
-  if (!replay) return <p role="status">Loading the replay.</p>
+  if (!replay) return <Loading>Loading this replay</Loading>
   if (running && replay.state !== 'running') setRunning(false)
 
   const s = replay.summary

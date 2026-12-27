@@ -3,6 +3,7 @@ import { post, remove } from './api'
 import { useWorkspace } from './Console'
 import { ago } from './format'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const rules = {
   line_closed: { title: 'A line is closed after failures' },
@@ -38,7 +39,7 @@ export default function Alerts() {
     setBusy(false)
   }
 
-  if (!alerts) return <p role="status">Loading alerts.</p>
+  if (!alerts) return <Loading>Loading your alerts</Loading>
   return (
     <>
       <h1>Alerts</h1>

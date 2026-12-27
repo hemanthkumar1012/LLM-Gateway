@@ -4,6 +4,7 @@ import { lineColors } from '../providers'
 import { post } from './api'
 import RouteEditor from './RouteEditor'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 export default function Routes() {
   const { id } = useParams()
@@ -12,7 +13,7 @@ export default function Routes() {
   const { data: connected } = useData('/providers')
   const [error, setError] = useState('')
 
-  if (!routes || !connected) return <p role="status">Loading the routes.</p>
+  if (!routes || !connected) return <Loading>Loading your routes</Loading>
   const nameOf = (t) => connected.providers.find((p) => p.id === t.provider_id)?.name
 
   if (id) {

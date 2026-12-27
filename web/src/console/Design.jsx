@@ -6,6 +6,7 @@ import { post, put } from './api'
 import { useWorkspace } from './Console'
 import { dollars } from './format'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const goals = [95, 99, 99.5, 99.9]
 const percent = (v) => (v === 1 ? '100%' : `${(100 * v).toFixed(v > 0.9995 ? 2 : 1)}%`)
@@ -35,7 +36,7 @@ export default function Design() {
     ...d, id: `${d.order.join('-')}${d.hedge ? 'h' : ''}`, passes: 100 * d.good >= good - 1e-9 && d.p95 !== null && d.p95 <= wait,
   })), [data, good, wait])
 
-  if (!routes || !connected) return <p role="status">Loading the design studio.</p>
+  if (!routes || !connected) return <Loading>Loading the design studio</Loading>
   if (!route) return <><h1>Design studio</h1><p>Create a <Link to="/console/routes">route</Link> first.</p></>
 
   const colors = lineColors(route.targets, connected.providers)
@@ -99,7 +100,7 @@ export default function Design() {
           {mayEdit && <button className="primary" disabled={!!busy} onClick={measure}>{busy === 'measure' ? 'Measuring' : 'Measure the lines'}</button>}
         </div>
       )}
-      {!data && <p role="status">Playing the designs.</p>}
+      {!data && <Loading small>Trying every design on your traffic</Loading>}
 
       {designs.length > 0 && (
         <>

@@ -8,6 +8,7 @@ import { goToGoogle, useGoogle } from './google'
 import { squarePhoto } from './photo'
 import { useSession } from '../session'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const about = [
   ['name', 'Name', { autoComplete: 'name', maxLength: 60 }],
@@ -42,7 +43,7 @@ function Page() {
   const navigate = useNavigate()
   const session = useSession()
   const google = useGoogle()
-  const { data: account, setData: setAccount, error: loading } = useData('/account')
+  const { data: account, setData: setAccount } = useData('/account')
   const [form, setForm] = useState(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -92,7 +93,7 @@ function Page() {
     await goToGoogle('keep')
   })
 
-  if (!account || !form) return <p role="status">Loading your account.{loading && ' The server did not answer yet. Trying again.'}</p>
+  if (!account || !form) return <Loading>Loading your account</Loading>
 
   const changed = fields.some((key) => form[key] !== account[key])
   const field = ([key, title, options]) => (

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { post, remove } from './api'
 import { ago, dollars } from './format'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const fresh = { name: '', rpm: 60, budget_usd: 5, days: '', mask: true, batch: false }
 
@@ -101,6 +102,7 @@ export default function Keys() {
               ))}
             </tbody>
           </table>
+          {!keys && <Loading small>Loading your keys</Loading>}
         </div>
         <form onSubmit={create}>
           <h2>Create a key</h2>

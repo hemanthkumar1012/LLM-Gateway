@@ -1,3 +1,4 @@
+import TryIt from '../components/TryIt'
 export const repo = 'https://github.com/hemanthkumar1012/LLM-Gateway'
 const file = (path) => `${repo}/blob/main/${path}`
 
@@ -70,20 +71,11 @@ export default function HowItWorks() {
 
       <div className="use">
         <div>
-          <h2>Use it from your own code</h2>
-          <p>It speaks the OpenAI format. Change the address and keep the rest of your code.</p>
+          <h2>Try it, then use it in your app</h2>
+          <p>Ask something and see which line answered. It speaks the OpenAI format, so in your own app you change only the address.</p>
           <a className="button primary" href={repo}>View the code on GitHub</a>
         </div>
-        <pre><code>{`from openai import OpenAI
-
-client = OpenAI(
-    base_url="http://localhost:8000/v1",
-    api_key="demo-search",
-)
-client.chat.completions.create(
-    model="demo",
-    messages=[{"role": "user", "content": "Hello"}],
-)`}</code></pre>
+        <TryIt />
       </div>
     </section>
   )

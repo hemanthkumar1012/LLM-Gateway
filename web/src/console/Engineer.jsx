@@ -5,6 +5,7 @@ import { get, post, put } from './api'
 import { useWorkspace } from './Console'
 import { ago } from './format'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const states = {
   working: 'Working on it', waiting: 'Waiting for your decision', fixed: 'Fixed', undone: 'Taken back', dismissed: 'Closed without a change', healthy: 'Nothing wrong',
@@ -26,7 +27,7 @@ export default function Engineer() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
 
-  if (!data || !routes || !connected) return <p role="status">Loading the engineer.</p>
+  if (!data || !routes || !connected) return <Loading>Loading the AI engineer</Loading>
   const { incidents, brain } = data
   const incident = incidents.find((i) => i.id === search.get('id')) ?? incidents[0]
 

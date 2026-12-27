@@ -5,6 +5,7 @@ import { money, titleOf } from '../providers'
 import { get } from './api'
 import { clock, statusText } from './format'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const filters = [['all', 'All'], ['rescued', 'Saved by a backup'], ['failed', 'Failed'], ['cached', 'From the cache']]
 
@@ -50,6 +51,7 @@ export default function Requests() {
           </tbody>
         </table>
       </div>
+      {!first && <Loading small>Loading your requests</Loading>}
       {rows.length >= 50 && !atEnd && <button onClick={more}>Show older requests</button>}
       <Detail request={open} onClose={() => setOpen(null)} />
     </>

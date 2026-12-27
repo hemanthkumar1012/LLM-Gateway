@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
 import { useSession } from '../session'
 import { post } from './api'
 import Avatar from './Avatar'
+import Loading from '../components/Loading'
 
 export const groups = [
   ['Watch', [['/console', 'Overview'], ['/console/reliability', 'Reliability'], ['/console/requests', 'Requests'], ['/console/alerts', 'Alerts']]],
@@ -26,7 +27,7 @@ export default function Console() {
   }, [workspace, guest])
 
   if (!workspace) {
-    return <section className="page"><p role="status">{error || (waking ? 'Waking up the free server. This can take a minute.' : 'Opening the console.')}</p></section>
+    return error ? <section className="page"><p role="alert">{error}</p></section> : <Loading>{waking ? 'Waking up the server' : 'Opening your console'}</Loading>
   }
 
   return (

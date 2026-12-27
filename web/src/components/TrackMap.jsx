@@ -72,7 +72,7 @@ function Train({ path, color, reverse, stopAt = 1, fade, duration, onArrive }) {
 
   return (
     <g ref={ref}>
-      <rect x="-15" y="-8" width="30" height="16" rx="5" className={color ? 'train' : 'train asking'} style={{ fill: color }} />
+      <rect x="-13" y="-7" width="26" height="14" rx="5" className={color ? 'train' : 'train asking'} style={{ fill: color }} />
     </g>
   )
 }
@@ -163,9 +163,9 @@ export default function TrackMap({ stops, runs = [], sent = 0, row = 134, vertic
           <path key={stops[i].target} ref={(el) => { lines.current[i] = el }} d={d} className={stops[i].breaker === 'open' ? 'track closed' : 'track'} style={{ stroke: stops[i].color }} />
         ))}
         <path ref={inbound} d={map.inbound} className="track" style={{ stroke: 'var(--ink)' }} />
-        <circle cx={map.app[0]} cy={map.app[1]} r={map.narrow ? 7 : 13} className="station" />
-        <circle cx={map.junction[0]} cy={map.junction[1]} r={map.narrow ? 11 : 19} className={waiting ? 'station waiting' : 'station'} />
-        {map.signals.map(([x, y], i) => <circle key={stops[i].target} cx={x} cy={y} r="7" className={`signal ${stops[i].breaker ?? 'unknown'}`} />)}
+        <circle cx={map.app[0]} cy={map.app[1]} r={map.narrow ? 6 : 9} className="station" />
+        <circle cx={map.junction[0]} cy={map.junction[1]} r={map.narrow ? 10 : 14} className={waiting ? 'station waiting' : 'station'} />
+        {map.signals.map(([x, y], i) => <circle key={stops[i].target} cx={x} cy={y} r="6" className={`signal ${stops[i].breaker ?? 'unknown'}`} />)}
         {map.labels.map(([text, x, y, anchor]) => <text key={text} x={x} y={y} textAnchor={anchor}>{text}</text>)}
         {trains.map((train) => <Train key={train.id} {...train} />)}
       </svg>

@@ -3,6 +3,7 @@ import Path from '../components/Path'
 import { post, stream } from './api'
 import { money } from '../providers'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const SCHEMA = `{
   "type": "object",
@@ -40,7 +41,7 @@ export default function Playground() {
 
   useEffect(() => () => abort.current.abort(), [])
 
-  if (!routes) return <p role="status">Loading the playground.</p>
+  if (!routes) return <Loading>Loading the playground</Loading>
   if (!routes.length) return <p>Create a route first, then you can talk to it here.</p>
 
   const nameOf = (side) => sides[side] || routes[Math.min(side, routes.length - 1)].name

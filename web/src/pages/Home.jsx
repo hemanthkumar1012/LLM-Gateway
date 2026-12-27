@@ -5,12 +5,13 @@ import outage from '../../../bench/results.json'
 import speed from '../../../bench/speed.json'
 import ChaosTimeline from '../charts/ChaosTimeline'
 import { ask, demoKeys } from '../api'
-import Snippet from '../components/Snippet'
+import TryIt from '../components/TryIt'
 import Path from '../components/Path'
 import ServiceLevel from '../components/ServiceLevel'
 import TrackMap from '../components/TrackMap'
 import { useGateway } from '../gateway'
 import { lineState, providers } from '../providers'
+import Loading from '../components/Loading'
 
 const Yard = lazy(() => import('../scene/Yard'))
 
@@ -115,7 +116,7 @@ export default function Home() {
         <div className={chapter > 0.5 ? 'scene story' : 'scene'}>
           {flat
             ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} sent={sent} row={84} fast />{controls}</div>
-            : <Suspense fallback={null}><Yard lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
+            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
         </div>
 
         <section className="opening">
@@ -152,7 +153,7 @@ export default function Home() {
           <h2>Change one address, keep your code</h2>
           <p>It speaks the OpenAI format, so the libraries you already use keep working, with streaming, tool calls and checked JSON. Behind it you can use Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek.</p>
         </div>
-        <Snippet />
+        <TryIt />
       </section>
 
       <section className="band dark">

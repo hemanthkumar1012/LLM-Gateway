@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router'
 import { useSession } from '../session'
 import { post } from './api'
 import { goToGoogle, useGoogle } from './google'
+import Loading from '../components/Loading'
 
 // Opened from an invitation link. The token stands after the # of the address.
 export default function Join() {
@@ -46,7 +47,7 @@ export default function Join() {
     <section className="page join">
       <h1>{invitation ? `Join ${invitation.workspace}` : 'Invitation'}</h1>
       {error && <p className="problem" role="alert">{error}</p>}
-      {!invitation && !error && <p role="status">Opening the invitation.</p>}
+      {!invitation && !error && <Loading small>Opening your invitation</Loading>}
       {invitation && (
         <form onSubmit={join}>
           <p>You will join as {invitation.role}.</p>

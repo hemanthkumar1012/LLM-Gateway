@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { post, remove } from './api'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 export default function Providers() {
   const { data, reload } = useData('/providers')
@@ -9,7 +10,7 @@ export default function Providers() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  if (!data) return <p role="status">Loading the providers.</p>
+  if (!data) return <Loading>Loading your providers</Loading>
   const kind = data.kinds.find((k) => k.kind === form.kind)
 
   async function connect(event) {

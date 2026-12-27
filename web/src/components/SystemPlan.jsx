@@ -73,7 +73,7 @@ function Part({ at: [x, y], part, tall, dead, lit, open, onOpen }) {
     <g className={`part ${dead ? 'dead' : ''} ${lit ? 'lit' : ''}`} transform={`translate(${x - w / 2} ${y - h / 2})`} role="button" tabIndex="0" aria-expanded={open}
       aria-label={`${part.name}${dead ? ', not working' : ''}`} onClick={onOpen} onKeyDown={press}>
       <rect width={w} height={h} />
-      {part.color && <rect className="stripe" width={tall ? 6 : 9} height={h} style={{ fill: part.color }} />}
+      {part.color && <rect className="stripe" width={tall ? 4 : 5} height={h} style={{ fill: part.color }} />}
       <text x={w / 2 + (part.color ? 4 : 0)} y={h / 2 + 5} textAnchor="middle" style={{ fontSize: tall ? 14 : 17 }}>{part.name}</text>
       {dead && <path className="cross" d={`M${w - 14} -7l14 14m0 -14l-14 14`} />}
     </g>
@@ -99,5 +99,5 @@ function Runner({ d }) {
     frame = requestAnimationFrame(move)
     return () => cancelAnimationFrame(frame)
   }, [d])
-  return <><path ref={path} d={d} fill="none" /><g ref={dot} className="runner"><circle r="11" /></g></>
+  return <><path ref={path} d={d} fill="none" /><g ref={dot} className="runner"><circle r="8" /></g></>
 }

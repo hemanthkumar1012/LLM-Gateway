@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { get } from './api'
 import useData from './useData'
+import Loading from '../components/Loading'
 
 const PAGE = 50
 const when = (s) => new Date(s * 1000).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -9,7 +10,7 @@ export default function Activity() {
   const { data: first } = useData(`/events?limit=${PAGE}`)
   const [older, setOlder] = useState([])
   const [atEnd, setAtEnd] = useState(false)
-  if (!first) return <p role="status">Loading the activity.</p>
+  if (!first) return <Loading>Loading the activity log</Loading>
   const rows = [...first, ...older]
 
   async function more() {
