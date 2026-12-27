@@ -169,6 +169,8 @@ incidents = table(
 
 
 def make_engine():
+    """One pool of connections. On Postgres it is set up for reading: a single SELECT needs no BEGIN and
+    no ROLLBACK, and each of them is a trip to a database that may be in another city."""
     raw = os.getenv("DATABASE_URL", "")
     if not raw:
         engine = create_async_engine(f"sqlite+aiosqlite:///{os.getenv('SQLITE_PATH', 'workspaces.db')}")
@@ -182,10 +184,15 @@ def make_engine():
     url = url.difference_update_query(["sslmode", "channel_binding"])
     # Supabase and other poolers hand each transaction a different connection, so prepared
     # statements must not be reused by name.
-    return create_async_engine(url, pool_size=5, pool_pre_ping=True, connect_args={
+    return create_async_engine(url, pool_size=5, pool_pre_ping=True, isolation_level="AUTOCOMMIT", connect_args={
         "ssl": False if ssl == "disable" else ssl, "statement_cache_size": 0,
         "prepared_statement_name_func": lambda: f"__{uuid.uuid4()}__"},
     ).execution_options(schema_translate_map={None: SCHEMA})
+
+
+def for_writing(engine):
+    """The same pool, with real transactions."""
+    return engine if engine.dialect.name == "sqlite" else engine.execution_options(isolation_level="READ COMMITTED")
 
 
 def prepare(connection):

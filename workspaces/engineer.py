@@ -370,7 +370,7 @@ class Engineer:
             await self.step(incident, "done", f"I changed nothing: {e}")
             await self.save(incident, state="dismissed")
             return {"good": False}
-        self.s.forget(id_)
+        await self.s.forget(id_)
         await self.step(incident, "apply", f"Done: {a['text']}.", before=undo.get("before_text"), after=undo.get("after_text"))
         await self.save(incident, undo=undo)
         return {"good": True}
@@ -481,7 +481,7 @@ class Engineer:
                                                      & (db.keys.c[u["column"]] == u["after"])).values({u["column"]: u["before"]}))
         else:
             return "This change cannot be taken back."
-        self.s.forget(id_)
+        await self.s.forget(id_)
         return "I put everything back as it was."
 
 

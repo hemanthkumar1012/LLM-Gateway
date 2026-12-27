@@ -3,7 +3,7 @@ import asyncio
 import calendar
 import logging
 import time
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 
 from redis.exceptions import RedisError
 from sqlalchemy import delete, func, insert, select, update
@@ -18,14 +18,28 @@ from .secrets import Safe, fingerprint
 
 log = logging.getLogger("gateway")
 STALE_S = 3600              # how long the last known state may be used while the database is away
-CONFIG_TTL_S = 10            # other gateway copies notice a change within this time
+KEEP_S = 300                 # settings are read again after this time, changed or not
+CHECK_S = 1                  # how often the version is compared, so a change is noticed within this time
+NO_REDIS_S = 10              # without Redis nobody can say that something changed, so do not trust it for long
 KEEP_REQUESTS_S = 30 * 86400
 KEEP_GUESTS_S = 7 * 86400    # a workspace without an account is removed after a quiet week
 
 
+@dataclass
+class Known:
+    """Something read from the database, and the version of the settings that it belongs to."""
+    value: object
+    workspace_id: str
+    version: str
+    until: float       # when it has to be read again
+    checked: float = 0  # not yet: something may have changed while it was being read
+    read: float = field(default_factory=time.monotonic)
+
+
 class Service:
     def __init__(self, store, client, http, ask, refused):
-        self.engine, self.safe, self.store = db.make_engine(), Safe(), store
+        self.reader, self.safe, self.store = db.make_engine(), Safe(), store
+        self.engine = db.for_writing(self.reader)
         # ask(team, request) sends a request through the gateway itself, with all its protections.
         # It raises Refused when the gateway says no.
         self.client, self.http, self.ask, self.Refused, self.releases = client, http, ask, refused, None
@@ -33,7 +47,7 @@ class Service:
         self.temporary = self.engine.dialect.name == "sqlite"
         self.teams, self.spaces = {}, {}
         self.queue = asyncio.Queue(maxsize=10000)
-        self.jobs = []
+        self.jobs, self.small_jobs = [], set()
 
     async def start(self):
         await db.create_tables(self.engine)
@@ -41,7 +55,7 @@ class Service:
                      asyncio.create_task(alerts.watch(self, self.client))]
 
     async def stop(self):
-        for job in (*self.jobs[1:], *replay.running, *engineer.working):
+        for job in (*self.jobs[1:], *self.small_jobs, *replay.running, *engineer.working):
             job.cancel()
         await self.queue.put(None)
         await asyncio.wait([self.jobs[0]], timeout=5)
@@ -49,7 +63,7 @@ class Service:
 
     # ---- database helpers
     async def rows(self, query):
-        async with self.engine.connect() as c:
+        async with self.reader.connect() as c:
             return [dict(r) for r in (await c.execute(query)).mappings()]
 
     async def one(self, query):
@@ -59,18 +73,55 @@ class Service:
         async with self.engine.begin() as c:
             return [(await c.execute(q)).rowcount for q in queries]
 
+    def later(self, work):
+        """Runs something that nobody has to wait for."""
+        async def run():
+            try:
+                await work
+            except Exception:
+                log.warning("a background job failed", exc_info=True)
+        job = asyncio.create_task(run())
+        self.small_jobs.add(job)
+        job.add_done_callback(self.small_jobs.discard)
+
     # ---- configuration
+    async def still_true(self, known):
+        now = time.monotonic()
+        if now >= known.until:
+            return False
+        if now < known.checked + CHECK_S:
+            return True
+        try:
+            same = await self.store.settings_version(known.workspace_id) == known.version
+        except RedisError:
+            return now < known.read + NO_REDIS_S
+        if same:
+            known.checked = now
+        return same
+
+    async def version(self, workspace_id):
+        """Ask for it BEFORE reading the settings. A change in between then makes them look old, never new."""
+        try:
+            return await self.store.settings_version(workspace_id)
+        except RedisError:
+            return ""
+
     async def space(self, workspace_id):
         cached = self.spaces.get(workspace_id)
-        if cached and cached[0] > time.monotonic():
-            return cached[1]
-        workspace = await self.one(select(db.workspaces).where(db.workspaces.c.id == workspace_id))
-        ready = await self.ready_providers(workspace_id)
+        if cached and await self.still_true(cached):
+            return cached.value
+        version = await self.version(workspace_id)
+        workspace, ready, rows = await asyncio.gather(
+            self.one(select(db.workspaces).where(db.workspaces.c.id == workspace_id)),
+            self.ready_providers(workspace_id),
+            self.rows(select(db.routes).where(db.routes.c.workspace_id == workspace_id)))
+        if not workspace:
+            return None  # deleted a moment ago
 
         def line(t):
             return Target(ready[t["provider_id"]], t["model"], t["input_per_m"], t["output_per_m"], workspace_id)
 
-        chains, releases, rows = {}, {}, await self.rows(select(db.routes).where(db.routes.c.workspace_id == workspace_id))
+        chains, releases = {}, {}
         for r in rows:
             chain = [line(t) for t in r["targets"] if t["provider_id"] in ready]
             if chain:
@@ -82,7 +133,7 @@ class Service:
         def named(option):
             return frozenset(r["name"] for r in rows if r[option])
         space = Space(workspace_id, chains, named("hedge"), named("cache"), named("learn"), workspace["keep_text"], releases)
-        self.spaces[workspace_id] = (time.monotonic() + CONFIG_TTL_S, space)
+        self.spaces[workspace_id] = Known(space, workspace_id, version, time.monotonic() + KEEP_S)
         return space
 
     async def ready_providers(self, workspace_id):
@@ -113,7 +164,7 @@ class Service:
                 rest = [t for t in route["targets"] if (t["provider_id"], t["model"]) != (new["provider_id"], new["model"])]
                 values["targets"] = [new, *rest]
             await c.execute(update(db.routes).where(r.id == route_id).values(**values))
-        self.forget(workspace_id)
+        await self.forget(workspace_id)
         return dict(route)
 
     async def release_verdict(self, release, state, checks):
@@ -124,9 +175,23 @@ class Service:
         elif route := await self.end_release(workspace_id, release.route_id, release.id, "rolled_back", checks, reason(checks)):
             await self.add_event(workspace_id, "line_closed", f"{name} was taken off {route['name']}: {reason(checks)}")
 
-    def forget(self, workspace_id):
+    async def forget(self, workspace_id):
+        """Call this after every change of the settings, once it is saved. It reaches all gateway copies."""
         self.spaces.pop(workspace_id, None)
-        self.teams = {k: v for k, v in self.teams.items() if v[1].space.id != workspace_id}
+        self.teams = {k: v for k, v in self.teams.items() if v.workspace_id != workspace_id}
+        try:
+            await self.store.settings_changed(workspace_id)
+        except RedisError:
+            self.later(self._tell_the_others(workspace_id))
+
+    async def _tell_the_others(self, workspace_id):
+        end = time.monotonic() + KEEP_S  # after that nobody has the old settings any more
+        while time.monotonic() < end:
+            await asyncio.sleep(1)
+            try:
+                return await self.store.settings_changed(workspace_id)
+            except RedisError:
+                pass
 
     async def console_team(self, workspace_id, lines=None):
         """The console's own key. `lines` adds private routes, such as the model on test in a replay.
@@ -145,39 +210,49 @@ class Service:
         return await self._team(db.keys.c.key_hash == fingerprint(key), key)
 
     async def playground_team(self, workspace_id):
-        return await self._team((db.keys.c.workspace_id == workspace_id) & db.keys.c.internal, f"playground {workspace_id}")
+        return await self._team((db.keys.c.workspace_id == workspace_id) & db.keys.c.internal, f"playground {workspace_id}", workspace_id)
 
-    async def _team(self, condition, cache_key):
+    async def _team(self, condition, cache_key, workspace_id=None):
         cached = self.teams.get(cache_key)
-        if cached and cached[0] > time.monotonic():
-            return cached[1]
+        if cached and await self.still_true(cached):
+            return cached.value
         try:
-            team = await self._load_team(condition)
+            known = await self._load_team(condition, workspace_id)
         except (SQLAlchemyError, OSError) as e:
             # Without the database nobody can change a key or a route, so the last known state is still
             # the best one. It is used for an hour at most, because a revoked key must not live for ever.
-            if not cached or time.monotonic() > cached[0] + STALE_S:
+            if not cached or time.monotonic() > cached.until + STALE_S:
                 raise self.Refused(503, "not_ready", "The service cannot check keys right now. Try again in a moment.") from e
-            log.warning("the database is away, using the last known state of %s", cached[1].name)
-            return cached[1]
+            log.warning("the database is away, using the last known state of %s", cached.value.name)
+            return cached.value
         self.teams.pop(cache_key, None)
-        if team:
-            if len(self.teams) > 5000:
-                self.teams.clear()
-            self.teams[cache_key] = (time.monotonic() + CONFIG_TTL_S, team)
-        return team
+        if not known:
+            return None
+        if len(self.teams) > 5000:
+            self.teams.clear()
+        self.teams[cache_key] = known
+        return known.value
 
-    async def _load_team(self, condition):
-        row = await self.one(select(db.keys).where(condition))
+    async def _load_team(self, condition, workspace_id=None):
+        key = select(db.keys).where(condition)
+        if not workspace_id:
+            row = await self.one(key)
+            if not row:
+                return None
+            workspace_id = row["workspace_id"]
+        # The key is read again after its version is known. It may have been revoked a moment ago.
+        version = await self.version(workspace_id)
+        row, space = await asyncio.gather(self.one(key), self.space(workspace_id))
         if not row or row["revoked_at"] or (row["expires_at"] and row["expires_at"] < db.now()):
             return None
         team = Team(name=f"key {row['id']}", rpm=row["rpm"], tpm=row["rpm"] * 20000,
                     monthly_budget_usd=row["budget_usd"], mask_personal_data=row["mask"], batch=row["batch"],
-                    space=await self.space(row["workspace_id"]), key_id=row["id"])
+                    space=space, key_id=row["id"])
         await self._restore_budget(team)
-        await self.write(update(db.keys).where(db.keys.c.id == row["id"]).values(used_at=db.now()),
-                         update(db.workspaces).where(db.workspaces.c.id == row["workspace_id"]).values(seen_at=db.now()))
-        return team
+        self.later(self.write(update(db.keys).where(db.keys.c.id == row["id"]).values(used_at=db.now()),
+                         update(db.workspaces).where(db.workspaces.c.id == row["workspace_id"]).values(seen_at=db.now())))
+        lasts = min(KEEP_S, row["expires_at"] - db.now()) if row["expires_at"] else KEEP_S
+        return Known(team, workspace_id, version, time.monotonic() + lasts)
 
     def month_start_ms(self):
         return calendar.timegm(time.strptime(self.store.month(), "%Y-%m")) * 1000

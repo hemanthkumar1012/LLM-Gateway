@@ -1,5 +1,6 @@
 """Everything shared between gateway replicas lives in Redis and changes only through Lua,
 so each check-and-update is one atomic step."""
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from .batch import Batch
 
 LUA = Path(__file__).parent / "lua"
 BUDGET_TTL_S = 40 * 24 * 3600
+VERSION_TTL_S = 24 * 3600
 
 
 class Store:
@@ -49,6 +51,19 @@ class Store:
     async def usage(self, team):
         spent, holds, _ = self._budget(team, self.month())
         return int(await self.r.get(spent) or 0), int(await self.r.hget(holds, "_total") or 0)
+
+    # ---- the version of a workspace's settings, so that all gateway copies notice a change
+    async def settings_version(self, workspace_id):
+        """Never empty. If Redis lost its data there is a new version, and everything is read again."""
+        key = f"settings:{workspace_id}"
+        return await self.r.get(key) or await self._new_version(key, nx=True) or await self.r.get(key)
+
+    async def settings_changed(self, workspace_id):
+        await self._new_version(f"settings:{workspace_id}")
+
+    async def _new_version(self, key, nx=False):
+        version = uuid.uuid4().hex
+        return version if await self.r.set(key, version, nx=nx, ex=VERSION_TTL_S) else None
 
     # ---- circuit breaker
     async def breaker_acquire(self, target_id) -> int:

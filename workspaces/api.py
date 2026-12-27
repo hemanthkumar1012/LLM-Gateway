@@ -58,7 +58,7 @@ async def add_provider(body: NewProvider, request: Request, workspace: Workspace
            "sealed_key": service.safe.seal(key, workspace["id"]), "key_hint": key[-4:]}
     await service.write(insert(db.providers).values(**row))
     await tell(service, workspace, "provider", f"Provider {body.name} connected")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return show_provider(row) | {"models": len(models)}
 
 
@@ -87,7 +87,7 @@ async def remove_provider(provider_id: str, workspace: Workspace, service: Servi
         raise Problem(409, f"{p['name']} is still used by the route {', '.join(used)}. Take it off the route first.")
     await service.write(delete(db.providers).where(mine(db.providers, workspace, provider_id)))
     await tell(service, workspace, "provider", f"Provider {p['name']} removed")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return {"ok": True}
 
 
@@ -124,6 +124,7 @@ async def check_targets(service, workspace, body):
 
 @router.get("/routes")
 async def list_routes(workspace: Workspace, service: Service):
+    service.later(service.playground_team(workspace["id"]))  # ready before the first question in the playground
     return [show_route(r) for r in await service.rows(
         select(db.routes).where(mine(db.routes, workspace)).order_by(db.routes.c.created_at, db.routes.c.name))]
 
@@ -138,7 +139,7 @@ async def add_route(body: RouteForm, workspace: Workspace, service: Service):
     except IntegrityError:
         raise Problem(409, f"There is already a route named {body.name}.")
     await tell(service, workspace, "route", f"Route {body.name} created")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return show_route(row)
 
 
@@ -153,7 +154,7 @@ async def save_route(route_id: str, body: RouteForm, workspace: Workspace, servi
     except IntegrityError:
         raise Problem(409, f"There is already a route named {body.name}.")
     await tell(service, workspace, "route", f"Route {body.name} changed")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return show_route({**old, **body.model_dump()})
 
 
@@ -162,7 +163,7 @@ async def remove_route(route_id: str, workspace: Workspace, service: Service):
     r = await find(service, db.routes, workspace, route_id, "route")
     await service.write(delete(db.routes).where(mine(db.routes, workspace, route_id)))
     await tell(service, workspace, "route", f"Route {r['name']} deleted")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return {"ok": True}
 
 
@@ -209,7 +210,7 @@ async def start_release(route_id: str, body: ReleaseForm, request: Request, work
     release = {"id": db.new_id(), "state": "running", "started_at": db.now(), **body.model_dump()}
     await service.write(update(db.routes).where(mine(db.routes, workspace, route_id)).values(release=release))
     await tell(service, workspace, "release", f"{body.target.model} gets {body.share:.0%} of {route['name']}")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return await show_release(request, {**route, "release": release})
 
 
@@ -272,7 +273,7 @@ async def revoke_key(key_id: str, workspace: Workspace, service: Service):
     await service.write(update(db.keys).where(mine(db.keys, workspace, key_id) & db.keys.c.revoked_at.is_(None))
                         .values(revoked_at=db.now()))
     await tell(service, workspace, "key", f"Key {k['name']} revoked")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return {"ok": True}
 
 

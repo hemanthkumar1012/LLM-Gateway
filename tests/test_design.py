@@ -1,7 +1,9 @@
 """The planner against cases with a known answer, the design studio and the reliability targets."""
 import asyncio
 import random
+import time
 
+import httpx
 import numpy as np
 
 from tests.test_workspaces import open_console, saved  # noqa: F401
@@ -132,22 +134,69 @@ async def test_known_keys_keep_working_without_the_database():
 
     class Broken(s.Service):
         def __init__(self):
-            self.teams, self.Refused, self.away = {}, ApiError, False
+            self.teams, self.Refused, self.away, self.store = {}, ApiError, False, SameVersion()
 
-        async def _load_team(self, condition):
+        async def _load_team(self, condition, workspace_id):
             if self.away:
                 raise OperationalError("select", {}, OSError("no route to host"))
-            return Team("key 1", 10, 10, 1.0)
+            return s.Known(Team("key 1", 10, 10, 1.0), "w1", "v1", time.monotonic() + s.KEEP_S)
+
+    class SameVersion:
+        async def settings_version(self, workspace_id):
+            return "v1"
     service = Broken()
     known = await service._team(None, "gw_a")
     service.away = True
-    service.teams["gw_a"] = (service.teams["gw_a"][0] - 60, known)     # its ten seconds are over
+    service.teams["gw_a"].until = time.monotonic() - 60                 # it has to be read again
     assert await service._team(None, "gw_a") is known
     for key, age in (("gw_new", None), ("gw_a", s.STALE_S + 60)):       # never seen, or too long ago
         if age:
-            service.teams[key] = (service.teams[key][0] - age, known)
+            service.teams[key].until -= age
         try:
             await service._team(None, key)
             raise AssertionError("the key was accepted")
         except ApiError as e:
             assert e.status == 503
+
+
+async def test_a_change_on_one_gateway_reaches_the_other(stack, open_console):
+    me = await open_console()
+    key = await me.key()
+    body = {"model": "main", "messages": [{"role": "user", "content": "hi"}]}
+    async with httpx.AsyncClient(base_url=stack["gw"][1], headers={"authorization": f"Bearer {key}"}, timeout=20) as other:
+        assert (await other.post("/v1/chat/completions", json=body)).status_code == 200
+        await me("DELETE", f"/keys/{(await me('GET', '/keys'))[0]['id']}")
+        await asyncio.sleep(1.2)  # the other copy compares the version once a second
+        assert (await other.post("/v1/chat/completions", json=body)).status_code == 401
+
+
+async def test_settings_that_change_while_they_are_read_are_not_kept():
+    from workspaces import service as s
+
+    class Store:
+        version = "v1"
+
+        async def settings_version(self, workspace_id):
+            return self.version
+
+    class Quick(s.Service):
+        def __init__(self):
+            self.store, self.spaces, self.reads = Store(), {}, 0
+
+        async def ready_providers(self, workspace_id):
+            return {}
+
+        async def one(self, query):
+            self.reads += 1
+            if self.reads == 1:
+                self.store.version = "v2"  # someone saves a change right now
+            return {"keep_text": self.reads > 1}
+
+        async def rows(self, query):
+            return []
+    service = Quick()
+    assert not (await service.space("w")).keep_text
+    assert (await service.space("w")).keep_text       # the old answer was not trusted
+    for _ in range(5):
+        await service.space("w")
+    assert service.reads == 2                         # and now nothing is read again

@@ -146,7 +146,7 @@ async def delete_account(workspace: Workspace, response: Response, service: Serv
         delete(db.workspaces).where(db.workspaces.c.id.in_(alone)),
         delete(db.people).where(db.people.c.id == person))  # the memberships and the link to Google go with it
     for id_ in alone:
-        service.forget(id_)
+        await service.forget(id_)
     response.delete_cookie(COOKIE, path="/api")
     return {"ok": True}
 
@@ -201,14 +201,14 @@ async def save_settings(body: Settings, workspace: Workspace, service: Service):
     await service.write(*queries)
     if body.keep_text != workspace["keep_text"]:
         await tell(service, workspace, "settings", f"Keeping the text of requests was switched {'on' if body.keep_text else 'off'}")
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     return await describe(service, {**workspace, **body.model_dump()})
 
 
 @router.delete("/workspace")
 async def delete_workspace(workspace: Workspace, response: Response, service: Service):
     await service.write(delete(db.workspaces).where(db.workspaces.c.id == workspace["id"]))
-    service.forget(workspace["id"])
+    await service.forget(workspace["id"])
     response.delete_cookie(COOKIE, path="/api")
     return {"ok": True}
 
