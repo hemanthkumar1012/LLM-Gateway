@@ -1,0 +1,125 @@
+/* The glass: clear boxes with a bright rim that let the picture behind them through. */
+:root {
+  --bar: 92px; /* the floating bar at the top, with the room around it */
+  --clear: rgb(255 255 255 / 0.42);
+  --frost: rgb(255 255 255 / 0.66); /* for boxes with a lot of text */
+  --rim: inset 0 1px 1px rgb(255 255 255 / 0.95), inset 1px 0 1px rgb(255 255 255 / 0.5), inset -1px -1px 1px rgb(255 255 255 / 0.55), inset 0 0 0 0.5px rgb(255 255 255 / 0.6);
+  --lift: 0 0 0 0.5px rgb(20 30 45 / 0.16), 0 14px 34px -16px rgb(20 30 45 / 0.42);
+  --shine: linear-gradient(165deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.06) 42%, rgb(255 255 255 / 0.2));
+  --dark-glass: rgb(16 17 20 / 0.86);
+  --veil: linear-gradient(rgb(244 246 248 / 0.5), rgb(244 246 248 / 0.66));
+}
+:root[data-theme='dark'] {
+  --clear: rgb(22 26 34 / 0.42);
+  --frost: rgb(20 23 30 / 0.66);
+  --rim: inset 0 1px 1px rgb(255 255 255 / 0.36), inset 1px 0 1px rgb(255 255 255 / 0.12), inset -1px -1px 1px rgb(255 255 255 / 0.14), inset 0 0 0 0.5px rgb(255 255 255 / 0.2);
+  --lift: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 16px 38px -14px rgb(0 0 0 / 0.75);
+  --shine: linear-gradient(165deg, rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.06));
+  --dark-glass: rgb(246 247 249 / 0.92);
+  --veil: linear-gradient(rgb(11 13 18 / 0.76), rgb(11 13 18 / 0.86));
+}
+
+/* a soft sky behind every page */
+html { background: #dfe4e9; }
+[data-theme='dark'] { background: #0f1218; }
+body { background: none; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--veil), url('./sky-soft.webp') center / cover; pointer-events: none; }
+
+/* ---- the bar */
+.top { position: fixed; inset: 12px clamp(10px, 1.4vw, 22px) auto; z-index: 5; min-height: 64px; padding: 10px 14px 10px 20px; border: 0; background: none; }
+.top::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 32px; background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
+.top[data-lens]::before { backdrop-filter: url('#lens') blur(9px) saturate(1.7); }
+:root:has(.at-console) .top { padding-left: 20px; }
+.live, .arch-top, .monitor, .results, .how, .page, .privacy, .agent { padding-top: calc(var(--bar) + clamp(18px, 3.4vw, 48px)); }
+.console { padding-top: var(--bar); }
+.top nav { gap: clamp(0px, 0.35vw, 6px); }
+.top nav a { padding: 8px clamp(8px, 0.85vw, 14px) 6px; border-radius: 99px; transition: background 0.2s, box-shadow 0.2s; }
+.top nav a:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); text-decoration: none; }
+.top nav a.active { background: color-mix(in srgb, var(--solid) 55%, transparent); box-shadow: var(--rim), 0 3px 10px -5px rgb(0 0 0 / 0.35); }
+[data-theme='dark'] .top nav a.active { background: rgb(255 255 255 / 0.15); }
+
+/* ---- buttons and fields */
+button, .button { border-color: transparent; border-radius: 99px; background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); transition: background 0.2s, scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1); }
+button:active:not(:disabled), .button:active { scale: 0.965; }
+.primary, .button.primary { border-color: transparent; background: linear-gradient(170deg, rgb(255 255 255 / 0.24), transparent 45%), var(--dark-glass); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.35), inset 0 -1px 1px rgb(255 255 255 / 0.12), var(--lift); }
+.primary:hover:not(:disabled), .button.primary:hover { background: linear-gradient(170deg, rgb(255 255 255 / 0.34), transparent 55%), var(--dark-glass); }
+[data-theme='dark'] .primary { box-shadow: inset 0 1px 1px #fff, var(--lift); }
+select, textarea, input:not([type='checkbox'], [type='radio'], [type='range']) { border-color: var(--rule); border-radius: 14px; background-color: var(--white); box-shadow: inset 0 1px 3px rgb(20 30 45 / 0.09); }
+:is(.link, .try-more, .tile, .account-out, .auth-switch button, .auth-foot button, .auth-password button, .my-account, .drill-list button, .case-list button, .part, .steps button, .bulb, .no-glass) { box-shadow: none; }
+.link { border-radius: 4px; background: none; }
+.try-more, .account-out, .my-account { background: none; }
+.tile { border-radius: 18px; background: color-mix(in srgb, var(--solid) 26%, transparent); border-color: transparent; }
+.tile[aria-current] { background: var(--dark-glass); }
+.account-box li a, .account-out { border-radius: 14px; }
+.choices { gap: 2px; width: fit-content; max-width: 100%; padding: 4px; border-radius: 22px; background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.choices button { margin: 0; border-radius: 99px; background: none; box-shadow: none; }
+.choices button:hover:not(:disabled) { background: color-mix(in srgb, var(--solid) 40%, transparent); }
+.choices button[aria-pressed='true'] { background: var(--dark-glass); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), 0 4px 12px -6px rgb(0 0 0 / 0.5); }
+
+/* ---- over the moving railway and over other things the glass really blurs */
+.line-control, .opening .telegraph, .chapter > div, .opening .large:not(.primary), .drop-box, .auth-box { background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(14px) saturate(1.6); backdrop-filter: blur(14px) saturate(1.6); }
+.line-control { overflow: hidden; border: 0; border-radius: 22px; padding: 12px 14px 14px; }
+.line-control::after { content: ''; width: 26px; height: 4px; margin-top: 9px; border-radius: 9px; background: var(--line); }
+.opening .telegraph { border-radius: 99px; padding: 11px 20px 9px; }
+.chapter > div { border-radius: 30px; background: var(--shine), var(--frost); }
+.chapter > div, .opening { color: var(--ink); }
+.film .opening { padding-top: calc(var(--bar) + clamp(16px, 4vh, 44px)); }
+.top .drop-box { top: calc(100% + 20px); }
+.drop-box { border: 0; border-radius: 28px; background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(26px) saturate(1.7); backdrop-filter: blur(26px) saturate(1.7); }
+.dash-box form:focus-within { box-shadow: none; }
+.dash-box input:not([type='checkbox'], [type='radio'], [type='range']) { background: none; box-shadow: none; }
+
+/* ---- boxes in the pages. What is behind them is soft already, so they need no blur of their own. */
+.stage, .scores, .picked, .target-form, .practice, .replay-form, .split form, .card, .agent-desk, .steps, .part-note, .builder, .try-it, .tour.playing, .kept, .notice, .copy code, .reply, .tests li, .track-log > .ask {
+  border: 0; border-radius: 24px; background: var(--shine), var(--white); box-shadow: var(--rim), var(--lift);
+}
+.notice, .kept, .tests li, .copy code, .part-note { border-radius: 16px; }
+.notice { padding-left: 20px; }
+.notice::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--amber); }
+.agent-desk, .try-it { overflow: hidden; }
+.reply { border-radius: 22px 22px 22px 6px; }
+.builder .terminals li { border-radius: 16px; }
+pre { border-radius: 20px; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.2), var(--lift); }
+.scene canvas { border-radius: 0; }
+
+/* full-width parts of a page are panes that lie on the sky */
+.desk, .learned, .why, .drills, .invite { border-radius: 0; }
+
+/* ---- the console */
+:root:has(.at-console) { --gutter: clamp(10px, 1.4vw, 22px); }
+.console { grid-template-columns: 236px minmax(0, 1fr); gap: 0; padding-left: var(--gutter); min-height: calc(100vh - var(--bar) - 80px); }
+.rail { top: var(--bar); height: calc(100dvh - var(--bar) - 14px); padding: 20px 0 14px 22px; border-radius: 28px; background: var(--shine), var(--white); box-shadow: var(--rim), var(--lift); }
+.rail a { margin-right: 12px; border-radius: 99px; padding-inline: 12px; }
+.rail .active, .rail .active:hover { background: linear-gradient(170deg, rgb(255 255 255 / 0.2), transparent 50%), var(--dark-glass); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), 0 6px 16px -8px rgb(0 0 0 / 0.6); }
+.room { padding-top: 14px; }
+dialog, .crop { background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--rim), var(--lift); }
+dialog:not(.crop) { width: min(760px, calc(100vw - 24px)); height: calc(100dvh - 24px); margin: 12px 12px 12px auto; border-radius: 30px; }
+.crop { border: 0; border-radius: 30px; }
+dialog::backdrop { background: rgb(10 14 20 / 0.32); }
+
+/* ---- sign in */
+.auth-box { border-radius: 32px; background: var(--shine), var(--frost); }
+.auth input, .auth-main, .auth-other { border-radius: 14px; }
+.auth-foot { border-radius: 99px; }
+
+footer { margin-top: 0; border-top: 1px solid var(--rule); }
+
+@media (max-width: 700px) {
+  :root { --bar: 118px; }
+  .top { inset: 8px 8px auto; padding: 8px 10px 4px 14px; }
+  .top::before { border-radius: 28px; }
+  .top nav a { padding: 8px 11px 6px; }
+  .film .opening { padding-top: calc(var(--bar) + 8px); }
+  .line-control { padding: 9px 10px 10px; border-radius: 18px; }
+  .line-control::after { margin-top: 6px; }
+  .signs { inset-block-end: 90px; }
+  .top .drop-box { top: calc(100% + 8px); }
+  .console { padding: var(--bar) 10px 0; background: none; grid-template-columns: minmax(0, 1fr); }
+  .rail { height: auto; padding: 6px 8px; border-radius: 99px; }
+  .rail a { margin: 0; }
+  .room { padding: 20px 8px 50px; }
+}
+/* People who asked their device for less see-through get solid boxes. */
+@media (prefers-reduced-transparency: reduce) {
+  :root, :root[data-theme='dark'] { --clear: var(--solid); --frost: var(--solid); --white: var(--solid); }
+}
