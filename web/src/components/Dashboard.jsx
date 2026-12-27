@@ -1,22 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
-import {
-  FiActivity, FiBarChart2, FiBell, FiCheckCircle, FiClock, FiCpu, FiGitBranch, FiGrid, FiHelpCircle, FiHome, FiKey, FiLayers,
-  FiList, FiMap, FiMonitor, FiMoon, FiPenTool, FiPlay, FiRotateCcw, FiSearch, FiServer, FiSettings, FiShield, FiSun, FiTool, FiUser, FiUsers,
-} from 'react-icons/fi'
+import { FiGrid, FiMoon, FiSearch, FiSun } from 'react-icons/fi'
 import { groups } from '../console/Console'
+import { icons } from './icons'
 import useDrop from './useDrop'
 
 const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
-
-const icons = {
-  '/': FiHome, '/architecture': FiLayers, '/live': FiMap, '/agent': FiCpu, '/monitor': FiMonitor, '/results': FiCheckCircle, '/how': FiHelpCircle, '/privacy': FiShield,
-  '/console': FiBarChart2, '/console/reliability': FiActivity, '/console/requests': FiList, '/console/alerts': FiBell,
-  '/console/design': FiPenTool, '/console/engineer': FiTool, '/console/replays': FiRotateCcw, '/console/playground': FiPlay,
-  '/console/routes': FiGitBranch, '/console/providers': FiServer, '/console/keys': FiKey,
-  '/console/account': FiUser, '/console/team': FiUsers, '/console/activity': FiClock, '/console/settings': FiSettings,
-}
 
 const consolePages = groups.flatMap(([, places]) => places)
 const isAccount = ([path]) => path === '/console/account'

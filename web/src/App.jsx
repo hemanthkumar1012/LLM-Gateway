@@ -6,6 +6,7 @@ import Activity from './console/Activity'
 import Alerts from './console/Alerts'
 import AccountMenu from './components/AccountMenu'
 import Dashboard from './components/Dashboard'
+import { icons } from './components/icons'
 import Console from './console/Console'
 import Design from './console/Design'
 import Engineer from './console/Engineer'
@@ -64,7 +65,10 @@ function Header() {
     <header className={pathname.startsWith('/console') ? 'top at-console' : 'top'}>
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
-        {pages.slice(1, 6).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
+        {pages.slice(1, 6).map(([path, title]) => {
+          const Icon = icons[path]
+          return <NavLink key={path} to={path} end><Icon aria-hidden="true" />{title}</NavLink>
+        })}
       </nav>
       <Link className="button primary" to="/console"><span>Open </span>console</Link>
       <Dashboard pages={pages} dark={theme === 'dark'} toggleTheme={toggle} />
