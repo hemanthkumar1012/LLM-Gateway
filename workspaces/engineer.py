@@ -163,9 +163,9 @@ class Engineer:
         steps = [*incident["steps"], {"at": round(time.time() * 1000), "kind": kind, "text": text, **data}]
         await self.save(incident, steps=steps)
 
-    async def open(self, workspace_id, title, brain=None):
+    async def open(self, workspace_id, title, brain=None, line=None):
         incident = {"id": db.new_id(), "created_at": db.now(), "workspace_id": workspace_id, "title": title, "state": "working",
-                    "steps": [], "plan": {"brain": brain}, "undo": None, "touched_at": db.now()}
+                    "steps": [], "plan": {"brain": brain, "line": line}, "undo": None, "touched_at": db.now()}
         await self.s.write(insert(db.incidents).values(**incident))
         self.start(incident, None)
         return incident
@@ -183,13 +183,17 @@ class Engineer:
         task.add_done_callback(working.discard)
 
     async def line_closed(self, target):
-        """A breaker opened. Look into it at once, but only once for each problem."""
+        """A breaker opened. Look into it at once, but only once for each line. An old question that nobody
+        answered must not hide a new outage on another line."""
         i = db.incidents.c
-        if await self.s.one(select(i.id).where((i.workspace_id == target.scope) & (
-                i.state.in_(("working", "waiting")) | (i.created_at > db.now() - 600))).limit(1)):
-            return
-        if await self.s.store.r.set(f"incident:{target.scope}", 1, nx=True, ex=60):
-            await self.open(target.scope, f"{target.id} was closed after several failures", await self.brain(target.scope))
+        for x in await self.s.rows(select(i.state, i.plan, i.touched_at).where((i.workspace_id == target.scope) & (
+                i.state.in_(("working", "waiting")) | (i.created_at > db.now() - 600)))):
+            if x["state"] == "working" and x["touched_at"] > db.now() - STALE_S:
+                return  # the next failed test of this line asks again
+            if (x["plan"] or {}).get("line") == target.id:
+                return
+        if await self.s.store.r.set(f"incident:{target.scope}", 1, nx=True, ex=20):
+            await self.open(target.scope, f"{target.id} was closed after several failures", await self.brain(target.scope), target.id)
 
     async def brain(self, workspace_id):
         """The first route that starts with a real model. Simulated models cannot reason."""
@@ -301,7 +305,7 @@ class Engineer:
         cause = next(c for c in causes if c["id"] == plan["cause"])
         await self.step(incident, "reason", plan["why"], by=plan["by"], title=cause["title"], facts=cause["because"],
                         others=[c["title"] for c in causes if c is not cause][:4])
-        return {"plan": {**plan, "brain": brain, "title": cause["title"]}}
+        return {"plan": {**plan, "brain": brain, "line": incident["plan"].get("line"), "title": cause["title"]}}
 
     async def think(self, incident, brain, causes, facts):
         id_ = incident["workspace_id"]
@@ -358,6 +362,12 @@ class Engineer:
             await self.save(incident, state="dismissed", title=plan["title"], plan=plan)
         else:
             await self.save(incident, state="waiting", title=plan["title"], plan=plan)
+            i = db.incidents.c  # the facts have changed since the older questions were asked
+            for old in await self.s.rows(select(db.incidents).where(
+                    (i.workspace_id == incident["workspace_id"]) & (i.state == "waiting") & (i.id != incident["id"]))):
+                gone, = await self.s.write(update(db.incidents).where((i.id == old["id"]) & (i.state == "waiting")).values(state="dismissed"))
+                if gone:  # otherwise somebody has just decided it
+                    await self.step(old | {"state": "dismissed"}, "done", "A newer check replaced this suggestion.")
         return {}
 
     # ---- apply

@@ -17,6 +17,14 @@ async def investigate(me, *states, **body):
     return await until(me, f"/incidents/{(await me('POST', '/incidents', body))['id']}", *states)
 
 
+async def quiet(me):
+    """Wait until an investigation that started by itself is over."""
+    for _ in range(100):
+        if not any(i["state"] == "working" for i in (await me("GET", "/incidents"))["incidents"]):
+            return
+        await asyncio.sleep(0.1)
+
+
 async def order(me):
     names = {p["id"]: p["name"] for p in (await me("GET", "/providers"))["providers"]}
     return [names[t["provider_id"]] for t in (await me("GET", "/routes"))[0]["targets"]]
@@ -63,6 +71,7 @@ async def test_a_fix_that_does_not_help_is_undone(open_console):
     await me("POST", f"/incidents/{i['id']}/decision", {"yes": True})
     i = await until(me, f"/incidents/{i['id']}", "undone")
     assert await order(me) == ["Alpha", "Beta", "Gamma"]
+    await quiet(me)
     assert (await investigate(me, "dismissed"))["title"] == "No line of main answers"
 
 
@@ -156,3 +165,28 @@ async def test_a_dead_route_does_not_hide_a_fix_for_another_one(open_console):
         await asyncio.sleep(.1)
     i = await until(me, f"/incidents/{found[0]['id']}", "waiting", "dismissed", "healthy")
     assert i["state"] == "waiting" and "main" in str(i["action"])
+
+
+async def test_an_unanswered_question_does_not_hide_a_new_outage(open_console, stack):
+    me = await open_console()
+    key = await me.key()
+
+    async def outage(name, count):
+        await me("PUT", f"/lab/{name}", {"mode": "error"})
+        for _ in range(12):
+            await me.chat(key)
+        for _ in range(100):
+            found = (await me("GET", "/incidents"))["incidents"]
+            if len(found) >= count and found[0]["state"] == "waiting":
+                break
+            await asyncio.sleep(.1)
+        return found
+
+    first, = await outage("alpha", 1)
+    stack["redis"].delete(*stack["redis"].scan_iter("incident:*"))  # as if 20 seconds went by
+    await outage("beta", 2)
+    second = await until(me, f"/incidents/{(await me('GET', '/incidents'))['incidents'][0]['id']}", "waiting")
+    old = await until(me, f"/incidents/{first['id']}", "dismissed")
+    assert first["action"] == "Put Beta/cheap first on main and Alpha/fast last"
+    assert second["action"] == "Put Gamma/local first on main and Alpha/fast last"
+    assert old["steps"][-1]["text"] == "A newer check replaced this suggestion."
