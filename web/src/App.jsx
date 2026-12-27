@@ -126,7 +126,7 @@ export default function App() {
               <Route path="account" element={<Account />} />
               <Route path="settings" element={<Settings />} />
             </Route>
-            <Route path="*" element={<section className="how"><h1>This page does not exist</h1><p><Link to="/">Go to the start page</Link></p></section>} />
+            <Route path="*" element={<div className="how"><section><h1>This page does not exist</h1><p><Link to="/">Go to the start page</Link></p></section></div>} />
           </Routes></Door>
         </main>
         <footer>

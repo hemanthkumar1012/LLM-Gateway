@@ -43,12 +43,14 @@ function Bars({ caption, rows, format = percent, max = 100 }) {
 
 export default function Results() {
   return (
-    <section className="results">
-      <h1>What the load tests showed</h1>
-      <p className="lead">
-        All providers and votes in these tests are simulated, and everything ran on one 2-core machine.
-        The scripts are in the repository, so you can run them yourself.
-      </p>
+    <div className="results">
+      <header>
+        <h1>What the load tests showed</h1>
+        <p className="lead">
+          All providers and votes in these tests are simulated, and everything ran on one 2-core machine.
+          The scripts are in the repository, so you can run them yourself.
+        </p>
+      </header>
 
       <article>
         <div>
@@ -230,6 +232,6 @@ export default function Results() {
       <p className="lead">
         The gateway itself adds about {overhead} ms to each request. To see your own traffic, open the <Link to="/monitor">monitoring page</Link>.
       </p>
-    </section>
+    </div>
   )
 }

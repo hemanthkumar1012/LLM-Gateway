@@ -114,19 +114,21 @@ export default function Agent() {
 
   return (
     <section className="agent">
-      <div className="agent-intro">
-        <h1>A support agent that asks before it pays</h1>
-        <p>
-          Write as the customer, then decide as the manager. The agent is built with LangGraph. It reads the message,
-          looks up the order and the shop’s policies, writes a reply, checks it, and stops for your approval if money is involved.
-        </p>
-      </div>
+      <header>
+        <div className="agent-intro">
+          <h1>A support agent that asks before it pays</h1>
+          <p>
+            Write as the customer, then decide as the manager. The agent is built with LangGraph. It reads the message,
+            looks up the order and the shop’s policies, writes a reply, checks it, and stops for your approval if money is involved.
+          </p>
+        </div>
 
-      <ol className="loop" aria-label="Steps of the agent">
-        {steps.map(([step, title]) => (
-          <li key={step} className={current === step ? 'active' : visited.has(step) ? 'visited' : ''}>{title}</li>
-        ))}
-      </ol>
+        <ol className="loop" aria-label="Steps of the agent">
+          {steps.map(([step, title]) => (
+            <li key={step} className={current === step ? 'active' : visited.has(step) ? 'visited' : ''}>{title}</li>
+          ))}
+        </ol>
+      </header>
 
       <div className="agent-desk">
         <div className="conversation">

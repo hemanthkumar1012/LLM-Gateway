@@ -64,65 +64,73 @@ export default function Monitor() {
   const share = totals?.requests ? `${((100 * totals.answered) / totals.requests).toFixed(1)}%` : 'None yet'
 
   return (
-    <section className="monitor">
-      <h1>What users feel, live</h1>
-      <p className="lead">
-        Start the traffic, then set Alpha to “No answer”. The bars change shade, but the requests keep being answered.
-        This page shows the last 5 minutes, from all visitors.
-      </p>
+    <div className="monitor">
+      <section>
+        <h1>What users feel, live</h1>
+        <p className="lead">
+          Start the traffic, then set Alpha to “No answer”. The bars change shade, but the requests keep being answered.
+          This page shows the last 5 minutes, from all visitors.
+        </p>
 
-      <div className="controls">
-        {left > 0
-          ? <button onClick={stop}>Stop traffic ({left} s left)</button>
-          : <button className="primary" onClick={start} disabled={!status}>Send 4 requests a second</button>}
-        {providers.map((provider) => (
-          <label key={provider.name}><i style={{ background: provider.color }} />{provider.title}<ConditionSelect provider={provider} /></label>
-        ))}
-      </div>
+        <div className="controls">
+          {left > 0
+            ? <button onClick={stop}>Stop traffic ({left} s left)</button>
+            : <button className="primary" onClick={start} disabled={!status}>Send 4 requests a second</button>}
+          {providers.map((provider) => (
+            <label key={provider.name}><i style={{ background: provider.color }} />{provider.title}<ConditionSelect provider={provider} /></label>
+          ))}
+        </div>
+
+      </section>
 
       {!data && <Loading small>{status ? 'Loading the numbers' : 'Waking up the server'}</Loading>}
       {data && (
         <>
-          <dl className="figures">
-            <div><dt>Requests answered</dt><dd>{share}</dd></div>
-            <div><dt>Saved by a backup</dt><dd>{totals.rescued}</dd></div>
-            <div><dt>Money spent</dt><dd>{dollars(totals.spent_usd)}</dd></div>
-            <div><dt>Less than always using the first model</dt><dd>{dollars(totals.saved_usd)}</dd></div>
-          </dl>
+          <section>
+            <dl className="figures">
+              <div><dt>Requests answered</dt><dd>{share}</dd></div>
+              <div><dt>Saved by a backup</dt><dd>{totals.rescued}</dd></div>
+              <div><dt>Money spent</dt><dd>{dollars(totals.spent_usd)}</dd></div>
+              <div><dt>Less than always using the first model</dt><dd>{dollars(totals.saved_usd)}</dd></div>
+            </dl>
 
-          <div className="charts">
-            <StackedBars title="Who answered, every 10 seconds" buckets={data.buckets} series={answeredBy} step={data.step} />
-            <Lines title="How long users waited" buckets={data.buckets} series={times} />
-          </div>
+            <div className="charts">
+              <StackedBars title="Who answered, every 10 seconds" buckets={data.buckets} series={answeredBy} step={data.step} />
+              <Lines title="How long users waited" buckets={data.buckets} series={times} />
+            </div>
 
-          <h2>Providers</h2>
-          <div className="scroll">
-            <table>
-              <thead><tr><th>Provider</th><th>Answered</th><th>Failed or too slow</th><th>Not asked, line closed or full</th><th>Typical time</th></tr></thead>
-              <tbody>
-                {data.targets.length === 0 && <tr><td colSpan="5">No requests in the last 5 minutes</td></tr>}
-                {data.targets.map((t) => (
-                  <tr key={t.id}><td>{titleOf(t.id)}</td><td>{t.answered}</td><td>{t.failed}</td><td>{t.skipped}</td><td>{t.median_ms == null ? 'No answer yet' : `${t.median_ms} ms`}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          </section>
 
-          <details>
-            <summary>Show the numbers behind the charts</summary>
+          <section>
+            <h2>Providers</h2>
             <div className="scroll">
               <table>
-                <thead><tr><th>Time</th>{answeredBy.map((s) => <th key={s.name}>{s.name}</th>)}<th>Half faster than</th><th>Slowest 5% from</th></tr></thead>
+                <thead><tr><th>Provider</th><th>Answered</th><th>Failed or too slow</th><th>Not asked, line closed or full</th><th>Typical time</th></tr></thead>
                 <tbody>
-                  {data.buckets.filter((b) => b.median_ms != null || b.failed + b.refused > 0).map((b) => (
-                    <tr key={b.start}><td>{timeLabel(b.start)}</td>{answeredBy.map((s) => <td key={s.name}>{s.value(b)}</td>)}<td>{b.median_ms ?? 'None'}</td><td>{b.p95_ms ?? 'None'}</td></tr>
+                  {data.targets.length === 0 && <tr><td colSpan="5">No requests in the last 5 minutes</td></tr>}
+                  {data.targets.map((t) => (
+                    <tr key={t.id}><td>{titleOf(t.id)}</td><td>{t.answered}</td><td>{t.failed}</td><td>{t.skipped}</td><td>{t.median_ms == null ? 'No answer yet' : `${t.median_ms} ms`}</td></tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </details>
+
+            <details>
+              <summary>Show the numbers behind the charts</summary>
+              <div className="scroll">
+                <table>
+                  <thead><tr><th>Time</th>{answeredBy.map((s) => <th key={s.name}>{s.name}</th>)}<th>Half faster than</th><th>Slowest 5% from</th></tr></thead>
+                  <tbody>
+                    {data.buckets.filter((b) => b.median_ms != null || b.failed + b.refused > 0).map((b) => (
+                      <tr key={b.start}><td>{timeLabel(b.start)}</td>{answeredBy.map((s) => <td key={s.name}>{s.value(b)}</td>)}<td>{b.median_ms ?? 'None'}</td><td>{b.p95_ms ?? 'None'}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
         </>
       )}
-    </section>
+    </div>
   )
 }

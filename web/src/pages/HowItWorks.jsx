@@ -45,17 +45,19 @@ const decisions = [
 
 export default function HowItWorks() {
   return (
-    <section className="how">
-      <h1>The journey of one request</h1>
-      <ol className="journey">
-        {journey.map(([title, text, path]) => (
-          <li key={title}>
-            <h3>{title}</h3>
-            <p>{text}</p>
-            <a href={file(path)}>{path}</a>
-          </li>
-        ))}
-      </ol>
+    <div className="how">
+      <section>
+        <h1>The journey of one request</h1>
+        <ol className="journey">
+          {journey.map(([title, text, path]) => (
+            <li key={title}>
+              <h3>{title}</h3>
+              <p>{text}</p>
+              <a href={file(path)}>{path}</a>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="decisions">
         <h2>Why it is built this way</h2>
@@ -77,6 +79,6 @@ export default function HowItWorks() {
         </div>
         <TryIt />
       </div>
-    </section>
+    </div>
   )
 }

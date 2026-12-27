@@ -7,7 +7,9 @@
   --lift: 0 0 0 0.5px rgb(20 30 45 / 0.16), 0 14px 34px -16px rgb(20 30 45 / 0.42);
   --shine: linear-gradient(165deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.06) 42%, rgb(255 255 255 / 0.2));
   --dark-glass: rgb(16 17 20 / 0.86);
-  --veil: linear-gradient(rgb(244 246 248 / 0.5), rgb(244 246 248 / 0.66));
+  --pane: rgb(255 255 255 / 0.72); /* for whole parts of a page */
+  --night: rgb(16 18 23 / 0.8);
+  --yard: url('./yard-day.webp');
 }
 :root[data-theme='dark'] {
   --clear: rgb(22 26 34 / 0.42);
@@ -16,21 +18,22 @@
   --lift: 0 0 0 0.5px rgb(0 0 0 / 0.5), 0 16px 38px -14px rgb(0 0 0 / 0.75);
   --shine: linear-gradient(165deg, rgb(255 255 255 / 0.15), rgb(255 255 255 / 0.02) 42%, rgb(255 255 255 / 0.06));
   --dark-glass: rgb(246 247 249 / 0.92);
-  --veil: linear-gradient(rgb(11 13 18 / 0.76), rgb(11 13 18 / 0.86));
+  --pane: rgb(18 21 28 / 0.7);
+  --night: rgb(12 14 19 / 0.76);
+  --yard: url('./yard-night.webp');
 }
 
-/* a soft sky behind every page */
+/* the railway yard, a little out of focus, behind every page */
 html { background: #dfe4e9; }
 [data-theme='dark'] { background: #0f1218; }
 body { background: none; }
-body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--veil), url('./sky-soft.webp') center / cover; pointer-events: none; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: var(--yard) center / cover; pointer-events: none; }
 
 /* ---- the bar */
 .top { position: fixed; inset: 12px clamp(10px, 1.4vw, 22px) auto; z-index: 5; min-height: 64px; padding: 10px 14px 10px 20px; border: 0; background: none; }
-.top::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 32px; background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
+.top::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 32px; background: var(--shine), rgb(255 255 255 / 0.62); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.7); backdrop-filter: blur(16px) saturate(1.7); }
 .top[data-lens]::before { backdrop-filter: url('#lens') blur(9px) saturate(1.7); }
 :root:has(.at-console) .top { padding-left: 20px; }
-.live, .arch-top, .monitor, .results, .how, .page, .privacy, .agent { padding-top: calc(var(--bar) + clamp(18px, 3.4vw, 48px)); }
 .console { padding-top: var(--bar); }
 .top nav { gap: clamp(0px, 0.35vw, 6px); }
 .top nav a { padding: 8px clamp(8px, 0.85vw, 14px) 6px; border-radius: 99px; transition: background 0.2s, box-shadow 0.2s; }
@@ -46,6 +49,7 @@ body::before { content: ''; position: fixed; inset: 0; z-index: -1; background: 
   .top nav a { padding-inline: 8px; font-size: 0.93rem; }
 }
 [data-theme='dark'] .top nav a.active { background: rgb(255 255 255 / 0.15); }
+[data-theme='dark'] .top::before { background: var(--shine), rgb(18 21 28 / 0.62); }
 
 /* ---- buttons and fields */
 button, .button { border-color: transparent; border-radius: 99px; background: var(--shine), var(--clear); box-shadow: var(--rim), var(--lift); transition: background 0.2s, scale 0.18s cubic-bezier(0.3, 1.6, 0.6, 1); }
@@ -91,16 +95,44 @@ select, textarea, input:not([type='checkbox'], [type='radio'], [type='range']) {
 pre { border-radius: 20px; box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.2), var(--lift); }
 .scene canvas { border-radius: 0; }
 
-/* full-width parts of a page are panes that lie on the sky */
-.desk, .learned, .why, .drills, .invite { border-radius: 0; }
+/* ---- every part of a page is a glass card over the yard */
+main > * { animation-fill-mode: backwards; } /* a finished animation that stays switched on would hide the yard from the glass */
+.live, .architecture, .monitor, .results, .how, .agent, .after { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(14px, 2vw, 26px); }
+.live, .architecture, .monitor, .results, .how, .agent { padding: calc(var(--bar) + 6px) var(--gutter) clamp(14px, 2vw, 26px); background: none; }
+.after { position: relative; padding: clamp(14px, 2vw, 26px) var(--gutter); }
+.after > .band, .architecture > section, .live > :not(#drills, .loading), .drills, .monitor > section, .results > *, .how > *, .agent > *, .more a, .page, .room, footer {
+  margin: 0; padding: clamp(24px, 3.4vw, 50px) clamp(18px, 3.4vw, 52px); border: 0; border-radius: clamp(24px, 2.6vw, 36px);
+  background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+}
+.after > .band.dark, .architecture > .dark, .live > .board { --rule: rgb(255 255 255 / 0.2); --page: rgb(255 255 255 / 0.08); background: linear-gradient(165deg, rgb(255 255 255 / 0.16), transparent 42%), var(--night); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.36), inset 0 0 0 0.5px rgb(255 255 255 / 0.2), var(--lift); }
+.live > .desk { padding: 0; }
+.live > .desk > * { padding: clamp(22px, 2.8vw, 40px) clamp(18px, 3.4vw, 52px); }
+.live > .junction { padding-right: clamp(18px, 2vw, 28px); }
+.live > .tour { min-height: 0; padding-block: 18px; }
+.live > .tour.playing { padding-block: 18px 24px; }
+.live > .learned { overflow-x: auto; }
+.agent > .agent-desk { padding: 0; }
+.agent .loop { margin-bottom: 0; }
+.monitor > section > :first-child { margin-top: 0; }
+.results > article { padding: clamp(24px, 3vw, 42px) clamp(18px, 3.4vw, 52px); }
+.results > .lead { max-width: none; }
+.page { margin: calc(var(--bar) + 6px) var(--gutter) clamp(14px, 2vw, 26px); }
+.more, .home .more { margin: 0; padding: 0; gap: clamp(14px, 2vw, 26px); background: none; }
+.more a { padding-block: 24px; }
+.more a::before { content: ''; display: block; width: 30px; height: 4px; margin-bottom: 14px; border-radius: 9px; background: var(--alpha); }
+.more a:nth-child(2)::before { background: var(--beta); }
+.more a:nth-child(3)::before { background: var(--gamma); }
+main > .loading { width: fit-content; min-height: 0; margin: calc(var(--bar) + 12vh) auto 12vh; padding: 30px 44px; border-radius: 30px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
+.scene.gone { visibility: hidden; }
+@media (min-width: 1001px) { .flat .map { margin-left: 50%; } } /* the cards go below it */
 
 /* ---- the console */
 :root:has(.at-console) { --gutter: clamp(10px, 1.4vw, 22px); }
 .console { grid-template-columns: 236px minmax(0, 1fr); gap: 0; padding-left: var(--gutter); min-height: calc(100vh - var(--bar) - 80px); }
-.rail { top: var(--bar); height: calc(100dvh - var(--bar) - 14px); padding: 20px 0 14px 22px; border-radius: 28px; background: var(--shine), var(--white); box-shadow: var(--rim), var(--lift); }
+.rail { top: var(--bar); height: calc(100dvh - var(--bar) - 14px); padding: 20px 0 14px 22px; border-radius: 28px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6); }
 .rail a { margin-right: 12px; border-radius: 99px; padding-inline: 12px; }
 .rail .active, .rail .active:hover { background: linear-gradient(170deg, rgb(255 255 255 / 0.2), transparent 50%), var(--dark-glass); box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.3), 0 6px 16px -8px rgb(0 0 0 / 0.6); }
-.room { padding-top: 14px; }
+.room { margin: 0 var(--gutter) clamp(14px, 2vw, 26px); padding: clamp(18px, 2.2vw, 32px) clamp(16px, 2.6vw, 40px) 40px; border-radius: 28px; }
 dialog, .crop { background: var(--shine), var(--frost); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--rim), var(--lift); }
 dialog:not(.crop) { width: min(760px, calc(100vw - 24px)); height: calc(100dvh - 24px); margin: 12px 12px 12px auto; border-radius: 30px; }
 .crop { border: 0; border-radius: 30px; }
@@ -111,7 +143,9 @@ dialog::backdrop { background: rgb(10 14 20 / 0.32); }
 .auth input, .auth-main, .auth-other { border-radius: 14px; }
 .auth-foot { border-radius: 99px; }
 
-footer { margin-top: 0; border-top: 1px solid var(--rule); }
+footer { margin: 0 var(--gutter) 14px; padding-block: 20px; border-radius: 28px; }
+main:has(.film) + footer { position: relative; margin-top: -84px; } /* the live yard ends below it */
+.after { padding-bottom: 104px; }
 
 @media (max-width: 700px) {
   :root { --bar: 118px; }
@@ -126,9 +160,11 @@ footer { margin-top: 0; border-top: 1px solid var(--rule); }
   .console { padding: var(--bar) 10px 0; background: none; grid-template-columns: minmax(0, 1fr); }
   .rail { height: auto; padding: 6px 8px; border-radius: 99px; }
   .rail a { margin: 0; }
-  .room { padding: 20px 8px 50px; }
+  .room { margin: 14px 0; padding: 20px 14px 34px; }
+  main:has(.film) + footer { margin-top: -140px; }
+  .after { padding-bottom: 160px; }
 }
 /* People who asked their device for less see-through get solid boxes. */
 @media (prefers-reduced-transparency: reduce) {
-  :root, :root[data-theme='dark'] { --clear: var(--solid); --frost: var(--solid); --white: var(--solid); }
+  :root, :root[data-theme='dark'] { --clear: var(--solid); --night: #14161b; --frost: var(--solid); --white: var(--solid); --pane: var(--solid); }
 }

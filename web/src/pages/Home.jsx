@@ -39,7 +39,9 @@ export default function Home() {
   const [last, setLast] = useState(null)
   const [flat, setFlat] = useState(false) // true when the device cannot draw the 3D yard
   const [chapter, setChapter] = useState(0)
+  const [resting, setResting] = useState(false) // below the story the yard is only a picture behind the text
   const film = useRef(null)
+  const opening = useRef(null)
   const number = useRef(0)
   const waiting = useRef(0)
   const [sent, setSent] = useState(0)
@@ -81,10 +83,10 @@ export default function Home() {
 
   useEffect(() => {
     const follow = () => {
-      const { top, height } = film.current.getBoundingClientRect()
-      const step = height / (chapters.length + 1)
-      setChapter(Math.min(chapters.length, Math.max(0, -top / step)))
-      inSight.current = top + height > 0
+      const seen = -film.current.getBoundingClientRect().top / opening.current.offsetHeight
+      setChapter(Math.min(chapters.length, Math.max(0, seen)))
+      inSight.current = seen < chapters.length + 1
+      setResting(seen > chapters.length + 0.6)
     }
     follow()
     window.addEventListener('scroll', follow, { passive: true })
@@ -113,13 +115,13 @@ export default function Home() {
   return (
     <div className="home">
       <div className="film" ref={film}>
-        <div className={chapter > 0.5 ? 'scene story' : 'scene'}>
+        <div className={`scene${chapter > 0.5 ? ' story' : ''}${flat && resting ? ' gone' : ''}`}>
           {flat
             ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} sent={sent} row={84} fast />{controls}</div>
-            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} chapter={chapter} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
+            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} chapter={chapter} resting={resting} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
         </div>
 
-        <section className="opening">
+        <section className="opening" ref={opening}>
           <h1>When an AI provider fails, your users should not notice.</h1>
           <p>One address for every AI model. LLM Gateway finds another way when a line is down, keeps costs in check, and repairs itself with your approval.</p>
           <div className="actions">
@@ -144,56 +146,58 @@ export default function Home() {
             </div>
           </section>
         ))}
-      </div>
 
-      <ServiceLevel runs={runs} />
+        <div className="after">
+          <ServiceLevel runs={runs} />
 
-      <section className="band plug">
-        <div>
-          <h2>Change one address, keep your code</h2>
-          <p>It speaks the OpenAI format, so the libraries you already use keep working, with streaming, tool calls and checked JSON. Behind it you can use Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek.</p>
+          <section className="band plug">
+            <div>
+              <h2>Change one address, keep your code</h2>
+              <p>It speaks the OpenAI format, so the libraries you already use keep working, with streaming, tool calls and checked JSON. Behind it you can use Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek.</p>
+            </div>
+            <TryIt />
+          </section>
+
+          <section className="band dark">
+            <h2>We broke five things on purpose</h2>
+            <p>
+              A killed server, a silent provider, a frozen Redis, a killed Redis, and every gateway replaced under load.
+              {' '}{chaos.all.answered_pct}% of {chaos.all.requests.toLocaleString()} requests were answered, and the bill stayed inside the budget.
+            </p>
+            <ChaosTimeline />
+            <Link className="button on-dark" to="/architecture">See how it is built</Link>
+          </section>
+
+          <section className="band measured">
+            <h2>Measured, not promised</h2>
+            <dl>
+              <div><dt>of requests answered while the main provider was down. Without the gateway it was {before.success_pct}%.</dt><dd>{after.success_pct}%</dd></div>
+              <div><dt>added to a typical request</dt><dd>{outage.results[0].added_p50_ms} ms</dd></div>
+              <div><dt>requests a second on one processor core, after a rewrite that made it four times faster</dt><dd>{Math.round(speed.after.requests_per_second_per_core / 10) * 10}</dd></div>
+            </dl>
+            <p className="quiet">Simulated providers on a 2-core machine. <Link to="/results">All tests and how to repeat them</Link></p>
+          </section>
+
+          <section className="band kit">
+            <h2>What a team gets</h2>
+            <ul>
+              <li><strong>Limits that hold</strong>Budgets and rate limits for each key. The cost is held before the call, so a burst cannot overspend.</li>
+              <li><strong>Personal data stays home</strong>E-mail addresses, phone numbers, Aadhaar, PAN and card numbers are hidden from providers.</li>
+              <li><strong>Reliability targets</strong>Say how many requests must be good. Alerts come when the error budget is used too fast.</li>
+              <li><strong>A design studio</strong>Every order of your providers, compared on your own traffic, with cost and waiting time.</li>
+              <li><strong>Roles</strong>Owners, editors and viewers, with a log of who changed what.</li>
+              <li><strong>Alerts</strong>A message in Slack, Discord or Google Chat when a line closes or a budget runs low.</li>
+              <li><strong>Answers that fit</strong>JSON is checked against your schema. If it does not fit, the next model is asked.</li>
+              <li><strong>A router that learns</strong>Votes from users send simple work to cheaper models that are good enough.</li>
+            </ul>
+          </section>
+
+          <div className="more">
+            <Link to="/live"><strong>Try the live map</strong> Write your own request, choose a failure, and follow it step by step.</Link>
+            <Link to="/agent"><strong>Talk to the agent</strong> It checks orders and policies, and asks you before it gives a refund.</Link>
+            <Link to="/monitor"><strong>Watch the numbers</strong> Send traffic, break a provider, and see what users would feel.</Link>
+          </div>
         </div>
-        <TryIt />
-      </section>
-
-      <section className="band dark">
-        <h2>We broke five things on purpose</h2>
-        <p>
-          A killed server, a silent provider, a frozen Redis, a killed Redis, and every gateway replaced under load.
-          {' '}{chaos.all.answered_pct}% of {chaos.all.requests.toLocaleString()} requests were answered, and the bill stayed inside the budget.
-        </p>
-        <ChaosTimeline />
-        <Link className="button on-dark" to="/architecture">See how it is built</Link>
-      </section>
-
-      <section className="band measured">
-        <h2>Measured, not promised</h2>
-        <dl>
-          <div><dt>of requests answered while the main provider was down. Without the gateway it was {before.success_pct}%.</dt><dd>{after.success_pct}%</dd></div>
-          <div><dt>added to a typical request</dt><dd>{outage.results[0].added_p50_ms} ms</dd></div>
-          <div><dt>requests a second on one processor core, after a rewrite that made it four times faster</dt><dd>{Math.round(speed.after.requests_per_second_per_core / 10) * 10}</dd></div>
-        </dl>
-        <p className="quiet">Simulated providers on a 2-core machine. <Link to="/results">All tests and how to repeat them</Link></p>
-      </section>
-
-      <section className="band kit">
-        <h2>What a team gets</h2>
-        <ul>
-          <li><strong>Limits that hold</strong>Budgets and rate limits for each key. The cost is held before the call, so a burst cannot overspend.</li>
-          <li><strong>Personal data stays home</strong>E-mail addresses, phone numbers, Aadhaar, PAN and card numbers are hidden from providers.</li>
-          <li><strong>Reliability targets</strong>Say how many requests must be good. Alerts come when the error budget is used too fast.</li>
-          <li><strong>A design studio</strong>Every order of your providers, compared on your own traffic, with cost and waiting time.</li>
-          <li><strong>Roles</strong>Owners, editors and viewers, with a log of who changed what.</li>
-          <li><strong>Alerts</strong>A message in Slack, Discord or Google Chat when a line closes or a budget runs low.</li>
-          <li><strong>Answers that fit</strong>JSON is checked against your schema. If it does not fit, the next model is asked.</li>
-          <li><strong>A router that learns</strong>Votes from users send simple work to cheaper models that are good enough.</li>
-        </ul>
-      </section>
-
-      <div className="more">
-        <Link to="/live"><strong>Try the live map</strong> Write your own request, choose a failure, and follow it step by step.</Link>
-        <Link to="/agent"><strong>Talk to the agent</strong> It checks orders and policies, and asks you before it gives a refund.</Link>
-        <Link to="/monitor"><strong>Watch the numbers</strong> Send traffic, break a provider, and see what users would feel.</Link>
       </div>
     </div>
   )
