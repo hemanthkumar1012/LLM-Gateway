@@ -6,6 +6,7 @@ import design from '../../../bench/design.json'
 import speed from '../../../bench/speed.json'
 import releases from '../../../bench/releases.json'
 import storm from '../../../bench/storm.json'
+import { asked, answered, right, p50_ms as half, p95_ms as slowest, cost_usd as spent, date } from '../../../bench/real.json'
 import routing from '../../../evals/baselines/simulation-v2.json'
 import trained from '../../../evals/baselines/trained-v2-seeds.json'
 import { repo } from './HowItWorks'
@@ -47,10 +48,34 @@ export default function Results() {
       <header>
         <h1>What the load tests showed</h1>
         <p className="lead">
-          All providers and votes in these tests are simulated, and everything ran on one 2-core machine.
-          The scripts are in the repository, so you can run them yourself.
+          The first test asked real Gemini models. In all the others the providers and votes are simulated, and everything
+          ran on one 2-core machine. The scripts are in the repository, so you can run them yourself.
         </p>
       </header>
+
+      <article>
+        <div>
+          <h3>Real Gemini, on a bad day for Google</h3>
+          <p>
+            On {new Date(date).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })} this website’s own gateway
+            got {asked} questions with known answers. The first model, Gemini 3.8 Flash, answered none of them: it was too slow
+            or Google reported high demand, and later the quota of the key was used up. Smaller Gemini models took over each time.
+            Half of the answers came within {(half / 1000).toFixed(1)} seconds and 95% within {(slowest / 1000).toFixed(1)}. All of it
+            cost ${spent.toFixed(4)}. This is one small run, so it says little about how good the models are.
+          </p>
+          <p><a href={`${repo}/blob/main/bench/real.json`}>Every question’s result</a></p>
+        </div>
+        <Bars
+          caption={`Out of ${asked} real questions`}
+          max={asked}
+          format={(n) => n}
+          rows={[
+            ['Answered by the first model', 0],
+            ['Answered through the gateway', answered, true],
+            ['And the answer was right', right],
+          ]}
+        />
+      </article>
 
       <article>
         <div>

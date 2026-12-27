@@ -1,0 +1,1055 @@
+{
+ "kind": "real",
+ "date": "2026-12-27",
+ "gateway": "https://llm-gateway-demo-vu6u.onrender.com",
+ "tasks_planned": 54,
+ "asked": 54,
+ "answered": 54,
+ "right": 52,
+ "p50_ms": 1384,
+ "p95_ms": 5154,
+ "needed_a_second_model": 54,
+ "first_model": {
+  "gemini/gemini-3.8-flash": 54
+ },
+ "answered_by": {
+  "gemini/gemini-3.5-flash-lite": 51,
+  "gemini/gemini-3.1-flash-lite": 3
+ },
+ "failures": {},
+ "cost_usd": 0.002867,
+ "note": "Gemini 3.8 Flash answered none of the questions. The server log of these six minutes shows Google's error 503 (high demand), no answer within 15 seconds, and error 429 (quota of this key used up).",
+ "rows": [
+  {
+   "id": "code-output-slices-1",
+   "category": "coding",
+   "status": 200,
+   "ms": 3291,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=overtaken",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 9.9e-05,
+   "usage": {
+    "prompt_tokens": 46,
+    "completion_tokens": 5,
+    "total_tokens": 51
+   },
+   "answer": "[2] 3",
+   "right": true
+  },
+  {
+   "id": "code-output-slices-2",
+   "category": "coding",
+   "status": 200,
+   "ms": 4071,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=overtaken",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.000109,
+   "usage": {
+    "prompt_tokens": 49,
+    "completion_tokens": 8,
+    "total_tokens": 57
+   },
+   "answer": "[3, 5] 8",
+   "right": true
+  },
+  {
+   "id": "code-output-slices-3",
+   "category": "coding",
+   "status": 200,
+   "ms": 2477,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=overtaken",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.000119,
+   "usage": {
+    "prompt_tokens": 52,
+    "completion_tokens": 11,
+    "total_tokens": 63
+   },
+   "answer": "[4, 4, 7] 9",
+   "right": true
+  },
+  {
+   "id": "code-output-counting-1",
+   "category": "coding",
+   "status": 200,
+   "ms": 1904,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=overtaken",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.00012,
+   "usage": {
+    "prompt_tokens": 65,
+    "completion_tokens": 3,
+    "total_tokens": 68
+   },
+   "answer": "t 3",
+   "right": true
+  },
+  {
+   "id": "code-output-counting-2",
+   "category": "coding",
+   "status": 200,
+   "ms": 3279,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=overtaken",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.000122,
+   "usage": {
+    "prompt_tokens": 65,
+    "completion_tokens": 3,
+    "total_tokens": 68
+   },
+   "answer": "a 3",
+   "right": true
+  },
+  {
+   "id": "code-output-counting-3",
+   "category": "coding",
+   "status": 200,
+   "ms": 1085,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.8e-05,
+   "usage": {
+    "prompt_tokens": 66,
+    "completion_tokens": 3,
+    "total_tokens": 69
+   },
+   "answer": "i 4",
+   "right": true
+  },
+  {
+   "id": "code-output-recursion-1",
+   "category": "coding",
+   "status": 200,
+   "ms": 2782,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=still_checking",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.000136,
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 12,
+    "total_tokens": 75
+   },
+   "answer": "[0, 1, 1, 2]",
+   "right": true
+  },
+  {
+   "id": "code-output-recursion-2",
+   "category": "coding",
+   "status": 200,
+   "ms": 2121,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok",
+    "gemini/gemini-3.1-flash-lite=cancelled"
+   ],
+   "cost_usd": 7.9e-05,
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 18,
+    "total_tokens": 81
+   },
+   "answer": "[0, 1, 1, 2, 3, 5]",
+   "right": true
+  },
+  {
+   "id": "code-output-recursion-3",
+   "category": "coding",
+   "status": 200,
+   "ms": 1605,
+   "model": "gemini/gemini-3.1-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=overtaken",
+    "gemini/gemini-3.1-flash-lite=ok"
+   ],
+   "cost_usd": 7.8e-05,
+   "usage": {
+    "prompt_tokens": 63,
+    "completion_tokens": 29,
+    "total_tokens": 92
+   },
+   "answer": "[0, 1, 1, 2, 3, 5, 8, 13, 21]",
+   "right": true
+  },
+  {
+   "id": "code-errors-1",
+   "category": "coding",
+   "status": 200,
+   "ms": 828,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.4e-05,
+   "usage": {
+    "prompt_tokens": 27,
+    "completion_tokens": 2,
+    "total_tokens": 29
+   },
+   "answer": "KeyError",
+   "right": true
+  },
+  {
+   "id": "code-errors-2",
+   "category": "coding",
+   "status": 200,
+   "ms": 5024,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=still_checking",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 6.7e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 1,
+    "total_tokens": 34
+   },
+   "answer": "TypeError",
+   "right": true
+  },
+  {
+   "id": "code-errors-3",
+   "category": "coding",
+   "status": 200,
+   "ms": 2475,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.2e-05,
+   "usage": {
+    "prompt_tokens": 40,
+    "completion_tokens": 4,
+    "total_tokens": 44
+   },
+   "answer": "UnboundLocalError",
+   "right": true
+  },
+  {
+   "id": "maths-discount-1",
+   "category": "maths",
+   "status": 200,
+   "ms": 1377,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.5e-05,
+   "usage": {
+    "prompt_tokens": 31,
+    "completion_tokens": 2,
+    "total_tokens": 33
+   },
+   "answer": "60",
+   "right": true
+  },
+  {
+   "id": "maths-discount-2",
+   "category": "maths",
+   "status": 200,
+   "ms": 981,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 4,
+    "total_tokens": 37
+   },
+   "answer": "1100",
+   "right": true
+  },
+  {
+   "id": "maths-discount-3",
+   "category": "maths",
+   "status": 200,
+   "ms": 1994,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=still_checking",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 7.7e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 4,
+    "total_tokens": 37
+   },
+   "answer": "3159",
+   "right": true
+  },
+  {
+   "id": "maths-time-1",
+   "category": "maths",
+   "status": 200,
+   "ms": 555,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.5e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 2,
+    "total_tokens": 35
+   },
+   "answer": "45",
+   "right": true
+  },
+  {
+   "id": "maths-time-2",
+   "category": "maths",
+   "status": 200,
+   "ms": 2741,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=still_checking",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 7.4e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 3,
+    "total_tokens": 36
+   },
+   "answer": "165",
+   "right": true
+  },
+  {
+   "id": "maths-time-3",
+   "category": "maths",
+   "status": 200,
+   "ms": 833,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.9e-05,
+   "usage": {
+    "prompt_tokens": 36,
+    "completion_tokens": 3,
+    "total_tokens": 39
+   },
+   "answer": "446",
+   "right": true
+  },
+  {
+   "id": "maths-equation-1",
+   "category": "maths",
+   "status": 200,
+   "ms": 1137,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 9e-06,
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 1,
+    "total_tokens": 22
+   },
+   "answer": "4",
+   "right": true
+  },
+  {
+   "id": "maths-equation-2",
+   "category": "maths",
+   "status": 200,
+   "ms": 1058,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 9e-06,
+   "usage": {
+    "prompt_tokens": 21,
+    "completion_tokens": 1,
+    "total_tokens": 22
+   },
+   "answer": "7",
+   "right": true
+  },
+  {
+   "id": "maths-equation-3",
+   "category": "maths",
+   "status": 200,
+   "ms": 1825,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=still_checking",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.000254,
+   "usage": {
+    "prompt_tokens": 23,
+    "completion_tokens": 86,
+    "total_tokens": 109
+   },
+   "answer": "To solve for $x$:\n\n$$13x + 29 = -88$$\n\nSubtract $29$ from both sides:\n$$13x = -88 - 29$$\n$$13x = -117$$\n\nDivide by $13$:\n$$x = \\frac{-117}{13}$$\n$$x = -9$$\n\n-9",
+   "right": true
+  },
+  {
+   "id": "maths-probability-1",
+   "category": "maths",
+   "status": 200,
+   "ms": 882,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.6e-05,
+   "usage": {
+    "prompt_tokens": 42,
+    "completion_tokens": 5,
+    "total_tokens": 47
+   },
+   "answer": "0.167",
+   "right": true
+  },
+  {
+   "id": "maths-probability-2",
+   "category": "maths",
+   "status": 200,
+   "ms": 1668,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=still_checking",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 0.000116,
+   "usage": {
+    "prompt_tokens": 42,
+    "completion_tokens": 5,
+    "total_tokens": 47
+   },
+   "answer": "0.107",
+   "right": true
+  },
+  {
+   "id": "maths-probability-3",
+   "category": "maths",
+   "status": 200,
+   "ms": 885,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.6e-05,
+   "usage": {
+    "prompt_tokens": 42,
+    "completion_tokens": 5,
+    "total_tokens": 47
+   },
+   "answer": "0.143",
+   "right": true
+  },
+  {
+   "id": "extract-order-1",
+   "category": "extraction",
+   "status": 200,
+   "ms": 3131,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 6.7e-05,
+   "usage": {
+    "prompt_tokens": 40,
+    "completion_tokens": 22,
+    "total_tokens": 62
+   },
+   "answer": "{\"order\": 1042, \"name\": \"Asha\", \"quantity\": 2}",
+   "right": true
+  },
+  {
+   "id": "extract-order-2",
+   "category": "extraction",
+   "status": 200,
+   "ms": 643,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 8e-05,
+   "usage": {
+    "prompt_tokens": 50,
+    "completion_tokens": 26,
+    "total_tokens": 76
+   },
+   "answer": "```json\n{\"order\": 1077, \"name\": \"lamps\", \"quantity\": 3}\n```",
+   "right": false
+  },
+  {
+   "id": "extract-order-3",
+   "category": "extraction",
+   "status": 200,
+   "ms": 1257,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=rate_limited",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 8.3e-05,
+   "usage": {
+    "prompt_tokens": 58,
+    "completion_tokens": 26,
+    "total_tokens": 84
+   },
+   "answer": "```json\n{\"order\": 1090, \"name\": \"plates\", \"quantity\": 5}\n```",
+   "right": false
+  },
+  {
+   "id": "extract-date-1",
+   "category": "extraction",
+   "status": 200,
+   "ms": 5154,
+   "model": "gemini/gemini-3.1-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=overtaken",
+    "gemini/gemini-3.1-flash-lite=ok"
+   ],
+   "cost_usd": 3.4e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 10,
+    "total_tokens": 43
+   },
+   "answer": "2027-03-05",
+   "right": true
+  },
+  {
+   "id": "extract-date-2",
+   "category": "extraction",
+   "status": 200,
+   "ms": 5878,
+   "model": "gemini/gemini-3.1-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=overtaken",
+    "gemini/gemini-3.1-flash-lite=ok"
+   ],
+   "cost_usd": 3.8e-05,
+   "usage": {
+    "prompt_tokens": 41,
+    "completion_tokens": 10,
+    "total_tokens": 51
+   },
+   "answer": "2027-04-19",
+   "right": true
+  },
+  {
+   "id": "extract-date-3",
+   "category": "extraction",
+   "status": 200,
+   "ms": 627,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 3.7e-05,
+   "usage": {
+    "prompt_tokens": 37,
+    "completion_tokens": 10,
+    "total_tokens": 47
+   },
+   "answer": "2027-02-26",
+   "right": true
+  },
+  {
+   "id": "extract-list-1",
+   "category": "extraction",
+   "status": 200,
+   "ms": 1025,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 3.4e-05,
+   "usage": {
+    "prompt_tokens": 38,
+    "completion_tokens": 9,
+    "total_tokens": 47
+   },
+   "answer": "{\"items\": [\"rice\", \"salt\"]}",
+   "right": true
+  },
+  {
+   "id": "extract-list-2",
+   "category": "extraction",
+   "status": 200,
+   "ms": 914,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 5.8e-05,
+   "usage": {
+    "prompt_tokens": 49,
+    "completion_tokens": 17,
+    "total_tokens": 66
+   },
+   "answer": "```json\n{\"items\": [\"bread\", \"eggs\", \"milk\"]}\n```",
+   "right": true
+  },
+  {
+   "id": "extract-list-3",
+   "category": "extraction",
+   "status": 200,
+   "ms": 4312,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 5.6e-05,
+   "usage": {
+    "prompt_tokens": 51,
+    "completion_tokens": 16,
+    "total_tokens": 67
+   },
+   "answer": "{\"items\": [\"glue\", \"ink\", \"paper\", \"staples\"]}",
+   "right": true
+  },
+  {
+   "id": "extract-amount-1",
+   "category": "extraction",
+   "status": 200,
+   "ms": 899,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.5e-05,
+   "usage": {
+    "prompt_tokens": 25,
+    "completion_tokens": 3,
+    "total_tokens": 28
+   },
+   "answer": "450",
+   "right": true
+  },
+  {
+   "id": "extract-amount-2",
+   "category": "extraction",
+   "status": 200,
+   "ms": 714,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.3e-05,
+   "usage": {
+    "prompt_tokens": 43,
+    "completion_tokens": 4,
+    "total_tokens": 47
+   },
+   "answer": "1260",
+   "right": true
+  },
+  {
+   "id": "extract-amount-3",
+   "category": "extraction",
+   "status": 200,
+   "ms": 2073,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.9e-05,
+   "usage": {
+    "prompt_tokens": 61,
+    "completion_tokens": 4,
+    "total_tokens": 65
+   },
+   "answer": "1600",
+   "right": true
+  },
+  {
+   "id": "summary-facts-1",
+   "category": "summarization",
+   "status": 200,
+   "ms": 1641,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 4.6e-05,
+   "usage": {
+    "prompt_tokens": 35,
+    "completion_tokens": 14,
+    "total_tokens": 49
+   },
+   "answer": "Tirupati library closes Monday for roof repairs and reopens Thursday.",
+   "right": true
+  },
+  {
+   "id": "summary-facts-2",
+   "category": "summarization",
+   "status": 200,
+   "ms": 1403,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 8.8e-05,
+   "usage": {
+    "prompt_tokens": 58,
+    "completion_tokens": 28,
+    "total_tokens": 86
+   },
+   "answer": "Cooking in smaller batches since June reduced daily canteen food waste from 40 kg to 15 kg without changing the number of meals.",
+   "right": true
+  },
+  {
+   "id": "summary-facts-3",
+   "category": "summarization",
+   "status": 200,
+   "ms": 4270,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 9.7e-05,
+   "usage": {
+    "prompt_tokens": 54,
+    "completion_tokens": 32,
+    "total_tokens": 86
+   },
+   "answer": "The team chose Kaveri for cables because, despite costing 8% more than Ganga, it delivered within ten days, meeting the three-week site deadline.",
+   "right": true
+  },
+  {
+   "id": "summary-notice-1",
+   "category": "summarization",
+   "status": 200,
+   "ms": 699,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 7e-05,
+   "usage": {
+    "prompt_tokens": 41,
+    "completion_tokens": 23,
+    "total_tokens": 64
+   },
+   "answer": "The 9:15 Chennai train is cancelled; passengers may use the 10:05 train.",
+   "right": true
+  },
+  {
+   "id": "summary-notice-2",
+   "category": "summarization",
+   "status": 200,
+   "ms": 974,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 6.2e-05,
+   "usage": {
+    "prompt_tokens": 39,
+    "completion_tokens": 20,
+    "total_tokens": 59
+   },
+   "answer": "The new phone features a better camera and bigger battery, but is heavier and lacks a headphone jack.",
+   "right": true
+  },
+  {
+   "id": "summary-notice-3",
+   "category": "summarization",
+   "status": 200,
+   "ms": 969,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 9.6e-05,
+   "usage": {
+    "prompt_tokens": 51,
+    "completion_tokens": 32,
+    "total_tokens": 83
+   },
+   "answer": "The new seed increased rice yield by 12% in wet fields, but showed no effect in dry fields, based on a small nine-farm trial.",
+   "right": true
+  },
+  {
+   "id": "summary-topic-1",
+   "category": "summarization",
+   "status": 200,
+   "ms": 608,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.1e-05,
+   "usage": {
+    "prompt_tokens": 27,
+    "completion_tokens": 1,
+    "total_tokens": 28
+   },
+   "answer": "delivery",
+   "right": true
+  },
+  {
+   "id": "summary-topic-2",
+   "category": "summarization",
+   "status": 200,
+   "ms": 1392,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.1e-05,
+   "usage": {
+    "prompt_tokens": 28,
+    "completion_tokens": 1,
+    "total_tokens": 29
+   },
+   "answer": "Billing",
+   "right": true
+  },
+  {
+   "id": "summary-topic-3",
+   "category": "summarization",
+   "status": 200,
+   "ms": 1136,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.5e-05,
+   "usage": {
+    "prompt_tokens": 39,
+    "completion_tokens": 1,
+    "total_tokens": 40
+   },
+   "answer": "Quality",
+   "right": true
+  },
+  {
+   "id": "support-routing-1",
+   "category": "support",
+   "status": 200,
+   "ms": 943,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.1e-05,
+   "usage": {
+    "prompt_tokens": 28,
+    "completion_tokens": 1,
+    "total_tokens": 29
+   },
+   "answer": "delivery",
+   "right": true
+  },
+  {
+   "id": "support-routing-2",
+   "category": "support",
+   "status": 200,
+   "ms": 809,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.4e-05,
+   "usage": {
+    "prompt_tokens": 37,
+    "completion_tokens": 1,
+    "total_tokens": 38
+   },
+   "answer": "refund",
+   "right": true
+  },
+  {
+   "id": "support-routing-3",
+   "category": "support",
+   "status": 200,
+   "ms": 872,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.5e-05,
+   "usage": {
+    "prompt_tokens": 41,
+    "completion_tokens": 1,
+    "total_tokens": 42
+   },
+   "answer": "account",
+   "right": true
+  },
+  {
+   "id": "support-policy-1",
+   "category": "support",
+   "status": 200,
+   "ms": 814,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.9e-05,
+   "usage": {
+    "prompt_tokens": 54,
+    "completion_tokens": 1,
+    "total_tokens": 55
+   },
+   "answer": "Yes",
+   "right": true
+  },
+  {
+   "id": "support-policy-2",
+   "category": "support",
+   "status": 200,
+   "ms": 1646,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.3e-05,
+   "usage": {
+    "prompt_tokens": 57,
+    "completion_tokens": 2,
+    "total_tokens": 59
+   },
+   "answer": "No.",
+   "right": true
+  },
+  {
+   "id": "support-policy-3",
+   "category": "support",
+   "status": 200,
+   "ms": 2035,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 2.2e-05,
+   "usage": {
+    "prompt_tokens": 65,
+    "completion_tokens": 1,
+    "total_tokens": 66
+   },
+   "answer": "Yes",
+   "right": true
+  },
+  {
+   "id": "support-urgency-1",
+   "category": "support",
+   "status": 200,
+   "ms": 889,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.3e-05,
+   "usage": {
+    "prompt_tokens": 33,
+    "completion_tokens": 1,
+    "total_tokens": 34
+   },
+   "answer": "High",
+   "right": true
+  },
+  {
+   "id": "support-urgency-2",
+   "category": "support",
+   "status": 200,
+   "ms": 8264,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok",
+    "gemini/gemini-3.1-flash-lite=cancelled"
+   ],
+   "cost_usd": 3.1e-05,
+   "usage": {
+    "prompt_tokens": 39,
+    "completion_tokens": 1,
+    "total_tokens": 40
+   },
+   "answer": "Low",
+   "right": true
+  },
+  {
+   "id": "support-urgency-3",
+   "category": "support",
+   "status": 200,
+   "ms": 2944,
+   "model": "gemini/gemini-3.5-flash-lite",
+   "path": [
+    "gemini/gemini-3.8-flash=breaker_open",
+    "gemini/gemini-3.5-flash-lite=ok"
+   ],
+   "cost_usd": 1.6e-05,
+   "usage": {
+    "prompt_tokens": 43,
+    "completion_tokens": 1,
+    "total_tokens": 44
+   },
+   "answer": "High",
+   "right": true
+  }
+ ]
+}
