@@ -133,6 +133,9 @@ main > * { animation-fill-mode: backwards; } /* a finished animation that stays 
 .more a::before { content: ''; display: block; width: 30px; height: 4px; margin-bottom: 14px; border-radius: 9px; background: var(--alpha); }
 .more a:nth-child(2)::before { background: var(--beta); }
 .more a:nth-child(3)::before { background: var(--gamma); }
+/* Cards with boxes that open have their background on a layer of its own, which can grow without painting the text again. */
+.architecture > .grows, .how > .grows, .monitor > .grows, .room { position: relative; isolation: isolate; background: none; box-shadow: none; }
+.grows::before, .room::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); will-change: transform; pointer-events: none; }
 main > .loading { width: fit-content; min-height: 0; margin: calc(var(--bar) + 12vh) auto 12vh; padding: 30px 44px; border-radius: 30px; background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift); }
 .scene { transition: opacity 0.5s, visibility 0.5s; }
 .scene.gone { opacity: 0; visibility: hidden; }

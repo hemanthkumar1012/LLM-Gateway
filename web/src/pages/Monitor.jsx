@@ -101,7 +101,7 @@ export default function Monitor() {
 
           </section>
 
-          <section>
+          <section className="grows">
             <h2>Providers</h2>
             <div className="scroll">
               <table>

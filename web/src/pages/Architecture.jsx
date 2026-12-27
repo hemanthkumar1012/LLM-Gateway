@@ -76,7 +76,7 @@ export default function Architecture() {
         </p>
       </section>
 
-      <section className="band">
+      <section className="band grows">
         <h2>Decisions, and what each one costs</h2>
         <div className="ledger">
           {decisions.map((d) => (

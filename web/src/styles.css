@@ -649,7 +649,6 @@ summary { cursor: pointer; font-weight: 600; }
 .capacity dd { margin: 0; font-size: clamp(2.2rem, 4.6vw, 4rem); font-weight: 600; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .capacity dt { margin-top: 8px; max-width: 24ch; }
 .ledger { margin-top: 22px; border-top: 1px solid var(--rule); }
-.ledger details { border-bottom: 1px solid var(--rule); }
 .ledger summary { padding: 15px 0 12px; font-size: 1.2rem; font-weight: 700; }
 .ledger dl { margin: 0 0 18px; }
 .ledger dl > div { display: grid; grid-template-columns: 120px minmax(0, 72ch); padding: 4px 0; }
@@ -807,11 +806,9 @@ select:hover:not(:disabled) { border-color: var(--ink); }
 /* questions that open */
 summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 6px 5px 0; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; rotate: 45deg; }
-details[open] > summary::after { margin: 5px 6px 0 0; rotate: 225deg; }
-/* The box opens at once and only its text fades in. Growing it step by step makes the browser arrange and paint
-   the whole page again for every step, which stutters. */
-@media (prefers-reduced-motion: no-preference) { details[open] > :not(summary) { animation: appear 0.16s; } }
+summary::after { content: ''; flex: none; width: 8px; height: 8px; margin-right: 6px; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; translate: 0 -2.5px; rotate: 45deg; transition: rotate 0.32s, translate 0.32s; }
+details[open]:not(.closing) > summary::after { translate: 0 2.5px; rotate: 225deg; }
+/* the movement is in components/smoothDetails.js */
 
 /* a request that anybody can send */
 .try-it { overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--white); color: var(--ink); box-shadow: 0 16px 44px -22px rgb(0 0 0 / 0.35); }
@@ -944,7 +941,6 @@ td select { min-width: 104px; }
 .journey a { font-size: 0.92rem; overflow-wrap: anywhere; }
 .decisions { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px clamp(32px, 6vw, 96px); margin-top: clamp(56px, 7vw, 88px); }
 details { border-top: 1px solid var(--rule); }
-details:last-child { border-bottom: 1px solid var(--rule); }
 summary { padding: 15px 0 13px; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
 details p { padding: 0 0 18px; max-width: 64ch; }
 .use { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 24px clamp(32px, 6vw, 96px); margin-top: clamp(56px, 7vw, 88px); }

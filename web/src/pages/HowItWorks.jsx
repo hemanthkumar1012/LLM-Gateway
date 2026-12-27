@@ -59,7 +59,7 @@ export default function HowItWorks() {
         </ol>
       </section>
 
-      <div className="decisions">
+      <div className="decisions grows">
         <h2>Why it is built this way</h2>
         <div>
           {decisions.map(([question, answer]) => (
