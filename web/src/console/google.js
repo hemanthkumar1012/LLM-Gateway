@@ -21,7 +21,12 @@ export function readGoogleNote() {
 
 export function useGoogle() {
   const [ready, setReady] = useState(false)
-  useEffect(() => { get('/google').then((d) => setReady(d.google)).catch(() => {}) }, [])
+  useEffect(() => {
+    let timer
+    const look = () => get('/google').then((d) => setReady(d.google)).catch(() => { timer = setTimeout(look, 2000) })
+    look()
+    return () => clearTimeout(timer)
+  }, [])
   return ready
 }
 

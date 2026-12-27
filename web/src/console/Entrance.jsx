@@ -52,18 +52,16 @@ export default function Entrance({ onOpen, note }) {
   return (
     <section className="page entrance">
       <div>
-        <h1>Run your own gateway</h1>
+        <h1>Sign in to run your own gateway</h1>
         <p>
-          Your workspace opens at once, with three simulated providers and a route between them.
+          Your workspace has three simulated providers and a route between them.
           Break them, send traffic, then connect real providers when you are ready.
         </p>
-        <button className="primary large" disabled={busy} onClick={() => open('/guest')}>{busy ? 'Opening' : 'Open a workspace'}</button>
-        <p className="quiet small">No sign-up. You can add an account later to keep it.</p>
-        {!error && note && <p className={note[0]} role="alert">{note[1]}</p>}
-        {error && <p className="problem" role="alert">{error}</p>}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); open('/login', form) }}>
         <h2>Sign in</h2>
+        {!error && note && <p className={note[0]} role="alert">{note[1]}</p>}
+        {error && <p className="problem" role="alert">{error}</p>}
         {google && (
           <>
             <button type="button" className="primary" disabled={busy} onClick={withGoogle}>Continue with Google</button>
@@ -75,6 +73,9 @@ export default function Entrance({ onOpen, note }) {
         <label htmlFor="password">Password</label>
         <input id="password" type="password" autoComplete="current-password" required minLength={10} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <button disabled={busy}>Sign in</button>
+        <p className="quiet small">
+          Only looking? <button type="button" className="link" disabled={busy} onClick={() => open('/guest')}>Try it without an account</button>
+        </p>
       </form>
       <div className="picture"><Picture /></div>
     </section>
