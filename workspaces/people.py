@@ -106,6 +106,29 @@ async def save_account(body: Account, request: Request, workspace: Workspace, se
     return await as_member(service, workspace["id"], person)
 
 
+@router.delete("/account")
+async def delete_account(workspace: Workspace, response: Response, service: Service):
+    """Removes the person, and every workspace that nobody else is in."""
+    person = workspace["person_id"]
+    if not person:
+        raise Problem(409, "This workspace has no account. Delete the workspace instead.")
+    m, alone = db.members.c, []
+    for w in await workspaces_of(service, person):
+        others = await service.rows(select(m.role).where((m.workspace_id == w["id"]) & (m.person_id != person)))
+        if not others:
+            alone.append(w["id"])
+        elif w["role"] == "owner" and not any(o["role"] == "owner" for o in others):
+            raise Problem(409, f"You are the only owner of {w['name']}. Make someone else an owner first.")
+    await service.write(
+        delete(db.sessions).where(db.sessions.c.person_id == person),
+        delete(db.workspaces).where(db.workspaces.c.id.in_(alone)),
+        delete(db.people).where(db.people.c.id == person))  # the memberships and the link to Google go with it
+    for id_ in alone:
+        service.forget(id_)
+    response.delete_cookie(COOKIE, path="/api")
+    return {"ok": True}
+
+
 @router.post("/login")
 async def login(body: Account, request: Request, response: Response, service: Service):
     await slow_down(request, service, "login", 10, 900)

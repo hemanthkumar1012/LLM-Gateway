@@ -225,3 +225,24 @@ async def test_without_settings_it_is_off(api, stack):
     assert (await api.c.get(url)).json() == {"google": False}
     r = await api.c.post(url + "/start", json={"purpose": "enter"}, headers={"x-console": "1", "origin": HOME})
     assert r.status_code == 404
+
+
+async def test_deleting_an_account_removes_everything_of_it(browser):
+    a, b = browser(), browser()
+    await a.google(mail("leaver"))
+    own = (await a("GET", "/me"))["id"]
+    token = (await a("POST", "/invites", {"role": "viewer"}))["token"]
+    await b.google(mail("stays"), "join", {"invitation": token})
+    assert "only owner" in (await a("DELETE", "/account", expect=409))["error"]["message"]
+    await b("DELETE", "/account")  # a viewer may always go
+    await b("GET", "/me", expect=401)
+    await a("DELETE", "/account")
+    await a("GET", "/me", expect=401)
+    assert await a.google(mail("leaver")) == "/console"  # a fresh start
+    assert (await a("GET", "/me"))["id"] != own
+
+
+async def test_a_guest_has_no_account_to_delete(browser):
+    a = browser()
+    await a("POST", "/guest")
+    await a("DELETE", "/account", expect=409)

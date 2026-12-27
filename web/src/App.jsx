@@ -24,6 +24,7 @@ import Home from './pages/Home'
 import HowItWorks, { repo } from './pages/HowItWorks'
 import Live from './pages/Live'
 import Monitor from './pages/Monitor'
+import Privacy from './pages/Privacy'
 import Results from './pages/Results'
 
 const pages = [
@@ -34,6 +35,7 @@ const pages = [
   ['/monitor', 'Monitoring', Monitor],
   ['/results', 'Results', Results],
   ['/how', 'How it works', HowItWorks],
+  ['/privacy', 'Privacy', Privacy],
 ]
 
 function useTheme() {
@@ -108,7 +110,7 @@ export default function App() {
           </Routes>
         </main>
         <footer>
-          <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. <a href={repo}>Code on GitHub</a></p>
+          <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. <a href={repo}>Code on GitHub</a>. <Link to="/privacy">Privacy</Link></p>
           <p>Python, FastAPI, Redis, LangGraph, React, OpenTelemetry, Prometheus, Kubernetes and TLA+</p>
         </footer>
       </GatewayProvider>

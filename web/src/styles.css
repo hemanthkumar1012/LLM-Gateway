@@ -861,3 +861,9 @@ footer a { color: var(--ink); font-weight: 700; }
   .examples button { min-height: 38px; }
   .top nav a { padding-block: 8px; }
 }
+
+.privacy { background: var(--white); }
+.privacy > * { max-width: 68ch; }
+.privacy h2 { margin: 30px 0 8px; font-size: 1.3rem; }
+.privacy h1 + p { margin-top: 16px; }
+.privacy ul { display: grid; gap: 6px; padding-left: 22px; list-style: disc; }

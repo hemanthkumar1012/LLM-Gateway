@@ -56,6 +56,7 @@ export default function Settings() {
               {workspace.google && <p>Google is connected.</p>}
               {google && !workspace.google && <button onClick={() => act(() => goToGoogle('keep'), '')}>Connect Google</button>}
               <button onClick={() => leave('/logout', post)}>Sign out</button>
+              <button className="danger" onClick={() => leave('/account', remove, 'Delete your account, and every workspace that only you are in? This cannot be undone.')}>Delete account</button>
             </div>
           )
           : (
