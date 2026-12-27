@@ -154,7 +154,7 @@ function Page() {
         <div><dt>E-mail address</dt><dd>{account.email}</dd></div>
         <div><dt>Google</dt><dd>{workspace.google ? 'Connected' : google ? <button className="link" disabled={busy} onClick={connect}>Connect Google</button> : 'Not connected'}</dd></div>
         <div><dt>Kind of account</dt><dd>{workspace.host ? <>Host, you run this site. <Link to="/host">See your customers</Link></> : 'Customer'}</dd></div>
-        <div><dt>Your role here</dt><dd>{{ owner: 'Owner', editor: 'Editor', viewer: 'Viewer' }[workspace.role]}</dd></div>
+        <div><dt>Your role here</dt><dd>{{ owner: 'Owner', editor: 'Editor', user: 'User', viewer: 'Viewer' }[workspace.role]} of {workspace.name}</dd></div>
         <div><dt>Account since</dt><dd>{new Date(account.since * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}</dd></div>
       </dl>
       <TwoSteps />

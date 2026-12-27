@@ -271,7 +271,8 @@ class Engineer:
     async def keys(self, id_, rows):
         refused = Counter((x["key_id"], x["status"]) for x in rows if x["status"] in ("rate_limit_exceeded", "budget_exceeded"))
         found = []
-        for k in await self.s.rows(select(db.keys).where((db.keys.c.workspace_id == id_) & db.keys.c.revoked_at.is_(None) & ~db.keys.c.internal)):
+        for k in await self.s.rows(select(db.keys).where((db.keys.c.workspace_id == id_) & db.keys.c.revoked_at.is_(None) & ~db.keys.c.internal
+                                                                & db.keys.c.person_id.is_(None))):
             rate, budget = refused[k["id"], "rate_limit_exceeded"], refused[k["id"], "budget_exceeded"]
             if rate or budget:
                 team = await self.s.team_by_id(k["id"])

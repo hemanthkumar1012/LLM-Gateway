@@ -10,8 +10,15 @@ export const groups = [
   ['Watch', [['/console', 'Overview'], ['/console/reliability', 'Reliability'], ['/console/requests', 'Requests'], ['/console/alerts', 'Alerts']]],
   ['Improve', [['/console/design', 'Design studio'], ['/console/engineer', 'AI engineer'], ['/console/replays', 'Replays'], ['/console/playground', 'Playground']]],
   ['Set up', [['/console/routes', 'Routes'], ['/console/providers', 'Providers'], ['/console/keys', 'Keys']]],
-  ['Workspace', [['/console/account', 'Account'], ['/console/team', 'Team'], ['/console/activity', 'Activity'], ['/console/settings', 'Settings']]],
+  ['Workspace', [['/console/account', 'Account'], ['/console/mine', 'Your usage'], ['/console/team', 'Your people'], ['/console/activity', 'Activity'], ['/console/settings', 'Settings']]],
 ]
+
+// Users of a company have two pages: what they used, and the playground.
+const forUsers = [['You', [['/console', 'Your usage'], ['/console/playground', 'Playground'], ['/console/account', 'Account']]]]
+export function groupsFor(workspace) {
+  const own = workspace?.role === 'user' ? forUsers : groups
+  return workspace?.host ? [['Host', [['/host', 'Your customers']]], ...own] : own
+}
 
 export const useWorkspace = () => useOutletContext()
 
@@ -36,6 +43,7 @@ export default function Console() {
     return <Loading>{waking ? 'Waking up the server' : 'Opening your console'}</Loading>
   }
 
+  const allowed = workspace.role !== 'user' || forUsers[0][1].some(([path]) => path === pathname)
   return (
     <div className="console">
       <nav className="rail" ref={rail} aria-label="Console">
@@ -55,7 +63,7 @@ export default function Console() {
             </span>
           </Link>
         )}
-        {(workspace.host ? [['Host', [['/host', 'Your customers']]], ...groups] : groups).map(([name, places]) => (
+        {groupsFor(workspace).map(([name, places]) => (
           <div key={name} role="group" aria-label={name}>
             <span>{name}</span>
             {places.map(([path, title]) => {
@@ -69,7 +77,7 @@ export default function Console() {
         {workspace.recruiter && <p className="notice">You are looking around without an account. This workspace is only yours, so try anything. It is deleted after 7 quiet days. <Link to="/" onClick={leave}>Create an account</Link></p>}
         {note && <p className={note[0]} role="status">{note[1]}</p>}
         {workspace.role === 'viewer' && <p className="notice">You are a viewer here. You can look at everything, but changes are refused.</p>}
-        <Outlet key={workspace.id} context={{ workspace, setWorkspace, isOwner: workspace.role === 'owner', mayEdit: workspace.role !== 'viewer' }} />
+        {!allowed ? <><h1>Not for users</h1><p className="lead">This page is for the people who run the gateway of {workspace.name}. <Link to="/console">See your usage</Link></p></> : <Outlet key={workspace.id} context={{ workspace, setWorkspace, isOwner: workspace.role === 'owner', mayEdit: workspace.role !== 'viewer' }} />}
       </div>
     </div>
   )

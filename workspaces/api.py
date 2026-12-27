@@ -16,11 +16,10 @@ from gateway.learner import KINDS, owner_scores
 from gateway.releases import compare
 from gateway.requests import ChatRequest
 
-from . import catalog, db, objectives, secrets
-from .common import Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, slow_down, tell
+from . import catalog, company, db, objectives, secrets
+from .common import INTERNAL, Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, slow_down, tell
 
 LIMITS = {"providers": 12, "routes": 20, "keys": 20}
-INTERNAL = "(console)"  # replays and tests in the request log; no real route can have this name
 
 RouteName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
 
@@ -124,7 +123,7 @@ async def check_targets(service, workspace, body):
 
 @router.get("/routes")
 async def list_routes(workspace: Workspace, service: Service):
-    service.later(service.playground_team(workspace["id"]))  # ready before the first question in the playground
+    service.later(company.team_of(service, workspace))  # ready before the first question in the playground
     return [show_route(r) for r in await service.rows(
         select(db.routes).where(mine(db.routes, workspace)).order_by(db.routes.c.created_at, db.routes.c.name))]
 
@@ -249,13 +248,16 @@ async def list_keys(workspace: Workspace, service: Service):
         select(k.id, k.name, k.hint, k.rpm, k.budget_usd, k.mask, k.batch, k.expires_at, k.revoked_at, k.used_at,
                k.created_at, month, func.count(r.id).label("requests"))
         .select_from(db.keys.outerjoin(db.requests, and_(r.key_id == k.id, r.at_ms >= start)))
-        .where(mine(db.keys, workspace) & ~k.internal).group_by(*db.keys.c).order_by(k.created_at.desc()))
+        .where(mine(db.keys, workspace) & ~k.internal & k.person_id.is_(None)).group_by(*db.keys.c).order_by(k.created_at.desc()))
     return [{**row, "spent": int(row["spent"]) / 1e6} for row in rows]
 
 
 @router.post("/keys")
 async def add_key(body: NewKey, workspace: Workspace, service: Service):
-    await not_full(service, db.keys, workspace, LIMITS["keys"] + 1)
+    k = db.keys.c
+    apps = await service.one(select(func.count().label("n")).where(mine(db.keys, workspace) & ~k.internal & k.person_id.is_(None)))
+    if apps["n"] >= LIMITS["keys"]:
+        raise Problem(409, f"A workspace can have {LIMITS['keys']} of these.")
     key = secrets.token("gw_")
     await service.write(insert(db.keys).values(
         workspace_id=workspace["id"], name=body.name, key_hash=secrets.fingerprint(key), hint=key[-4:],
@@ -268,7 +270,7 @@ async def add_key(body: NewKey, workspace: Workspace, service: Service):
 @router.delete("/keys/{key_id}")
 async def revoke_key(key_id: str, workspace: Workspace, service: Service):
     k = await find(service, db.keys, workspace, key_id, "key")
-    if k["internal"]:
+    if k["internal"] or k["person_id"]:
         raise Problem(404, "This key does not exist any more.")
     await service.write(update(db.keys).where(mine(db.keys, workspace, key_id) & db.keys.c.revoked_at.is_(None))
                         .values(revoked_at=db.now()))
@@ -383,13 +385,13 @@ async def set_lab(slot: Literal[tuple(catalog.SIMULATED)], body: LabForm, reques
 
 @router.post("/playground")
 async def playground(body: ChatRequest, request: Request, workspace: Workspace, service: Service):
-    team = await service.playground_team(workspace["id"])
+    team = await company.team_of(service, workspace)
     return await request.app.state.answer(body, request, team)
 
 
 @router.post("/feedback")
 async def feedback(request: Request, workspace: Workspace, service: Service):
-    body, team = await request.json(), await service.playground_team(workspace["id"])
+    body, team = await request.json(), await company.team_of(service, workspace)
     if not await request.app.state.vote(str(body.get("id", ""))[:80].removeprefix("chatcmpl-"), team, bool(body.get("good"))):
         raise Problem(404, "This answer already has a vote.")
     return {"saved": True}

@@ -102,6 +102,8 @@ async def callback(request: Request, service: Service, state: str = "", code: st
         return response
     except Refused as e:
         return go_home(trip["home"], place, str(e))
+    except Problem:  # paused by the owner or the host
+        return go_home(trip["home"], place, "paused")
 
 
 def go_home(home, place, word):

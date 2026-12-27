@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { FiEye, FiLogOut, FiSettings, FiUser, FiUsers } from 'react-icons/fi'
+import { FiEye, FiLogOut, FiPieChart, FiSettings, FiUser, FiUsers } from 'react-icons/fi'
 import { post } from '../console/api'
 import Avatar from '../console/Avatar'
 import { useSession } from '../session'
@@ -8,9 +8,12 @@ import useDrop from './useDrop'
 
 const places = [
   ['/console/account', 'Your account', FiUser],
-  ['/console/team', 'Team', FiUsers],
+  ['/console/mine', 'Your usage', FiPieChart],
+  ['/console/team', 'Your people', FiUsers],
   ['/console/settings', 'Settings', FiSettings],
 ]
+
+const forUsers = [places[0], ['/console', 'Your usage', FiPieChart]]
 
 // The photo in the bar at the top, and the box that opens below it.
 export default function AccountMenu() {
@@ -50,7 +53,7 @@ export default function AccountMenu() {
             <p><b>{name}</b><small title={email}>{email}</small></p>
           </div>
           <ul>
-            {(workspace.host ? [['/host', 'Your customers', FiEye], ...places] : places).map(([path, title, Icon]) => <li key={path}><Link to={path} onClick={() => setOpen(false)}><Icon aria-hidden="true" />{title}</Link></li>)}
+            {[...(workspace.host ? [['/host', 'Your customers', FiEye]] : []), ...(workspace.role === 'user' ? forUsers : places)].map(([path, title, Icon]) => <li key={path}><Link to={path} onClick={() => setOpen(false)}><Icon aria-hidden="true" />{title}</Link></li>)}
           </ul>
           <button className="account-out" disabled={busy} onClick={signOut}><FiLogOut aria-hidden="true" />{busy ? 'Signing out' : 'Sign out'}</button>
           {error && <p className="account-error" role="alert">{error}</p>}

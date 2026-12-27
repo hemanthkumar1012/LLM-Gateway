@@ -11,11 +11,10 @@ from pydantic import Field
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import catalog, db, host, profile, second, secrets
-from .common import COOKIE, Email, Form, Name, Problem, Service, Workspace, find, mine, not_full, same_site, sign_in, slow_down, tell
+from . import catalog, company, db, host, profile, second, secrets
+from .common import COOKIE, Email, Form, Name, Problem, Service, Workspace, mine, same_site, sign_in, slow_down, tell
 
 INVITE_S = 7 * 86400
-Role = Literal["owner", "editor", "viewer"]
 
 router = APIRouter(prefix="/api", dependencies=[Depends(same_site)])
 
@@ -42,10 +41,12 @@ async def create_workspace(service, name="My workspace", person_id=None, recruit
     return id_
 
 
-async def workspaces_of(service, person_id):
+async def workspaces_of(service, person_id, open_only=False):
+    """With open_only, without those where somebody has paused the company or the person."""
     m, w = db.members.c, db.workspaces.c
+    working = [w.paused_at.is_(None), m.paused_at.is_(None)] if open_only else []
     return await service.rows(select(w.id, w.name, m.role).select_from(
-        db.members.join(db.workspaces, w.id == m.workspace_id)).where(m.person_id == person_id).order_by(m.created_at, w.name, w.id))
+        db.members.join(db.workspaces, w.id == m.workspace_id)).where((m.person_id == person_id), *working).order_by(m.created_at, w.name, w.id))
 
 
 async def describe(service, workspace):
@@ -56,7 +57,8 @@ async def describe(service, workspace):
             "email": workspace["who"] if person else None, "temporary": service.temporary, "recruiter": bool(not person and workspace.get("recruiter")),
             "second_step": bool(person and await second.factor_of(service, person)),
             "google": bool(google), "host": bool(google) and host.is_host(google["email"]),
-            "workspaces": await workspaces_of(service, person) if person else []}
+            "plan": company.plan_of(workspace)["name"],
+            "workspaces": await workspaces_of(service, person, open_only=True) if person else []}
 
 
 async def as_member(service, workspace_id, person):
@@ -145,7 +147,8 @@ async def register(body: NewAccount, request: Request, response: Response, servi
 async def erase(service, person_id, by_host=False):
     """Removes the person, and every workspace that nobody else is in."""
     m, alone, heirs = db.members.c, [], []
-    for w in await workspaces_of(service, person_id):
+    places = await workspaces_of(service, person_id)
+    for w in places:
         others = await service.rows(select(m.id, m.role).where((m.workspace_id == w["id"]) & (m.person_id != person_id)).order_by(m.created_at, m.id))
         if not others:
             alone.append(w["id"])
@@ -158,8 +161,8 @@ async def erase(service, person_id, by_host=False):
         delete(db.sessions).where(db.sessions.c.person_id == person_id),
         delete(db.workspaces).where(db.workspaces.c.id.in_(alone)),
         delete(db.people).where(db.people.c.id == person_id))  # the memberships and the link to Google go with it
-    for id_ in alone:
-        await service.forget(id_)
+    for w in places:  # the person's own keys stop too
+        await service.forget(w["id"])
 
 
 @router.delete("/account")
@@ -182,6 +185,25 @@ async def delete_customer(person_id: str, service: Service):
     return {"ok": True}
 
 
+class Pause(Form):
+    paused: bool
+
+
+@router.put("/host/customers/{person_id}", dependencies=[Depends(host.host_only)])
+async def pause_customer(person_id: str, body: Pause, service: Service):
+    """A paused account cannot sign in anywhere, and its own keys stop. The companies it is in keep working."""
+    g = db.google_accounts.c
+    google = await service.one(select(g.email).where(g.person_id == person_id))
+    if google and host.is_host(google["email"]):
+        raise Problem(409, "This is a host.")
+    await host.person_of(service, person_id)
+    await service.write(update(db.people).where(db.people.c.id == person_id).values(paused_at=db.now() if body.paused else None),
+                        *([delete(db.sessions).where(db.sessions.c.person_id == person_id)] if body.paused else []))
+    for w in await workspaces_of(service, person_id):
+        await service.forget(w["id"])
+    return {"ok": True}
+
+
 @router.post("/login")
 async def login(body: Account, request: Request, response: Response, service: Service):
     await slow_down(request, service, "login", 10, 900)
@@ -194,7 +216,12 @@ async def login(body: Account, request: Request, response: Response, service: Se
 
 async def enter(request, response, service, person):
     """Signs somebody in to the first workspace of the account."""
-    known = await workspaces_of(service, person["id"])
+    p = db.people.c
+    if (await service.one(select(p.paused_at).where(p.id == person["id"])))["paused_at"]:
+        raise Problem(403, "This account is paused. Ask the person who runs the site.")
+    known = await workspaces_of(service, person["id"], open_only=True)
+    if not known and await workspaces_of(service, person["id"]):
+        raise Problem(403, "Your access is paused. Ask the owner of your company.")
     id_ = known[0]["id"] if known else await create_workspace(service, person_id=person["id"])
     await sign_in(request, response, service, id_, person["id"])
     return id_
@@ -250,7 +277,7 @@ class Switch(Form):
 
 @router.post("/switch")
 async def switch(body: Switch, request: Request, workspace: Workspace, service: Service):
-    if not any(w["id"] == body.id for w in await workspaces_of(service, workspace["person_id"])):
+    if not any(w["id"] == body.id for w in await workspaces_of(service, workspace["person_id"], open_only=True)):
         raise Problem(404, "You are not a member of this workspace.")
     await service.write(update(db.sessions).where(db.sessions.c.token_hash == secrets.fingerprint(request.cookies[COOKIE]))
                         .values(workspace_id=body.id))
@@ -283,59 +310,16 @@ async def delete_workspace(workspace: Workspace, response: Response, service: Se
     return {"ok": True}
 
 
-# ---- members
-@router.get("/members")
-async def list_members(workspace: Workspace, service: Service):
-    m, p, i, about = db.members.c, db.people.c, db.invites.c, db.profiles.c
-    people = await service.rows(select(m.id, m.role, m.created_at, p.email, (p.id == workspace["person_id"]).label("you"), about.details, about.photo_at.label("photo"))
-                                .select_from(db.members.join(db.people, p.id == m.person_id).outerjoin(db.profiles, about.person_id == p.id))
-                                .where(m.workspace_id == workspace["id"]).order_by(m.created_at))
-    invites = await service.rows(select(i.id, i.role, i.expires_at).where(
-        mine(db.invites, workspace) & i.used_at.is_(None) & (i.expires_at > db.now())).order_by(i.created_at.desc()))
-    for row in people:
-        row["details"] = profile.Profile(**(row["details"] or {})).model_dump()
-    return {"members": people, "invites": invites if workspace["role"] == "owner" else []}
-
-
-class NewRole(Form):
-    role: Role
-
-
-async def keep_an_owner(service, workspace, member):
-    owners = await service.one(select(func.count().label("n")).where(mine(db.members, workspace) & (db.members.c.role == "owner")))
-    if member["role"] == "owner" and owners["n"] < 2:
-        raise Problem(409, "A workspace needs an owner. Make someone else an owner first.")
-
-
-@router.put("/members/{member_id}")
-async def change_role(member_id: str, body: NewRole, workspace: Workspace, service: Service):
-    member = await find(service, db.members, workspace, member_id, "member")
-    if body.role != "owner":
-        await keep_an_owner(service, workspace, member)
-    await service.write(update(db.members).where(mine(db.members, workspace, member_id)).values(role=body.role))
-    email = (await service.one(select(db.people.c.email).where(db.people.c.id == member["person_id"])))["email"]
-    await tell(service, workspace, "members", f"{email} is now {body.role}")
-    return {"ok": True}
-
-
-@router.delete("/members/{member_id}")
-async def remove_member(member_id: str, workspace: Workspace, service: Service):
-    member = await find(service, db.members, workspace, member_id, "member")
-    await keep_an_owner(service, workspace, member)
-    email = (await service.one(select(db.people.c.email).where(db.people.c.id == member["person_id"])))["email"]
-    await service.write(
-        delete(db.members).where(mine(db.members, workspace, member_id)),
-        delete(db.sessions).where(mine(db.sessions, workspace) & (db.sessions.c.person_id == member["person_id"])))
-    await tell(service, workspace, "members", f"{email} was removed")
-    return {"ok": True}
-
-
 # ---- invitations
+class Invitation(Form):
+    role: company.Role
+
+
 @router.post("/invites")
-async def invite(body: NewRole, workspace: Workspace, service: Service):
+async def invite(body: Invitation, workspace: Workspace, service: Service):
     if not workspace["person_id"]:
         raise Problem(409, "Add an account to this workspace first. Then you can invite others.")
-    await not_full(service, db.invites, workspace, 50)
+    await company.need_a_place(service, workspace, waiting=len(await company.open_invites(service, workspace["id"])))
     token = secrets.token()
     await service.write(insert(db.invites).values(workspace_id=workspace["id"], role=body.role,
                                                   token_hash=secrets.fingerprint(token), expires_at=db.now() + INVITE_S))
@@ -351,8 +335,8 @@ async def cancel_invite(invite_id: str, workspace: Workspace, service: Service):
 
 async def open_invite(service, token_hash):
     i = db.invites.c
-    row = await service.one(select(db.invites, db.workspaces.c.name).join(db.workspaces, db.workspaces.c.id == i.workspace_id)
-                            .where((i.token_hash == token_hash) & i.used_at.is_(None) & (i.expires_at > db.now())))
+    row = await service.one(select(db.invites, db.workspaces.c.name, db.workspaces.c.plan).join(db.workspaces, db.workspaces.c.id == i.workspace_id)
+                            .where((i.token_hash == token_hash) & i.used_at.is_(None) & (i.expires_at > db.now()) & db.workspaces.c.paused_at.is_(None)))
     if not row:
         raise Problem(404, "This invitation was already used or is too old. Ask for a new one.")
     return row
@@ -376,6 +360,12 @@ class Join(Token):
 
 
 async def accept(service, invitation, person):
+    m, p = db.members.c, db.people.c
+    if (await service.one(select(p.paused_at).where(p.id == person["id"])))["paused_at"]:
+        raise Problem(403, "This account is paused. Ask the person who runs the site.")
+    if await service.one(select(m.id).where((m.workspace_id == invitation["workspace_id"]) & (m.person_id == person["id"]) & m.paused_at.is_not(None))):
+        raise Problem(403, "Your access is paused. Ask the owner of your company.")
+    await company.need_a_place(service, {"id": invitation["workspace_id"], "plan": invitation["plan"]})  # the plan may have changed since
     # Only one of two people who open the same link at the same moment may use it.
     used, = await service.write(update(db.invites).where((db.invites.c.id == invitation["id"]) & db.invites.c.used_at.is_(None))
                                 .values(used_at=db.now()))

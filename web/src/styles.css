@@ -939,6 +939,19 @@ details[open]:not(.closing) > summary::after { translate: 0 2.5px; rotate: 225de
 .customer-head { display: flex; flex-wrap: wrap; gap: 26px; align-items: flex-start; margin: 16px 0 26px; }
 .delete-customer { margin-top: 40px; padding-top: 6px; border-top: 1px solid var(--rule); }
 .delete-customer p { max-width: 68ch; margin-bottom: 14px; }
+.kind.paused { border-color: var(--red); color: var(--bad-text); }
+.member .kind { display: inline-block; margin-top: 4px; }
+.people td { vertical-align: top; }
+.people select { min-width: 104px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.limits { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; padding: 4px 0 12px; }
+.limits label { display: grid; gap: 5px; margin: 0; font-size: 0.92rem; }
+.limits input { width: 170px; margin: 0; }
+.plan { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 18px 0 22px; padding: 14px 20px; border: 1px solid var(--rule); border-radius: 20px; }
+.plan p span { margin-left: 8px; color: var(--muted); }
+.host-tabs { margin-top: 34px; }
+.tab { padding: 8px 20px 6px; border-radius: 99px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.tab[aria-current] { background: var(--action); color: var(--on-action); }
 .sign-out { margin-top: 20px; }
 .member { display: flex; gap: 14px; align-items: flex-start; }
 .member strong { display: block; }
@@ -1157,3 +1170,13 @@ body:has(.auth) .top, body:has(.auth) footer { display: none; }
   .auth-box { margin-bottom: 28px; }
 }
 @media (max-width: 460px) { .top .name { gap: 0; font-size: 0; } } /* only the sign, so that the bar stays on one line */
+
+/* On a phone every person is a card, so that no button hides beside the screen. */
+@media (max-width: 760px) {
+  .people, .people tbody { display: block; }
+  .people thead { display: none; }
+  .people tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+  .people td { padding: 0; border: 0; white-space: normal; }
+  .people td:first-child, .people td:last-child { grid-column: 1 / -1; }
+  .people td[data-title]::before { content: attr(data-title); display: block; color: var(--muted); font-size: 0.86rem; }
+}

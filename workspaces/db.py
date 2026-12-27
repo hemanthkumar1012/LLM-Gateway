@@ -41,6 +41,9 @@ workspaces = table(
     Column("email", String(200), unique=True),  # before version 6 an account belonged to one workspace
     Column("password", String(200)),
     Column("keep_text", Boolean, nullable=False, default=False),
+    Column("plan", String(20)),  # see company.py; empty = free
+    Column("wants_plan_at", BigInteger),
+    Column("paused_at", BigInteger),  # by the host
     Column("recruiter", Boolean),  # opened with one click to look around, without an account
     Column("seen_at", BigInteger, nullable=False, default=now))
 
@@ -48,6 +51,7 @@ people = table(
     "people",
     Column("email", String(200), nullable=False, unique=True),
     Column("password", String(200), nullable=False),
+    Column("paused_at", BigInteger),  # by the host
     Column("seen_at", BigInteger))  # last use of the console, to about ten minutes
 
 profiles = table(  # what people say about themselves; nobody has to
@@ -79,7 +83,8 @@ recovery_codes = table(  # for somebody who lost the phone
 members = table(
     "members", workspace_column(),
     Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True),
-    Column("role", String(10), nullable=False),  # owner, editor or viewer
+    Column("role", String(10), nullable=False),  # owner, editor, user or viewer
+    Column("paused_at", BigInteger),
     Index("one_membership", "workspace_id", "person_id", unique=True))
 
 invites = table(
@@ -115,6 +120,7 @@ routes = table(
 
 keys = table(
     "keys", workspace_column(),
+    Column("person_id", String(32)),  # a person's own key, see company.py; empty for the key of an app
     Column("name", String(40), nullable=False),
     Column("key_hash", String(64), nullable=False, unique=True),
     Column("hint", String(12), nullable=False),

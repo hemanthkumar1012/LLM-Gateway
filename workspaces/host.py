@@ -10,8 +10,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func, or_, select
 
 from . import db, profile
-from .api import INTERNAL
-from .common import Problem, Service, Workspace, same_site
+from .common import INTERNAL, Problem, Service, Workspace, same_site
 
 DAY = 86400
 PAGE = 50
@@ -83,7 +82,7 @@ async def with_details(service, people):
     for p in people:
         own = [x["workspace_id"] for x in owned if x["person_id"] == p["id"]]
         known = profiles.get(p["id"], {})
-        found.append({"id": p["id"], "email": p["email"], "since": p["created_at"], "seen_at": p["seen_at"],
+        found.append({"id": p["id"], "email": p["email"], "since": p["created_at"], "seen_at": p["seen_at"], "paused": bool(p["paused_at"]),
                       "details": {**profile.Profile().model_dump(), **known.get("details", {})}, "photo": known.get("photo_at"),
                       "google": p["id"] in google, "second_step": p["id"] in codes, "host": is_host(google.get(p["id"])), "workspaces": len(own),
                       "requests": sum(used[w]["requests"] for w in own if w in used), "cost_usd": sum(used[w]["cost_usd"] for w in own if w in used)})
@@ -97,13 +96,13 @@ async def customers(service: Service, search: Annotated[str, Query(max_length=10
     if text := search.strip().lower():
         named = select(pr.person_id).where(func.lower(pr.details["name"].as_string()).contains(text, autoescape=True))
         wanted = [or_(p.email.contains(text, autoescape=True), p.id.in_(named))]
-    rows = await service.rows(select(p.id, p.email, p.created_at, p.seen_at).where(*wanted).order_by(p.created_at.desc(), p.id).limit(PAGE).offset(page * PAGE))
+    rows = await service.rows(select(p.id, p.email, p.created_at, p.seen_at, p.paused_at).where(*wanted).order_by(p.created_at.desc(), p.id).limit(PAGE).offset(page * PAGE))
     return {"total": await count(service, db.people, *wanted), "page_size": PAGE, "customers": await with_details(service, rows)}
 
 
 async def person_of(service, person_id):
     p = db.people.c
-    person = await service.one(select(p.id, p.email, p.created_at, p.seen_at).where(p.id == person_id))
+    person = await service.one(select(p.id, p.email, p.created_at, p.seen_at, p.paused_at).where(p.id == person_id))
     if not person:
         raise Problem(404, "This account does not exist any more.")
     return person

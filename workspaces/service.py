@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from gateway.config import Provider, Space, Target, Team
 from gateway.releases import Release, reason
 
-from . import alerts, catalog, db, engineer, replay
+from . import alerts, catalog, company, db, engineer, replay
 from .engineer import Engineer
 from .secrets import Safe, fingerprint
 
@@ -245,6 +245,15 @@ class Service:
         row, space = await asyncio.gather(self.one(key), self.space(workspace_id))
         if not row or row["revoked_at"] or (row["expires_at"] and row["expires_at"] < db.now()):
             return None
+        if space_paused := await self.one(select(db.workspaces.c.paused_at).where(db.workspaces.c.id == workspace_id)):
+            if space_paused["paused_at"]:
+                raise self.Refused(403, "paused", "This company is paused. Ask its owner.")
+        if row["person_id"]:
+            person = await self.one(company.person_of_key(row))
+            if not person:
+                return None
+            if person["paused"]:
+                raise self.Refused(403, "paused", "Your access is paused. Ask the owner of your company.")
         team = Team(name=f"key {row['id']}", rpm=row["rpm"], tpm=row["rpm"] * 20000,
                     monthly_budget_usd=row["budget_usd"], mask_personal_data=row["mask"], batch=row["batch"],
                     space=space, key_id=row["id"])

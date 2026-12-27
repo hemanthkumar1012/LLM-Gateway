@@ -25,11 +25,12 @@ export default function Privacy() {
         <li>For each request: time, route, provider, duration, tokens and cost, for 30 days. The text is kept only if you switch that on in Settings.</li>
         <li>If a route reuses answers, an answer is held for 5 minutes. If your app sends an Idempotency-Key, it is held for 24 hours.</li>
         <li>An activity log with the e-mail address of the person who changed something. Other members of the workspace can see your address.</li>
+        <li>Everybody in a company has a key of their own there. The owner sees how many requests each person sent, what they cost and when the last one was, and can set limits, pause or remove people. The request log shows owners, editors and viewers which person sent a request.</li>
         <li>A recruiter can look around without an account. That workspace is counted for the person who runs the site, and it is deleted after 7 days without use.</li>
       </ul>
 
       <h2>What the person who runs the site can see</h2>
-      <p>V. Hemanth Kumar has a page that lists the accounts: name, e-mail address, photo and contact details, when the account was made and last used, how it signs in, the names of its workspaces and providers, the latest entries of its activity log, and how many requests it sent. He can delete an account there. That page does not show passwords, provider keys, questions or answers.</p>
+      <p>V. Hemanth Kumar has a page that lists the accounts: name, e-mail address, photo and contact details, when the account was made and last used, how it signs in, the names of its workspaces and providers, the latest entries of its activity log, and how many requests it sent. He can also change the plan of a company, its people and their limits, and pause or delete an account or a company. That page does not show passwords, provider keys, questions or answers.</p>
 
       <h2>Where your text goes</h2>
       <p>The text you send goes to the provider that answers. Simulated providers run on this server. If you choose Google Gemini or connect your own provider, that company receives the text under its own rules. Hiding personal data replaces what it recognises, but it can miss something, so do not send secrets.</p>

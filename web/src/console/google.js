@@ -11,6 +11,7 @@ const words = {
   password: ['problem', 'This address already has an account with a password. Sign in with the password, then connect Google on the Account page.'],
   taken: ['problem', 'This Google account belongs to another account here.'],
   other: ['problem', 'Another Google account is already connected to this account.'],
+  paused: ['problem', 'Your access is paused. Ask the owner of your company, or the person who runs this site.'],
   invitation: ['problem', 'This invitation was already used or is too old. Ask for a new one.'],
 }
 

@@ -2,15 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { FiGrid, FiMoon, FiSearch, FiSun } from 'react-icons/fi'
-import { groups } from '../console/Console'
+import { groupsFor } from '../console/Console'
+import { useSession } from '../session'
 import { icons } from './icons'
 import useDrop from './useDrop'
 
 const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K'
 
-const consolePages = groups.flatMap(([, places]) => places)
 const isAccount = ([path]) => path === '/console/account'
-const own = [...consolePages.filter(isAccount), ...consolePages.filter((page) => !isAccount(page))] // the account comes first
 
 // The tile above, below or beside the one that has the focus.
 function neighbour(tiles, from, key) {
@@ -26,6 +25,7 @@ function neighbour(tiles, from, key) {
 
 // Every page of the website and the console in one box, with a search.
 export default function Dashboard({ pages, dark, toggleTheme }) {
+  const { workspace } = useSession()
   const { open, setOpen, box, button } = useDrop()
   const { pathname } = useLocation()
   const navigate = useNavigate()
@@ -33,6 +33,8 @@ export default function Dashboard({ pages, dark, toggleTheme }) {
   const byKeyboard = useRef(false)
   const [text, setText] = useState('')
 
+  const consolePages = groupsFor(workspace).flatMap(([, places]) => places)
+  const own = [...consolePages.filter(isAccount), ...consolePages.filter((page) => !isAccount(page))] // the account comes first
   const words = text.toLowerCase().split(/\s+/)
   const matches = (title, where) => words.every((word) => `${title} ${where}`.toLowerCase().includes(word))
   const sections = [['Your console', own], ['Website', pages]]

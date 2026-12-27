@@ -4,13 +4,14 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import func, insert, or_, select, update
 
 from . import db, secrets
 
 COOKIE = "workspace"
 SESSION_S = 30 * 86400
 SEEN_S = 600
+INTERNAL = "(console)"  # replays and tests in the request log; no real route can have this name
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=200,
@@ -18,7 +19,9 @@ Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, m
 
 # Permissions live in one place, and what is not listed is refused for viewers. A new endpoint is safe by default.
 VIEWERS_MAY = {"/api/logout", "/api/switch", "/api/join", "/api/google/start", "/api/account", "/api/account/profile", "/api/account/photo",
-               "/api/account/second/start", "/api/account/second/confirm", "/api/account/second/off"}
+               "/api/account/second/start", "/api/account/second/confirm", "/api/account/second/off", "/api/mine/key"}
+# A user of a company asks questions and sees his own use, nothing else.
+USERS_MAY = VIEWERS_MAY | {"/api/me", "/api/mine", "/api/mine/key", "/api/routes", "/api/playground", "/api/feedback", "/api/account/second"}
 OWNERS_ONLY = ("/api/members", "/api/invites", "/api/workspace", "/api/settings", "/api/providers", "/api/alerts")
 
 
@@ -50,7 +53,8 @@ async def current(request: Request, service=Depends(service_of)):
     token = request.cookies.get(COOKIE, "")
     s, m = db.sessions.c, db.members.c
     row = token and await service.one(
-        select(db.workspaces, s.person_id, db.people.c.email.label("who"), db.people.c.seen_at.label("person_seen_at"), m.role)
+        select(db.workspaces, s.person_id, db.people.c.email.label("who"), db.people.c.seen_at.label("person_seen_at"),
+               m.role, or_(m.paused_at.is_not(None), db.people.c.paused_at.is_not(None)).label("person_paused"))
         .select_from(db.sessions.join(db.workspaces, s.workspace_id == db.workspaces.c.id)
                      .outerjoin(db.people, db.people.c.id == s.person_id)
                      .outerjoin(db.members, (m.workspace_id == s.workspace_id) & (m.person_id == s.person_id)))
@@ -61,9 +65,13 @@ async def current(request: Request, service=Depends(service_of)):
         row.update(role="owner", who="Guest")
     if not row["role"]:
         raise Problem(401, "You are no longer a member of this workspace.")
+    if row["paused_at"] or (row["person_id"] and row["person_paused"]):
+        raise Problem(401, "Your access is paused. Ask the owner of your company.")
     if row["person_id"] and (row["person_seen_at"] or 0) < db.now() - SEEN_S:
         service.later(service.write(update(db.people).where(db.people.c.id == row["person_id"]).values(seen_at=db.now())))
     path = request.url.path
+    if row["role"] == "user" and (path not in USERS_MAY or (path == "/api/routes" and request.method != "GET")) and not path.startswith("/api/host"):
+        raise Problem(403, "This part is for the people who run your company's gateway.")
     if request.method != "GET" and not path.startswith("/api/host/"):  # those ask for the host, whatever the role here
         if row["role"] == "viewer" and path not in VIEWERS_MAY:
             raise Problem(403, "Viewers can look but not change anything. Ask an owner for the editor role.")

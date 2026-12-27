@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FiMoon, FiSun } from 'react-icons/fi'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import Account from './console/Account'
@@ -13,6 +13,7 @@ import Design from './console/Design'
 import Engineer from './console/Engineer'
 import Join from './console/Join'
 import Keys from './console/Keys'
+import Mine from './console/Mine'
 import Overview from './console/Overview'
 import Playground from './console/Playground'
 import Providers from './console/Providers'
@@ -44,6 +45,8 @@ const pages = [
   ['/how', 'How it works', HowItWorks],
   ['/privacy', 'Privacy', Privacy],
 ]
+
+const Start = () => (useSession().workspace?.role === 'user' ? <Mine /> : <Overview />)
 
 function useTheme() {
   const [theme, setTheme] = useState(() => document.documentElement.dataset.theme)
@@ -86,10 +89,14 @@ function Header() {
 
 function PageTitle() {
   const { pathname, hash } = useLocation()
+  const before = useRef('')
   useEffect(() => {
+    const lists = ['/host', '/host/accounts'] // two views of one page, which stays where it is
+    const stay = lists.includes(pathname) && lists.includes(before.current)
+    before.current = pathname
     const place = hash && document.getElementById(hash.slice(1))
     if (place) place.scrollIntoView()
-    else window.scrollTo(0, 0)
+    else if (!stay) window.scrollTo(0, 0)
     const title = pathname.startsWith('/console') ? 'Console' : pathname.startsWith('/host') ? 'Host' : pages.find(([path]) => path === pathname)?.[1] ?? 'Page not found'
     document.title = pathname === '/' ? 'LLM Gateway by V. Hemanth Kumar' : `${title} | LLM Gateway by V. Hemanth Kumar`
   }, [pathname, hash])
@@ -99,7 +106,8 @@ function PageTitle() {
 // An error stays inside its page, and the next page starts fresh.
 function PageSafe({ children }) {
   const { pathname } = useLocation()
-  return <Safe key={pathname.split('/').slice(0, 3).join('/')}>{children}</Safe>
+  const page = pathname.startsWith('/host') ? 'host' : pathname.split('/').slice(0, 3).join('/')
+  return <Safe key={page}>{children}</Safe>
 }
 
 export default function App() {
@@ -114,10 +122,13 @@ export default function App() {
           <PageSafe><Door><Routes>
             {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
             <Route path="/host" element={<Host />} />
-            <Route path="/host/:id" element={<Host />} />
+            <Route path="/host/accounts" element={<Host page="accounts" />} />
+            <Route path="/host/company/:id" element={<Host page="company" />} />
+            <Route path="/host/:id" element={<Host page="account" />} />
             <Route path="/console/join" element={<Join />} />
             <Route path="/console" element={<Console />}>
-              <Route index element={<Overview />} />
+              <Route index element={<Start />} />
+              <Route path="mine" element={<Mine />} />
               <Route path="routes" element={<RoutesPage />} />
               <Route path="routes/:id" element={<RoutesPage />} />
               <Route path="providers" element={<Providers />} />

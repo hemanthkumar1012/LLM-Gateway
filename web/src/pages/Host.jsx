@@ -5,7 +5,8 @@ import Loading from '../components/Loading'
 import Avatar from '../console/Avatar'
 import Contact from '../console/Contact'
 import { ago, dollars } from '../console/format'
-import { remove } from '../console/api'
+import { put, remove } from '../console/api'
+import People from '../console/People'
 import useData from '../console/useData'
 import { useSession } from '../session'
 
@@ -18,7 +19,7 @@ const nameOf = (c) => c.details.name || c.email.split('@')[0]
 const Kind = ({ customer }) => <span className={customer.host ? 'kind host' : 'kind'}>{customer.host ? 'Host' : 'Customer'}</span>
 
 // Only for the person who runs the site. The server checks this again for every number it sends.
-export default function Host() {
+export default function Host({ page = 'companies' }) {
   const { workspace } = useSession()
   const { id } = useParams()
   if (workspace === undefined) return <section className="page"><Loading>Opening the host page</Loading></section>
@@ -30,26 +31,17 @@ export default function Host() {
       </section>
     )
   }
-  return <section className="page host-page">{id ? <Customer key={id} id={id} /> : <Everyone />}</section>
+  return <section className="page host-page">{page === 'account' ? <Customer key={id} id={id} /> : page === 'company' ? <Company key={id} id={id} /> : <Everyone page={page} />}</section>
 }
 
-function Everyone() {
+const tabs = [['companies', '/host', 'Companies'], ['accounts', '/host/accounts', 'People']]
+
+function Everyone({ page }) {
   const { data: numbers } = useData('/host/summary', 30000)
-  const [typed, setTyped] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(0)
-  const { data: list, error } = useData(`/host/customers?page=${page}&search=${encodeURIComponent(search)}`, 30000)
-
-  useEffect(() => {
-    const timer = setTimeout(() => { setSearch(typed); setPage(0) }, 300)
-    return () => clearTimeout(timer)
-  }, [typed])
-
-  const last = list ? Math.max(0, Math.ceil(list.total / list.page_size) - 1) : 0
   return (
     <>
       <h1>Your customers</h1>
-      <p className="lead">Everyone who has an account on LLM Gateway, and how much they use it. Only you can open this page.</p>
+      <p className="lead">Every company and every person on LLM Gateway. Only you can open this page, and you can change everything here.</p>
 
       {!numbers && <Loading small>Counting</Loading>}
       {numbers && (
@@ -63,18 +55,135 @@ function Everyone() {
           <dl className="figures">
             <div><dt>Requests in 30 days</dt><dd>{count(numbers.requests_30d)}</dd></div>
             <div><dt>Answered</dt><dd>{numbers.requests_30d ? `${((100 * numbers.answered_30d) / numbers.requests_30d).toFixed(1)}%` : 'None yet'}</dd></div>
-            <div><dt>Workspaces that sent them</dt><dd>{count(numbers.workspaces_used_30d)}</dd></div>
+            <div><dt>Companies that sent them</dt><dd>{count(numbers.workspaces_used_30d)}</dd></div>
             <div><dt>Their cost at list prices, simulated models included</dt><dd>{dollars(numbers.cost_30d_usd)}</dd></div>
           </dl>
           <StackedBars title="New accounts, last 30 days" buckets={numbers.days} series={joined} step={numbers.step} empty="Nobody new" />
         </>
       )}
+      <nav className="choices host-tabs" aria-label="What to show">
+        {tabs.map(([key, path, title]) => <Link key={key} className="tab" to={path} preventScrollReset aria-current={page === key ? 'page' : undefined}>{title}</Link>)}
+      </nav>
+      {page === 'accounts' ? <Accounts /> : <Companies />}
+    </>
+  )
+}
 
-      <div className="room-head">
-        <h2>Accounts</h2>
-        <input type="search" aria-label="Search by name or e-mail" placeholder="Name or e-mail" value={typed} onChange={(e) => setTyped(e.target.value)} />
+// A list with a search and pages.
+function useList(path) {
+  const [typed, setTyped] = useState('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(0)
+  const { data: list, error } = useData(`${path}?page=${page}&search=${encodeURIComponent(search)}`, 30000)
+  useEffect(() => {
+    const timer = setTimeout(() => { setSearch(typed); setPage(0) }, 300)
+    return () => clearTimeout(timer)
+  }, [typed])
+  const last = list ? Math.max(0, Math.ceil(list.total / list.page_size) - 1) : 0
+  return {
+    list, error, search,
+    field: <input type="search" aria-label="Search by name or e-mail" placeholder="Name or e-mail" value={typed} onChange={(e) => setTyped(e.target.value)} />,
+    pager: last > 0 && (
+      <div className="actions">
+        <button disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
+        <span>Page {page + 1} of {last + 1}</span>
+        <button disabled={page >= last} onClick={() => setPage(page + 1)}>Older</button>
       </div>
-      {!list && (error ? <p className="problem" role="alert">{error}</p> : <Loading small>Loading the accounts</Loading>)}
+    ),
+  }
+}
+
+const Waiting = ({ error, children }) => (error ? <p className="problem" role="alert">{error}</p> : <Loading small>{children}</Loading>)
+
+function Companies() {
+  const { list, error, search, field, pager } = useList('/host/companies')
+  return (
+    <>
+      <div className="room-head"><h2>Companies</h2>{field}</div>
+      {!list && <Waiting error={error}>Loading the companies</Waiting>}
+      {list && (list.companies.length === 0 ? <p>{search ? 'No company matches this.' : 'There are no companies yet.'}</p> : (
+        <div className="scroll">
+          <table>
+            <thead><tr><th>Company</th><th>Plan</th><th>People</th><th>Requests this month</th><th>Cost this month</th><th>Since</th></tr></thead>
+            <tbody>
+              {list.companies.map((c) => (
+                <tr key={c.id}>
+                  <td><Link to={`/host/company/${c.id}`}><strong>{c.name}</strong></Link><br /><span className="quiet">{c.owners.join(', ')}</span></td>
+                  <td>{c.plan.name} {c.wants_business && <span className="kind host">Wants Business</span>} {c.paused && <span className="kind paused">Paused</span>}</td>
+                  <td>{c.people} of {c.plan.people}</td>
+                  <td>{count(c.requests)}</td>
+                  <td>{dollars(c.cost_usd)}</td>
+                  <td>{day(c.since)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+      {pager}
+    </>
+  )
+}
+
+function Company({ id }) {
+  const navigate = useNavigate()
+  const { data: c, error, reload } = useData(`/host/companies/${id}`, 15000)
+  const [problem, setProblem] = useState('')
+  const [busy, setBusy] = useState(false)
+  const back = <p><Link to="/host">All companies</Link></p>
+  if (!c) return error ? <>{back}<p className="problem" role="alert">{error}</p></> : <Loading>Loading the company</Loading>
+  const own = c.members.some((m) => m.host)
+
+  async function change(body) {
+    setBusy(true)
+    setProblem('')
+    try {
+      await put(`/host/companies/${id}`, body)
+    } catch (e) {
+      setProblem(e.message)
+    }
+    await reload()
+    setBusy(false)
+  }
+
+  return (
+    <>
+      {back}
+      <h1>{c.name} {c.paused && <span className="kind paused">Paused</span>}</h1>
+      <p className="lead">Owned by {c.owners.join(', ') || 'nobody'}. Here since {day(c.since)}, {count(c.requests)} requests this month.</p>
+      {problem && <p className="problem" role="alert">{problem}</p>}
+
+      <h2>Plan</h2>
+      {c.wants_business && <p className="notice">The owner asked for the Business plan. Agree on the payment with them first, then switch it on here.</p>}
+      <div className="actions">
+        <div className="choices" role="group" aria-label="Plan">
+          {c.plans.map((p) => <button key={p.id} disabled={busy} aria-pressed={c.plan.id === p.id} onClick={() => c.plan.id !== p.id && change({ plan: p.id })}>{p.name}, {p.people} people</button>)}
+        </div>
+        {!own && <button disabled={busy} onClick={() => (c.paused || window.confirm(`Pause ${c.name}? Everybody in it is signed out and all its keys stop.`)) && change({ paused: !c.paused })}>{c.paused ? 'Let the company work again' : 'Pause the company'}</button>}
+      </div>
+      {c.people > c.plan.people && <p className="quiet">It has more people than the plan allows. They stay, but nobody can be added.</p>}
+
+      <h2>People</h2>
+      <People members={c.members} base={`/host/companies/${id}/members`} photoOf={(m) => m.photo && `/api/host/customers/${m.person_id}/photo?${m.photo}`} reload={reload} />
+
+      <h2>What happened</h2>
+      <ul className="events">{c.events.map((e) => <li key={e.id}><span>{e.text}{e.who && `, by ${e.who}`}</span><time>{ago(e.created_at)}</time></li>)}</ul>
+
+      {own ? <p className="quiet">You are in this company yourself, so it cannot be paused or deleted from here.</p> : (
+        <Delete title="Delete this company" word={c.name} path={`/host/companies/${id}`} done={() => navigate('/host', { replace: true })}>
+          This removes the company with its providers, keys, routes and history. The people keep their accounts. It cannot be undone.
+        </Delete>
+      )}
+    </>
+  )
+}
+
+function Accounts() {
+  const { list, error, search, field, pager } = useList('/host/customers')
+  return (
+    <>
+      <div className="room-head"><h2>People</h2>{field}</div>
+      {!list && <Waiting error={error}>Loading the accounts</Waiting>}
       {list && (list.customers.length === 0 ? <p>{search ? 'Nobody matches this.' : 'Nobody has an account yet.'}</p> : (
         <div className="scroll">
           <table>
@@ -88,7 +197,7 @@ function Everyone() {
                       <div><Link to={`/host/${c.id}`}><strong>{nameOf(c)}</strong></Link><span>{c.email}</span></div>
                     </div>
                   </td>
-                  <td><Kind customer={c} /></td>
+                  <td><Kind customer={c} /> {c.paused && <span className="kind paused">Paused</span>}</td>
                   <td>{day(c.since)}</td>
                   <td>{c.seen_at ? ago(c.seen_at) : 'Not recorded yet'}</td>
                   <td>{signsIn(c)}</td>
@@ -99,20 +208,15 @@ function Everyone() {
           </table>
         </div>
       ))}
-      {last > 0 && (
-        <div className="actions">
-          <button disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
-          <span>Page {page + 1} of {last + 1}</span>
-          <button disabled={page >= last} onClick={() => setPage(page + 1)}>Older</button>
-        </div>
-      )}
+      {pager}
     </>
   )
 }
 
 function Customer({ id }) {
-  const { data: c, error } = useData(`/host/customers/${id}`)
-  const back = <p><Link to="/host">All customers</Link></p>
+  const navigate = useNavigate()
+  const { data: c, error, reload } = useData(`/host/customers/${id}`)
+  const back = <p><Link to="/host/accounts">All people</Link></p>
   if (!c) return error ? <>{back}<p className="problem" role="alert">{error}</p></> : <Loading>Loading the account</Loading>
   return (
     <>
@@ -140,8 +244,8 @@ function Customer({ id }) {
           <tbody>
             {c.places.map((w) => (
               <tr key={w.id}>
-                <td>{w.name}</td>
-                <td>{{ owner: 'Owner', editor: 'Editor', viewer: 'Viewer' }[w.role]}</td>
+                <td><Link to={`/host/company/${w.id}`}>{w.name}</Link></td>
+                <td>{{ owner: 'Owner', editor: 'Editor', user: 'User', viewer: 'Viewer' }[w.role]}</td>
                 <td>{w.members}</td>
                 <td>{w.providers.join(', ') || 'None, only simulated'}</td>
                 <td>{count(w.requests)}</td>
@@ -157,13 +261,36 @@ function Customer({ id }) {
       {c.events.length === 0 && <p>Nothing in the activity log yet.</p>}
       <ul className="events">{c.events.map((e) => <li key={e.id}><span>{e.text}</span><time>{ago(e.created_at)}</time></li>)}</ul>
 
-      {!c.host && <Delete customer={c} />}
+      {!c.host && (
+        <>
+          <Pause customer={c} reload={reload} />
+          <Delete title="Delete this account" word={c.email} path={`/host/customers/${c.id}`} done={() => navigate('/host/accounts', { replace: true })}>
+            This removes the person, their photo and details, and every workspace that only they are in, with its keys and history. They are signed out at once. In a shared workspace the others keep working, and if nobody else owns it, the longest member becomes the owner. It cannot be undone.
+          </Delete>
+        </>
+      )}
     </>
   )
 }
 
-function Delete({ customer }) {
-  const navigate = useNavigate()
+function Pause({ customer, reload }) {
+  const [error, setError] = useState('')
+  const change = () => {
+    if (!customer.paused && !window.confirm(`Pause ${customer.email}? They are signed out everywhere and their keys stop.`)) return
+    setError('')
+    put(`/host/customers/${customer.id}`, { paused: !customer.paused }).catch((e) => setError(e.message)).finally(reload)
+  }
+  return (
+    <section className="delete-customer">
+      <h2>{customer.paused ? 'This account is paused' : 'Pause this account'}</h2>
+      <p>{customer.paused ? 'The person cannot sign in, and their own keys are stopped. Nothing was deleted.' : 'The person cannot sign in any more and their own keys stop. Nothing is deleted, and you can let them in again.'}</p>
+      <button type="button" onClick={change}>{customer.paused ? 'Let them in again' : 'Pause account'}</button>
+      {error && <p className="problem" role="alert">{error}</p>}
+    </section>
+  )
+}
+
+function Delete({ title, word, path, done, children }) {
   const [asking, setAsking] = useState(false)
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
@@ -174,8 +301,8 @@ function Delete({ customer }) {
     setBusy(true)
     setError('')
     try {
-      await remove(`/host/customers/${customer.id}`)
-      navigate('/host', { replace: true })
+      await remove(path)
+      done()
     } catch (e) {
       setError(e.message)
       setBusy(false)
@@ -184,18 +311,18 @@ function Delete({ customer }) {
 
   return (
     <section className="delete-customer">
-      <h2>Delete this account</h2>
-      <p>This removes the person, their photo and details, and every workspace that only they are in, with its keys and history. They are signed out at once. In a shared workspace the others keep working, and if nobody else owns it, the longest member becomes the owner. It cannot be undone.</p>
+      <h2>{title}</h2>
+      <p>{children}</p>
       {asking ? (
         <form className="second-form" onSubmit={go}>
-          <label htmlFor="delete-email">Type {customer.email} to confirm</label>
+          <label htmlFor="delete-word">Type {word} to confirm</label>
           <div>
-            <input id="delete-email" type="text" autoComplete="off" autoCapitalize="none" spellCheck="false" value={typed} onChange={(e) => setTyped(e.target.value)} />
-            <button className="danger" disabled={busy || typed.trim().toLowerCase() !== customer.email}>{busy ? 'Please wait' : 'Delete for good'}</button>
+            <input id="delete-word" type="text" autoComplete="off" autoCapitalize="none" spellCheck="false" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <button className="danger" disabled={busy || typed.trim().toLowerCase() !== word.trim().toLowerCase()}>{busy ? 'Please wait' : 'Delete for good'}</button>
             <button type="button" className="link" disabled={busy} onClick={() => { setAsking(false); setTyped('') }}>Cancel</button>
           </div>
         </form>
-      ) : <button type="button" className="danger" onClick={() => setAsking(true)}>Delete account</button>}
+      ) : <button type="button" className="danger" onClick={() => setAsking(true)}>{title}</button>}
       {error && <p className="problem" role="alert">{error}</p>}
     </section>
   )
