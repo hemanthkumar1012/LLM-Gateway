@@ -78,6 +78,10 @@ class Account(Form):
     password: str = Field(min_length=10, max_length=200)
 
 
+class NewAccount(Account):
+    name: profile.line(60) = ""
+
+
 async def new_person(service, body):
     person = {"id": db.new_id(), "email": body.email, "password": secrets.hash_password(body.password)}
     try:
@@ -95,7 +99,7 @@ async def known_person(service, body):
 
 
 @router.post("/account")
-async def save_account(body: Account, request: Request, workspace: Workspace, service: Service):
+async def save_account(body: NewAccount, request: Request, workspace: Workspace, service: Service):
     await slow_down(request, service, "account", 10, 3600)
     if workspace["person_id"]:
         raise Problem(409, "You already have an account.")
@@ -104,7 +108,24 @@ async def save_account(body: Account, request: Request, workspace: Workspace, se
     await service.write(
         insert(db.members).values(workspace_id=workspace["id"], person_id=person["id"], role="owner"),
         update(db.sessions).where(db.sessions.c.token_hash == token).values(person_id=person["id"]))
+    await introduce(service, person, body)
     return await as_member(service, workspace["id"], person)
+
+
+async def introduce(service, person, body):
+    if body.name:
+        await profile.save(service, person["id"], details=profile.Profile(name=body.name).model_dump())
+
+
+@router.post("/register")
+async def register(body: NewAccount, request: Request, response: Response, service: Service):
+    """An account and its first workspace, for somebody who has neither."""
+    await slow_down(request, service, "account", 10, 3600)
+    person = await new_person(service, body)
+    await introduce(service, person, body)
+    id_ = await create_workspace(service, person_id=person["id"])
+    await sign_in(request, response, service, id_, person["id"])
+    return await as_member(service, id_, person)
 
 
 @router.delete("/account")

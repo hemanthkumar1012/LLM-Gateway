@@ -4,7 +4,7 @@ import base64
 import httpx
 import pytest
 
-from tests.test_team import joined, with_account
+from tests.test_team import PASSWORD, RUN, joined, with_account
 from tests.test_workspaces import open_console  # noqa: F401
 from workspaces import profile
 from workspaces.google import fetch_photo
@@ -96,3 +96,15 @@ async def test_photos_come_only_from_google():
         for bad in ("", "http://lh3.googleusercontent.com/a", "https://127.0.0.1/a", "https://googleusercontent.com.evil.example/a", "file:///etc/passwd"):
             assert await fetch_photo(c, bad) is None
         assert len(asked) == 3
+
+
+async def test_creating_an_account_without_looking_around_first(open_console):
+    me, again = await open_console(guest=False), await open_console(guest=False)
+    new = {"name": " Asha Rao ", "email": f"p-fresh-{RUN}@example.com", "password": PASSWORD}
+    made = await me("POST", "/register", new)
+    assert made["email"] == new["email"] and made["role"] == "owner" and made["person"]["name"] == "Asha Rao"
+    assert len(await me("GET", "/providers"))
+    await again("POST", "/register", new, expect=409)
+    await again("GET", "/me", expect=401)
+    assert (await again("POST", "/login", {"email": new["email"], "password": PASSWORD}))["id"] == made["id"]
+    await again("POST", "/register", {**new, "email": "x@example.com", "password": "short"}, expect=400)
