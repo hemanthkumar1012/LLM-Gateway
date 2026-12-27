@@ -29,7 +29,7 @@ export default function Privacy() {
       </ul>
 
       <h2>What the person who runs the site can see</h2>
-      <p>V. Hemanth Kumar has a page that lists the accounts: name, e-mail address, photo and contact details, when the account was made and last used, how it signs in, the names of its workspaces and providers, the latest entries of its activity log, and how many requests it sent. That page does not show passwords, provider keys, questions or answers.</p>
+      <p>V. Hemanth Kumar has a page that lists the accounts: name, e-mail address, photo and contact details, when the account was made and last used, how it signs in, the names of its workspaces and providers, the latest entries of its activity log, and how many requests it sent. He can delete an account there. That page does not show passwords, provider keys, questions or answers.</p>
 
       <h2>Where your text goes</h2>
       <p>The text you send goes to the provider that answers. Simulated providers run on this server. If you choose Google Gemini or connect your own provider, that company receives the text under its own rules. Hiding personal data replaces what it recognises, but it can miss something, so do not send secrets.</p>

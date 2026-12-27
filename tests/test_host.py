@@ -71,3 +71,23 @@ async def test_a_recruiter_looks_around_and_is_counted(browser):  # noqa: F811
     assert (await host("GET", "/host/summary"))["recruiters_7d"] == before + 2
     guest = await browser()("POST", "/guest")
     assert guest["recruiter"] is False
+
+
+async def test_the_host_deletes_an_account(browser):  # noqa: F811
+    host, gone, friend, looker = browser(), browser(), browser(), browser()
+    await host.google(HOST)
+    await gone.google(mail("d-gone"))
+    shared = (await gone("GET", "/me"))["id"]
+    for b, role in ((looker, "viewer"), (friend, "editor")):
+        token = (await gone("POST", "/invites", {"role": role}))["token"]
+        await b("POST", "/join", {"token": token, "new": True, "email": mail(f"d-{role}"), "password": "correct horse"})
+    known = {c["email"]: c["id"] for c in (await host("GET", f"/host/customers?search={RUN}"))["customers"]}
+    await friend("DELETE", f"/host/customers/{known[mail('d-gone')]}", expect=404)  # only the host may
+    await host("DELETE", f"/host/customers/{known[HOST]}", expect=409)
+    await host("DELETE", f"/host/customers/{known[mail('d-gone')]}")
+    await gone("GET", "/me", expect=401)
+    after = await friend("GET", "/me")
+    assert after["id"] == shared and after["role"] == "owner" and (await looker("GET", "/me"))["role"] == "viewer"
+    await host("DELETE", f"/host/customers/{known[mail('d-gone')]}", expect=404)
+    await host("DELETE", f"/host/customers/{known[mail('d-viewer')]}")
+    assert (await friend("GET", "/members"))["members"][0]["email"] == mail("d-editor")

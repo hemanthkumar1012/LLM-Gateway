@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import StackedBars from '../charts/StackedBars'
 import Loading from '../components/Loading'
 import Avatar from '../console/Avatar'
 import Contact from '../console/Contact'
 import { ago, dollars } from '../console/format'
+import { remove } from '../console/api'
 import useData from '../console/useData'
 import { useSession } from '../session'
 
 const day = (seconds) => new Date(seconds * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-const count = (n) => n.toLocaleString()
+const count = (n = 0) => n.toLocaleString()
 const joined = [{ name: 'New accounts', color: 'var(--ink)', value: (d) => d.joined }]
 const face = (c) => c.photo && `/api/host/customers/${c.id}/photo?${c.photo}`
 const signsIn = (c) => [c.google ? 'Google' : 'Password', c.second_step && 'phone code'].filter(Boolean).join(' and ')
@@ -155,6 +156,47 @@ function Customer({ id }) {
       <h2>What they did last</h2>
       {c.events.length === 0 && <p>Nothing in the activity log yet.</p>}
       <ul className="events">{c.events.map((e) => <li key={e.id}><span>{e.text}</span><time>{ago(e.created_at)}</time></li>)}</ul>
+
+      {!c.host && <Delete customer={c} />}
     </>
+  )
+}
+
+function Delete({ customer }) {
+  const navigate = useNavigate()
+  const [asking, setAsking] = useState(false)
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function go(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await remove(`/host/customers/${customer.id}`)
+      navigate('/host', { replace: true })
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="delete-customer">
+      <h2>Delete this account</h2>
+      <p>This removes the person, their photo and details, and every workspace that only they are in, with its keys and history. They are signed out at once. In a shared workspace the others keep working, and if nobody else owns it, the longest member becomes the owner. It cannot be undone.</p>
+      {asking ? (
+        <form className="second-form" onSubmit={go}>
+          <label htmlFor="delete-email">Type {customer.email} to confirm</label>
+          <div>
+            <input id="delete-email" type="text" autoComplete="off" autoCapitalize="none" spellCheck="false" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <button className="danger" disabled={busy || typed.trim().toLowerCase() !== customer.email}>{busy ? 'Please wait' : 'Delete for good'}</button>
+            <button type="button" className="link" disabled={busy} onClick={() => { setAsking(false); setTyped('') }}>Cancel</button>
+          </div>
+        </form>
+      ) : <button type="button" className="danger" onClick={() => setAsking(true)}>Delete account</button>}
+      {error && <p className="problem" role="alert">{error}</p>}
+    </section>
   )
 }

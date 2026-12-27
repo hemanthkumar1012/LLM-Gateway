@@ -5,6 +5,7 @@ import { FiEye, FiEyeOff } from 'react-icons/fi'
 import { Link } from 'react-router'
 import { post } from './api'
 import { rememberPlace, useSession } from '../session'
+import Safe from '../components/Safe'
 import CodeStep from './CodeStep'
 import { goToGoogle, useGoogle } from './google'
 
@@ -58,7 +59,7 @@ export default function Entrance() {
   if (second) {
     return (
       <section className="auth">
-        <Suspense fallback={null}><Lab /></Suspense>
+        <Safe quiet><Suspense fallback={null}><Lab /></Suspense></Safe>
         <div className="auth-box">
           <img className="auth-logo" src="/icon.svg" alt="" width="44" height="44" />
           <CodeStep onDone={finish} onCancel={() => setSecond(false)} />
@@ -71,7 +72,7 @@ export default function Entrance() {
 
   return (
     <section className="auth">
-      <Suspense fallback={null}><Lab /></Suspense>
+      <Safe quiet><Suspense fallback={null}><Lab /></Suspense></Safe>
       <div className="auth-box">
         <img className="auth-logo" src="/icon.svg" alt="" width="44" height="44" />
         <h1>{fresh ? 'Create your account' : 'Sign in to LLM Gateway'}</h1>

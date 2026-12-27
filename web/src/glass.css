@@ -111,7 +111,7 @@ main > * { animation-fill-mode: backwards; } /* a finished animation that stays 
 .live, .architecture, .monitor, .results, .how, .agent, .after { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(14px, 2vw, 26px); }
 .live, .architecture, .monitor, .results, .how, .agent { padding: calc(var(--bar) + 6px) var(--gutter) clamp(14px, 2vw, 26px); background: none; }
 .after { position: relative; padding: clamp(14px, 2vw, 26px) var(--gutter); }
-.after > .band, .architecture > section, .live > :not(#drills, .loading), .drills, .monitor > section, .results > *, .how > *, .agent > *, .more a, .page, .room, footer {
+.after > .band, .architecture > section, .live > :not([id='drills'], .loading), .drills, .monitor > section, .results > *, .how > *, .agent > *, .more a, .page, .room, footer {
   margin: 0; padding: clamp(24px, 3.4vw, 50px) clamp(18px, 3.4vw, 52px); border: 0; border-radius: clamp(24px, 2.6vw, 36px);
   background: var(--shine), var(--pane); box-shadow: var(--rim), var(--lift);
 }

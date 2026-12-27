@@ -6,6 +6,7 @@ import Activity from './console/Activity'
 import Alerts from './console/Alerts'
 import AccountMenu from './components/AccountMenu'
 import Dashboard from './components/Dashboard'
+import Safe from './components/Safe'
 import { icons } from './components/icons'
 import Console from './console/Console'
 import Design from './console/Design'
@@ -95,15 +96,22 @@ function PageTitle() {
   return null
 }
 
+// An error stays inside its page, and the next page starts fresh.
+function PageSafe({ children }) {
+  const { pathname } = useLocation()
+  return <Safe key={pathname.split('/').slice(0, 3).join('/')}>{children}</Safe>
+}
+
 export default function App() {
   return (
+    <Safe>
     <BrowserRouter>
       <GatewayProvider>
         <SessionProvider>
         <PageTitle />
         <Header />
         <main>
-          <Door><Routes>
+          <PageSafe><Door><Routes>
             {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
             <Route path="/host" element={<Host />} />
             <Route path="/host/:id" element={<Host />} />
@@ -128,7 +136,7 @@ export default function App() {
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<div className="how"><section><h1>This page does not exist</h1><p><Link to="/">Go to the start page</Link></p></section></div>} />
-          </Routes></Door>
+          </Routes></Door></PageSafe>
         </main>
         <footer>
           <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. <a href={repo}>Code on GitHub</a>. <Link to="/privacy">Privacy</Link></p>
@@ -137,5 +145,6 @@ export default function App() {
         </SessionProvider>
       </GatewayProvider>
     </BrowserRouter>
+    </Safe>
   )
 }

@@ -1,7 +1,7 @@
 """The host's page: who has an account here and how much they use it.
 
 A host is whoever signs in with a Google account whose address is in HOST_EMAILS. An address typed in with a
-password proves nothing, so it never counts. The page only reads. It shows no questions, answers, keys or passwords.
+password proves nothing, so it never counts. The host can also delete an account (people.py). The page shows no questions, answers, keys or passwords.
 """
 import os
 from typing import Annotated

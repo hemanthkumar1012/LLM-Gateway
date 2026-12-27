@@ -12,6 +12,7 @@ import TrackMap from '../components/TrackMap'
 import { useGateway } from '../gateway'
 import { lineState, providers } from '../providers'
 import { aboveStations, firstView, signPlace } from '../scene/shot'
+import Safe from '../components/Safe'
 
 const Yard = lazy(() => import('../scene/Yard'))
 
@@ -139,9 +140,11 @@ export default function Home() {
             : (
               <>
                 <div className="still" />
-                <Suspense fallback={null}>
-                  <Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} place={place} resting={resting} signs={signs} onArrive={setLast} onReady={() => setMoving(true)} onProblem={() => setFlat(true)} />
-                </Suspense>
+                <Safe quiet>
+                  <Suspense fallback={null}>
+                    <Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} place={place} resting={resting} signs={signs} onArrive={setLast} onReady={() => setMoving(true)} onProblem={() => setFlat(true)} />
+                  </Suspense>
+                </Safe>
                 <div className="signs" ref={signs}>{controls}</div>
               </>
             )}

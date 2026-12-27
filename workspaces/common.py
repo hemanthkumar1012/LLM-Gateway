@@ -64,7 +64,7 @@ async def current(request: Request, service=Depends(service_of)):
     if row["person_id"] and (row["person_seen_at"] or 0) < db.now() - SEEN_S:
         service.later(service.write(update(db.people).where(db.people.c.id == row["person_id"]).values(seen_at=db.now())))
     path = request.url.path
-    if request.method != "GET":
+    if request.method != "GET" and not path.startswith("/api/host/"):  # those ask for the host, whatever the role here
         if row["role"] == "viewer" and path not in VIEWERS_MAY:
             raise Problem(403, "Viewers can look but not change anything. Ask an owner for the editor role.")
         if row["role"] != "owner" and path.startswith(OWNERS_ONLY):

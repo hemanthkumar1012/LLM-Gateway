@@ -142,26 +142,43 @@ async def register(body: NewAccount, request: Request, response: Response, servi
     return await as_member(service, id_, person)
 
 
-@router.delete("/account")
-async def delete_account(workspace: Workspace, response: Response, service: Service):
+async def erase(service, person_id, by_host=False):
     """Removes the person, and every workspace that nobody else is in."""
-    person = workspace["person_id"]
-    if not person:
-        raise Problem(409, "This workspace has no account. Delete the workspace instead.")
-    m, alone = db.members.c, []
-    for w in await workspaces_of(service, person):
-        others = await service.rows(select(m.role).where((m.workspace_id == w["id"]) & (m.person_id != person)))
+    m, alone, heirs = db.members.c, [], []
+    for w in await workspaces_of(service, person_id):
+        others = await service.rows(select(m.id, m.role).where((m.workspace_id == w["id"]) & (m.person_id != person_id)).order_by(m.created_at, m.id))
         if not others:
             alone.append(w["id"])
         elif w["role"] == "owner" and not any(o["role"] == "owner" for o in others):
-            raise Problem(409, f"You are the only owner of {w['name']}. Make someone else an owner first.")
+            if not by_host:
+                raise Problem(409, f"You are the only owner of {w['name']}. Make someone else an owner first.")
+            heirs.append(min(others, key=lambda o: o["role"] != "editor")["id"])  # editors before viewers, then who came first
     await service.write(
-        delete(db.sessions).where(db.sessions.c.person_id == person),
+        *[update(db.members).where(m.id == h).values(role="owner") for h in heirs],
+        delete(db.sessions).where(db.sessions.c.person_id == person_id),
         delete(db.workspaces).where(db.workspaces.c.id.in_(alone)),
-        delete(db.people).where(db.people.c.id == person))  # the memberships and the link to Google go with it
+        delete(db.people).where(db.people.c.id == person_id))  # the memberships and the link to Google go with it
     for id_ in alone:
         await service.forget(id_)
+
+
+@router.delete("/account")
+async def delete_account(workspace: Workspace, response: Response, service: Service):
+    if not workspace["person_id"]:
+        raise Problem(409, "This workspace has no account. Delete the workspace instead.")
+    await erase(service, workspace["person_id"])
     response.delete_cookie(COOKIE, path="/api")
+    return {"ok": True}
+
+
+@router.delete("/host/customers/{person_id}", dependencies=[Depends(host.host_only)])
+async def delete_customer(person_id: str, service: Service):
+    g = db.google_accounts.c
+    google = await service.one(select(g.email).where(g.person_id == person_id))
+    if google and host.is_host(google["email"]):
+        raise Problem(409, "This is a host. Hosts are not deleted from here.")
+    await host.person_of(service, person_id)
+    await erase(service, person_id, by_host=True)
     return {"ok": True}
 
 
