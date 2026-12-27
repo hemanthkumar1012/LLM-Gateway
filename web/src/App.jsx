@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { FiMoon, FiSun } from 'react-icons/fi'
 import { BrowserRouter, Link, NavLink, Route, Routes, useLocation } from 'react-router'
 import Account from './console/Account'
 import Activity from './console/Activity'
@@ -57,6 +58,7 @@ function useTheme() {
 function Header() {
   const [theme, toggle] = useTheme()
   const { workspace, leave, hint } = useSession()
+  const other = theme === 'dark' ? 'Light mode' : 'Dark mode'
   return (
     <header className="top">
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
@@ -64,8 +66,8 @@ function Header() {
         {pages.slice(1, 6).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
       </nav>
       <Link className="button primary" to="/console"><span>Open </span>console</Link>
-      <Palette pages={pages} actions={[[theme === 'dark' ? 'Light mode' : 'Dark mode', toggle]]} />
-      <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light' : 'Dark'}<span> mode</span></button>
+      <Palette pages={pages} actions={[[other, toggle]]} />
+      <button className="theme-switch" onClick={toggle} aria-label={other} title={other}><FiMoon className="moon" aria-hidden="true" /><FiSun className="sun" aria-hidden="true" /></button>
       {workspace?.email
         ? <AccountMenu />
         : hint && workspace === undefined

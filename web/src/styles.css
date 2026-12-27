@@ -92,6 +92,11 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 600; white-space:
 nav a:hover { text-decoration: underline; }
 nav .active { box-shadow: inset 0 -2px var(--ink); }
 .theme { padding: 5px 12px 3px; font-size: 0.92rem; background: transparent; white-space: nowrap; }
+/* The symbol shows the theme you get. On a click it turns away while the other one turns in. */
+.theme-switch { display: grid; flex: none; place-items: center; width: 38px; height: 38px; padding: 0; background: transparent; }
+.theme-switch svg { grid-area: 1 / 1; width: 19px; height: 19px; transition: rotate 0.55s cubic-bezier(0.3, 0, 0.2, 1), scale 0.55s cubic-bezier(0.3, 0, 0.2, 1), opacity 0.3s; }
+:root:not([data-theme='dark']) .sun { rotate: -270deg; scale: 0.3; opacity: 0; }
+:root[data-theme='dark'] .moon { rotate: 270deg; scale: 0.3; opacity: 0; }
 .top nav { margin-left: auto; scrollbar-width: none; }
 .top .button { white-space: nowrap; }
 
@@ -926,7 +931,6 @@ footer a { color: var(--ink); font-weight: 700; }
 @media (max-width: 1180px) {
   .top { gap: 14px; }
   .top nav { gap: 16px; }
-  .theme span { display: none; }
 }
 @media (max-width: 1320px) {
   .jump { display: none; }
@@ -964,7 +968,6 @@ footer a { color: var(--ink); font-weight: 700; }
   .opening .telegraph { bottom: 14px; font-size: 0.92rem; }
   .signs { inset: auto var(--gutter) 66px; translate: none !important; }
   .line-control { flex: 1; width: auto; padding: 6px 8px; }
-  .theme span { display: none; }
   .line-control .state { font-size: 0.78rem; }
   .line-control button { font-size: 0.82rem; }
   .chapter > div { padding: 20px 22px; }
