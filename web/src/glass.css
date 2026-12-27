@@ -188,3 +188,8 @@ main:has(.film) + footer { position: relative; margin-top: -84px; } /* the live 
   :root, :root[data-theme='dark'] { --clear: var(--solid); --night: #14161b; --frost: var(--solid); --white: var(--solid); --pane: var(--solid); }
 }
 @media (min-width: 701px) and (max-width: 1100px) { .opening > p { max-width: 44ch; } } /* keeps clear of the line cards */
+
+/* These small boxes stand in front of the sharp picture, so they need more white behind their words. */
+.signs .line-control { background: var(--shine), color-mix(in srgb, var(--solid) 78%, transparent); }
+.signs .tag { color: var(--ink); }
+:root[data-theme='dark'] .bad-news { color: #ffd9d5; }
