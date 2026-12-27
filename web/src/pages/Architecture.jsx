@@ -77,7 +77,7 @@ export default function Architecture() {
       </section>
 
       <section className="band">
-        <h2>Ten decisions and what they cost</h2>
+        <h2>Decisions, and what each one costs</h2>
         <div className="ledger">
           {decisions.map((d) => (
             <details key={d.title}>

@@ -102,7 +102,7 @@ export default function Monitor() {
               <tbody>
                 {data.targets.length === 0 && <tr><td colSpan="5">No requests in the last 5 minutes</td></tr>}
                 {data.targets.map((t) => (
-                  <tr key={t.id}><td>{titleOf(t.id)}</td><td>{t.answered}</td><td>{t.failed}</td><td>{t.skipped}</td><td>{t.median_ms == null ? 'None' : `${t.median_ms} ms`}</td></tr>
+                  <tr key={t.id}><td>{titleOf(t.id)}</td><td>{t.answered}</td><td>{t.failed}</td><td>{t.skipped}</td><td>{t.median_ms == null ? 'No answer yet' : `${t.median_ms} ms`}</td></tr>
                 ))}
               </tbody>
             </table>

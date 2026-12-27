@@ -70,7 +70,7 @@ function Header() {
           return <NavLink key={path} to={path} end><Icon aria-hidden="true" />{title}</NavLink>
         })}
       </nav>
-      <Link className="button primary" to="/console"><span>Open </span>console</Link>
+      <Link className="button primary" to="/console"><span>Open&nbsp;</span>console</Link>
       <Dashboard pages={pages} dark={theme === 'dark'} toggleTheme={toggle} />
       <button className="theme-switch" onClick={toggle} aria-label={other} title={other}><FiMoon className="moon" aria-hidden="true" /><FiSun className="sun" aria-hidden="true" /></button>
       {workspace?.email

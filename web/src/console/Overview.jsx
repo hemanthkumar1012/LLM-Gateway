@@ -75,7 +75,7 @@ export default function Overview() {
               ? <button onClick={stop}>Stop traffic ({left} s left)</button>
               : <button className="primary" onClick={start} disabled={!simulatedOnly}>Send traffic for a minute</button>}
             <span className="quiet">
-              {simulatedOnly ? 'Then change a condition on the right and watch the trains.' : 'Test traffic is only for routes with simulated providers, so that it cannot spend your money.'}
+              {simulatedOnly ? 'Then change the condition of a line and watch the trains.' : 'Test traffic is only for routes with simulated providers, so that it cannot spend your money.'}
             </span>
           </div>
         </div>
