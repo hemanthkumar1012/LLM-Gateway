@@ -5,7 +5,7 @@ import Account from './console/Account'
 import Activity from './console/Activity'
 import Alerts from './console/Alerts'
 import AccountMenu from './components/AccountMenu'
-import Palette from './components/Palette'
+import Dashboard from './components/Dashboard'
 import Console from './console/Console'
 import Design from './console/Design'
 import Engineer from './console/Engineer'
@@ -66,7 +66,7 @@ function Header() {
         {pages.slice(1, 6).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
       </nav>
       <Link className="button primary" to="/console"><span>Open </span>console</Link>
-      <Palette pages={pages} actions={[[other, toggle]]} />
+      <Dashboard pages={pages} dark={theme === 'dark'} toggleTheme={toggle} />
       <button className="theme-switch" onClick={toggle} aria-label={other} title={other}><FiMoon className="moon" aria-hidden="true" /><FiSun className="sun" aria-hidden="true" /></button>
       {workspace?.email
         ? <AccountMenu />

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { FiLogOut, FiSettings, FiUser, FiUsers } from 'react-icons/fi'
 import { post } from '../console/api'
 import Avatar from '../console/Avatar'
 import { useSession } from '../session'
+import useDrop from './useDrop'
 
 const places = [
   ['/console/account', 'Your account', FiUser],
@@ -15,36 +16,14 @@ const places = [
 export default function AccountMenu() {
   const { workspace, leave } = useSession()
   const navigate = useNavigate()
-  const { key } = useLocation()
-  const box = useRef(null)
-  const button = useRef(null)
-  const [open, setOpen] = useState(false)
+  const { open, setOpen, box, button } = useDrop()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const { person, email } = workspace
   const name = person.name || email.split('@')[0]
   const photo = person.photo && `/api/account/photo?${person.photo}`
 
-  useEffect(() => setOpen(false), [key]) // another page was opened
-  useEffect(() => {
-    if (!open) return
-    setError('')
-    const outside = (e) => { if (!box.current.contains(e.target)) setOpen(false) }
-    const escape = (e) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      button.current.focus()
-    }
-    // focusin covers the Tab key: moving on to the page closes the box
-    document.addEventListener('pointerdown', outside)
-    document.addEventListener('focusin', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', outside)
-      document.removeEventListener('focusin', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  useEffect(() => { if (open) setError('') }, [open])
 
   async function signOut() {
     setBusy(true)
@@ -60,12 +39,12 @@ export default function AccountMenu() {
   }
 
   return (
-    <div className="account-menu" ref={box}>
+    <div className="drop" ref={box}>
       <button ref={button} className="my-account" aria-label="Account menu" aria-expanded={open} aria-controls="account-box" onClick={() => setOpen(!open)}>
         <Avatar src={photo} name={person.name || email} />
       </button>
       {open && (
-        <div className="account-box" id="account-box">
+        <div className="drop-box account-box" id="account-box">
           <div className="account-who">
             <Avatar src={photo} name={person.name || email} />
             <p><b>{name}</b><small title={email}>{email}</small></p>
