@@ -1,4 +1,5 @@
 """Runs the agent for the website and streams its steps as server-sent events."""
+import asyncio
 import hashlib
 import json
 import os
@@ -44,6 +45,35 @@ def thread_name(authorization, conversation):
     return hashlib.sha256(f"{authorization}|{conversation}".encode()).hexdigest()
 
 
+async def with_pulse(source, every=1.0):
+    """Passes everything on, and None when nothing came for a while. Networks on the way may hold back
+    a small message until the next one follows, so there has to be a next one."""
+    queue, end = asyncio.Queue(), object()
+
+    async def fill():
+        try:
+            async for part in source:
+                queue.put_nowait(part)
+            queue.put_nowait(end)
+        except Exception as e:
+            queue.put_nowait(e)
+    job = asyncio.create_task(fill())
+    try:
+        while True:
+            try:
+                part = await asyncio.wait_for(queue.get(), every)
+            except TimeoutError:
+                yield None
+                continue
+            if part is end:
+                return
+            if isinstance(part, Exception):
+                raise part
+            yield part
+    finally:
+        job.cancel()
+
+
 async def set_provider(mode):
     async with httpx.AsyncClient(timeout=5) as client:
         await client.post(f"{os.environ['SIMULATOR_URL']}/alpha/control", json={"mode": mode})
@@ -69,7 +99,10 @@ def respond(request, authorization, conversation, route, graph_input, break_prov
         broken = False
         yield sse({"status": "conversation", "id": conversation})
         try:
-            async for part in graph.astream(graph_input, config, stream_mode="custom", version="v2"):
+            async for part in with_pulse(graph.astream(graph_input, config, stream_mode="custom", version="v2")):
+                if part is None:
+                    yield ": still working\n\n"  # a comment, which readers of the stream ignore
+                    continue
                 event = part["data"]
                 yield sse(event)
                 if can_break and not broken and event["status"] == "finished":
@@ -91,7 +124,7 @@ def respond(request, authorization, conversation, route, graph_input, break_prov
                 await set_provider("ok")
 
     return StreamingResponse(events(), media_type="text/event-stream",
-                             headers={"cache-control": "no-cache", "x-accel-buffering": "no"})
+                             headers={"cache-control": "no-cache, no-transform", "x-accel-buffering": "no"})
 
 
 @router.post("/demo/agent")

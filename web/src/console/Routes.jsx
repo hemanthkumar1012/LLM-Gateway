@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { lineColors } from '../providers'
-import { post } from './api'
+import { get, post } from './api'
 import RouteEditor from './RouteEditor'
 import useData from './useData'
 import Loading from '../components/Loading'
@@ -28,7 +28,9 @@ export default function Routes() {
     while (names.includes(`route-${n}`)) n += 1
     const alpha = connected.providers[0]
     try {
-      const made = await post('/routes', { name: `route-${n}`, targets: [{ provider_id: alpha.id, model: alpha.simulated ? 'fast' : 'choose-a-model', input_per_m: 0, output_per_m: 0 }] })
+      const [first] = alpha.simulated ? await get(`/providers/${alpha.id}/models`) : [{ id: 'choose-a-model' }]
+      const [input_per_m, output_per_m] = first.prices ?? [0, 0]
+      const made = await post('/routes', { name: `route-${n}`, targets: [{ provider_id: alpha.id, model: first.id, input_per_m, output_per_m }] })
       await reload()
       navigate(`/console/routes/${made.id}`)
     } catch (e) {

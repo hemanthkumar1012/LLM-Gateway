@@ -62,7 +62,7 @@ async function streamAgent(path, body, signal, onEvent) {
     buffer += value
     const events = buffer.split('\n\n')
     buffer = events.pop()
-    for (const event of events) onEvent(JSON.parse(event.slice('data: '.length)))
+    for (const event of events) if (event.startsWith('data: ')) onEvent(JSON.parse(event.slice('data: '.length)))
   }
 }
 

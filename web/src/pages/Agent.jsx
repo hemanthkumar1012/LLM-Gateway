@@ -166,8 +166,9 @@ export default function Agent() {
         <aside>
           <h2>What the agent did</h2>
           <ol className="log">
-            {log.length === 0 && <li className="quiet">Steps appear here, with the provider that answered each one.</li>}
+            {log.length === 0 && !busy && <li className="quiet">Steps appear here, with the provider that answered each one.</li>}
             {log.map((item, i) => <LogItem key={i} item={item} />)}
+            {busy && <Working key={`${log.length} ${current}`} title={titles[current ?? 'read']} />}
           </ol>
           <div className="settings">
             <label htmlFor="model">Model</label>
@@ -183,6 +184,21 @@ export default function Agent() {
         </aside>
       </div>
     </section>
+  )
+}
+
+// The step that runs now. A real model can take a while, so say what is going on.
+function Working({ title }) {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 4000)
+    return () => clearTimeout(timer)
+  }, [])
+  return (
+    <li className="working">
+      <strong>{title}</strong> <i aria-hidden="true" /> Working
+      {slow && <p>The model is slow right now. If it stays silent, the gateway asks another one.</p>}
+    </li>
   )
 }
 

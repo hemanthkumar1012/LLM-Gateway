@@ -55,6 +55,11 @@ def read_order_id(answer, message, known):
     return known
 
 
+def without_tags(draft):
+    """[damaged-item] tells the manager which policy was used. The customer does not need it."""
+    return re.sub(r"\s*\[[a-z-]+\]", "", draft)
+
+
 def facts(state):
     order = ORDERS.get(state["order_id"])
     lines = [f"Customer: {state['message']}"]
@@ -137,8 +142,9 @@ def build_graph(llm, checkpointer):
         return "send" if state["review"] == "APPROVED" else "write"
 
     async def send(state: State):
-        get_stream_writer()({"step": "send", "status": "finished", "reply": state["draft"], "refund": state["refund"]})
-        return {"history": state["history"] + [f"Customer: {state['message']}", f"Support: {state['draft']}"]}
+        reply = without_tags(state["draft"])
+        get_stream_writer()({"step": "send", "status": "finished", "reply": reply, "refund": state["refund"]})
+        return {"history": state["history"] + [f"Customer: {state['message']}", f"Support: {reply}"]}
 
     async def hand_over(state: State):
         # Three failed drafts: a person should take over rather than send a poor reply.

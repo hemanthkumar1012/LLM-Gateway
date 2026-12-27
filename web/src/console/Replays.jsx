@@ -161,8 +161,8 @@ function Report({ id }) {
         </section>
       )}
       <dl className="figures">
-        <div><dt>Typical time before</dt><dd>{s.old_ms === null ? 'None' : `${s.old_ms} ms`}</dd></div>
-        <div><dt>Typical time with the new model</dt><dd>{s.new_ms === null ? 'None' : `${s.new_ms} ms`}</dd></div>
+        <div><dt>Typical time before</dt><dd>{s.old_ms === null ? 'Not yet' : `${s.old_ms} ms`}</dd></div>
+        <div><dt>Typical time with the new model</dt><dd>{s.new_ms === null ? 'Not yet' : `${s.new_ms} ms`}</dd></div>
         <div><dt>Cost of the new answers, was {dollars(s.old_usd)}</dt><dd>{dollars(s.new_usd)}</dd></div>
         <div><dt>This replay cost</dt><dd>{dollars(s.spent_usd)}</dd></div>
       </dl>

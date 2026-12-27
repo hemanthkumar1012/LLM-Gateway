@@ -204,13 +204,13 @@ class Engineer:
         id_ = incident["workspace_id"]
         await asyncio.sleep(0.6)  # the request log is written in groups, a moment after the answers
         r = db.requests.c
-        rows = await self.s.rows(select(r.status, r.route, r.key_id, r.ms, r.attempts).where(
+        rows = await self.s.rows(select(r.status, r.route, r.key_id, r.ms, r.rescued, r.attempts).where(
             (r.workspace_id == id_) & (r.at_ms > (time.time() - MINUTES * 60) * 1000)).order_by(r.at_ms.desc()).limit(3000))
         routes = await self.s.rows(select(db.routes).where(db.routes.c.workspace_id == id_).order_by(db.routes.c.created_at))
         ready = await self.s.ready_providers(id_)
         names = {k: p.name for k, p in ready.items()}
         bad = sum(x["status"] not in ("ok", "client_left") for x in rows)
-        rescued = sum(x["status"] == "ok" and any(a[1] not in ("ok", *NOT_A_FAILURE) for a in x["attempts"]) for x in rows)
+        rescued = sum(x["status"] == "ok" and x["rescued"] for x in rows)
         await self.step(incident, "look", f"I read the last {MINUTES} minutes: {len(rows)} requests, {bad} without an answer, {rescued} saved by a backup."
                         if rows else f"There was no traffic in the last {MINUTES} minutes, so I rely on live tests.")
 
@@ -286,10 +286,10 @@ class Engineer:
                 found.append({"line": action["line"], "route": x["undo"]["name"], "route_id": action["route_id"], "incident_id": x["id"]})
         return found
 
-    # ---- reason: a model weighs the causes. Without one, the most serious cause wins.
+    # ---- reason: a model weighs the causes. Without one, the most serious cause that can be fixed wins.
     async def reason(self, state):
         incident, causes, facts = state["incident"], state["findings"], state["facts"]
-        best = causes[0]
+        best = next((c for c in causes if c["actions"]), causes[0])  # the others are named too
         plan = {"cause": best["id"], "why": " ".join(best["because"]), "action": next(iter(best["actions"]), None), "by": "rules"}
         brain = (incident["plan"] or {}).get("brain")
         if brain:

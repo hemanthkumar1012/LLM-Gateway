@@ -1,12 +1,12 @@
 # Settings of the public demo website. Compare with config.yaml, which is for normal use.
 settings:
   first_token_timeout_s: 12
-  attempt_timeout_s: 30
+  attempt_timeout_s: 15   # a visitor does not wait longer than this for one provider
   route_deadline_s: 60
   default_max_tokens: 512
   on_redis_failure: closed
   breaker_open_s: 5
-  hedge_routes: [demo, demo-auto]
+  hedge_routes: [demo, demo-auto, smart]
   cache_routes: [demo, smart]
   learn_routes: [demo-auto]
   quality_floor: 0.85

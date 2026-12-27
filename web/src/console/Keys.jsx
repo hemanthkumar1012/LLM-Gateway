@@ -42,7 +42,7 @@ export default function Keys() {
   const { data: keys, reload } = useData('/keys')
   const { data: routes } = useData('/routes')
   const [form, setForm] = useState(fresh)
-  const [made, setMade] = useState('')
+  const [made, setMade] = useState(null) // the new key, until it is revoked or the page is left
   const [error, setError] = useState('')
 
   async function create(event) {
@@ -50,7 +50,7 @@ export default function Keys() {
     setError('')
     try {
       const { key } = await post('/keys', { ...form, rpm: Number(form.rpm), budget_usd: Number(form.budget_usd), days: form.days ? Number(form.days) : null })
-      setMade(key)
+      setMade({ key, hint: key.slice(-4) })
       setForm(fresh)
       reload()
     } catch (e) {
@@ -61,6 +61,7 @@ export default function Keys() {
   async function revoke(key) {
     if (!window.confirm(`Revoke ${key.name}? Apps that use it stop working at once.`)) return
     await remove(`/keys/${key.id}`)
+    if (key.hint === made?.hint) setMade(null)
     reload()
   }
 
@@ -79,7 +80,7 @@ export default function Keys() {
         <div className="new-key" role="status">
           <h2>Copy your key now</h2>
           <p>It is shown only this once. We store a fingerprint of it, not the key.</p>
-          <Copy text={made} />
+          <Copy text={made.key} />
         </div>
       )}
       <div className="split">
@@ -123,7 +124,7 @@ export default function Keys() {
       </div>
 
       <h2>Connect your app</h2>
-      <Samples samples={samples(made || 'YOUR_KEY', routes?.[0]?.name ?? 'main')} />
+      <Samples samples={samples(made?.key ?? 'YOUR_KEY', routes?.[0]?.name ?? 'main')} />
     </>
   )
 }

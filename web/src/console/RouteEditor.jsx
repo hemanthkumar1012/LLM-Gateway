@@ -46,7 +46,7 @@ export default function RouteEditor({ route, providers, onSaved }) {
       await put(`/routes/${id}`, { ...body, targets: numbers })
       setForm({ ...form, targets: numbers })
       await onSaved()
-      setMessage('Saved. New requests use it within 10 seconds.')
+      setMessage('Saved. New requests use it from now on.')
     } catch (e) {
       setError(e.message)
     }

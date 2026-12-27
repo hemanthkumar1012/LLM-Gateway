@@ -170,10 +170,16 @@ def create_app() -> FastAPI:
         from workspaces.common import Problem, show_problem
         from workspaces.service import Service
 
-    async def line_closed(target):
-        if target.scope:
+    async def line_closed(target, again):
+        if not target.scope:
+            return
+        if not again:  # a failed test of a closed line is no news
             await service.add_event(target.scope, "line_closed", f"{target.id} kept failing, so its line was closed")
-            await service.engineer.line_closed(target)
+        await service.engineer.line_closed(target)
+
+    async def line_back(target):
+        if target.scope:
+            await service.add_event(target.scope, "line_open", f"{target.id} answers again, so its line was opened")
 
     @asynccontextmanager
     async def lifespan(app):
@@ -199,7 +205,7 @@ def create_app() -> FastAPI:
                 service = Service(app.state.store, client, http, ask, ApiError)
                 await service.start()
                 app.state.service, app.state.answer, app.state.vote = service, answer, vote
-                app.state.router.on_open = line_closed
+                app.state.router.on_open, app.state.router.on_back = line_closed, line_back
                 app.state.releases = service.releases = Releases(app.state.store, service.release_verdict)
             log.info("routes=%s teams=%s providers not set up=%s", list(conf.routes),
                      [t.name for t in conf.teams], conf.skipped)

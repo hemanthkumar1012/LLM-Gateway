@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -110,3 +111,27 @@ def test_search_and_refund_rule():
     assert search_policies("can I return the shoes")[0] == "returns"
     assert search_policies("xyz") == []
     assert [refund_for(o)[0] for o in ORDERS.values()] == [150, 799, 0]
+
+
+async def test_a_slow_step_sends_signs_of_life():
+    from agent.api import with_pulse
+
+    async def slow():
+        yield 1
+        await asyncio.sleep(.25)
+        yield 2
+        raise ValueError("broken")
+    seen = []
+    try:
+        async for part in with_pulse(slow(), every=.1):
+            seen.append(part)
+    except ValueError:
+        seen.append("error")
+    assert seen[0] == 1 and None in seen and seen[-2:] == [2, "error"]
+
+
+async def test_the_customer_does_not_see_policy_tags(api):
+    chat = Chat(api)
+    events = await chat.say(LATE)
+    assert "[late-delivery]" in events[-1]["draft"]
+    assert "[" not in (await chat.decide(True))[0]["reply"]

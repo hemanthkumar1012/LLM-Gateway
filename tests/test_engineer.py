@@ -140,3 +140,19 @@ async def test_replay_of_kept_requests_keeps_data_hidden(open_console):
     await me("PUT", "/settings", {"name": "Mine", "keep_text": False})
     assert (await me("GET", f"/replays/{done['id']}"))["results"] == []
     assert (await me("GET", "/replays/material/main"))["kept"] == 0
+
+
+async def test_a_dead_route_does_not_hide_a_fix_for_another_one(open_console):
+    me = await open_console()
+    main, = await me("GET", "/routes")
+    await me("POST", "/routes", {"name": "alone", "targets": [t for t in main["targets"] if t["model"] == "fast"]})
+    key = await me.key()
+    await me("PUT", "/lab/alpha", {"mode": "error"})
+    for _ in range(12):
+        await me.chat(key)
+    for _ in range(100):
+        if found := (await me("GET", "/incidents"))["incidents"]:
+            break
+        await asyncio.sleep(.1)
+    i = await until(me, f"/incidents/{found[0]['id']}", "waiting", "dismissed", "healthy")
+    assert i["state"] == "waiting" and "main" in str(i["action"])

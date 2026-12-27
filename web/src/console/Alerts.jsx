@@ -43,7 +43,7 @@ export default function Alerts() {
   return (
     <>
       <h1>Alerts</h1>
-      <p className="lead">A message in your team chat when something needs a person. The same alert stays quiet for half an hour after each message.</p>
+      <p className="lead">A message in your team chat when something needs a person. You get one message when a line closes. Every other alert stays quiet for half an hour after a message.</p>
       <div className="split">
         <div>
           {!alerts.length && <p className="empty">No alerts yet.</p>}

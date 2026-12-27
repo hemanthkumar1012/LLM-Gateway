@@ -76,7 +76,8 @@ class Router:
         self.allowance = defaultdict(lambda: float(settings.hedge_burst))
         self.retries = defaultdict(lambda: float(settings.retry_burst))
         self.behind = lambda target: False  # a server of our own that reports a long queue
-        self.on_open = None  # told when a breaker opens
+        self.on_open = None  # told when a breaker opens, and whether it had only been testing
+        self.on_back = None  # told when a closed line answers again
         self.background = set()
         self.limits = defaultdict(lambda: Limiter(settings) if settings.adaptive_limits else NoLimit())
 
@@ -94,7 +95,9 @@ class Router:
                 tm.OPENED.labels(target.label).inc()
                 log.warning("breaker opened for %s", target.id)
                 if self.on_open:
-                    self._later(self.on_open(target))
+                    self._later(self.on_open(target, probe))
+            elif ok and probe and self.on_back:
+                self._later(self.on_back(target))
         except RedisError:
             tm.REDIS_ERRORS.labels("breaker").inc()
 

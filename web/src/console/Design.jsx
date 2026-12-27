@@ -168,7 +168,7 @@ export default function Design() {
           </div>
           <p className="quiet small after">
             {data.requests} requests of this route in the last 7 days, with {data.tokens[0]} tokens in and {data.tokens[1]} out on average.
-            Compared with real runs in a load test, cost was off by up to 7% and the slowest 5% by up to 15%. <Link to="/results">See the test</Link>
+            Compared with real runs in a load test, cost was off by up to 7% and the slowest 5% by up to 9%. <Link to="/results">See the test</Link>
           </p>
           <details className="all-designs">
             <summary>All {designs.length} designs as a table</summary>

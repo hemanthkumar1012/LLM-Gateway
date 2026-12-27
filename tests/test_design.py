@@ -200,3 +200,24 @@ async def test_settings_that_change_while_they_are_read_are_not_kept():
     for _ in range(5):
         await service.space("w")
     assert service.reads == 2                         # and now nothing is read again
+
+
+async def test_one_outage_is_one_event(open_console):
+    """While a provider is down, its closed line is tested again and again. That is no news."""
+    me = await open_console()
+    key = await me.key()
+
+    async def events(kind):
+        return [e for e in await me("GET", "/events") if e["kind"] == kind]
+    await me("PUT", "/lab/alpha", {"mode": "error"})
+    for _ in range(40):
+        await me.chat(key)
+        await asyncio.sleep(.05)
+    assert len(await events("line_closed")) == 1 and not await events("line_open")
+    await me("PUT", "/lab/alpha", {"mode": "ok"})
+    for _ in range(80):
+        await me.chat(key)
+        await asyncio.sleep(.05)
+        if await events("line_open"):
+            break
+    assert len(await events("line_open")) == 1 and len(await events("line_closed")) == 1
