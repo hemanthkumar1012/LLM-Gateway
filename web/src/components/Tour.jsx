@@ -5,10 +5,10 @@ const LONGEST_WAIT = 20000
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const scenes = [
-  { title: 'A normal day', text: 'Alpha is the first choice, and it answers.', alpha: 'ok', requests: 1, time: 5500 },
-  { title: 'Alpha stops answering', text: 'The gateway waits a moment, then asks Beta too. The user still gets an answer.', alpha: 'hang', requests: 1, time: 7000 },
-  { title: 'Thirty people arrive', text: 'Alpha keeps failing, so its signal turns red. After that, nobody waits for Alpha.', alpha: 'hang', requests: 30, time: 8500 },
-  { title: 'Alpha is repaired', text: 'One request goes first as a test. It arrives, and the line opens again.', alpha: 'ok', wait: 5500, requests: 1, time: 5500 },
+  { title: 'A normal day', text: 'The first model is asked, and it answers.', alpha: 'ok', requests: 1, time: 5500 },
+  { title: 'The first model stops answering', text: 'The gateway waits a moment, then asks the second model too. The user still gets an answer.', alpha: 'hang', requests: 1, time: 7000 },
+  { title: 'Thirty people arrive', text: 'The first model keeps failing, so its signal turns red. After that, nobody waits for it.', alpha: 'hang', requests: 30, time: 8500 },
+  { title: 'The first model is repaired', text: 'One request goes first as a test. It arrives, and the line opens again.', alpha: 'ok', wait: 5500, requests: 1, time: 5500 },
 ]
 
 export default function Tour({ send }) {

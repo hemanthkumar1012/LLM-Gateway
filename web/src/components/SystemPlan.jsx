@@ -19,7 +19,7 @@ export default function SystemPlan() {
 
   useEffect(() => {
     if (!playing) return
-    const timer = setTimeout(() => (step < steps.length - 1 ? setStep(step + 1) : setPlaying(false)), STEP_MS)
+    const timer = setTimeout(() => (step < steps.length - 1 && box.current.getBoundingClientRect().bottom > 0 ? setStep(step + 1) : setPlaying(false)), STEP_MS)
     return () => clearTimeout(timer)
   }, [playing, story, step])
 

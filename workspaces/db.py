@@ -5,12 +5,14 @@ import random
 import time
 import uuid
 
-from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, LargeBinary, MetaData, String, Table, Text, event, text
+from sqlalchemy import JSON, BigInteger, Boolean, Column, Float, ForeignKey, Index, Integer, LargeBinary, MetaData, String, Table, Text, cast, event, func, text
 from sqlalchemy import inspect as look_at
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.schema import CreateSchema
+
+from .catalog import SIMULATED
 
 SCHEMA = "llm_gateway"  # its own schema, so the database can be shared with another project
 meta = MetaData()
@@ -221,6 +223,43 @@ def move_old_accounts(connection):
         connection.execute(workspaces.update().where(w.id == old["id"]).values(email=None, password=None))
 
 
+OLD_NAMES = {"alpha": ("Alpha", "fast"), "beta": ("Beta", "cheap"), "gamma": ("Gamma", "local")}
+
+
+def rename_simulated(connection):
+    """Until version 11 the simulated providers were called Alpha, Beta and Gamma. Their lines, trials and log
+    get the new names too, so that a workspace keeps its history."""
+    postgres = connection.dialect.name == "postgresql"
+    connection = connection.execution_options(schema_translate_map={None: SCHEMA} if postgres else {})
+    old = [p for p in connection.execute(providers.select().where(providers.c.kind.in_(OLD_NAMES))).mappings()
+           if p["name"] == OLD_NAMES[p["kind"]][0]]
+    if not old:
+        return
+    models = {p["id"]: (OLD_NAMES[p["kind"]][1], SIMULATED[p["kind"]][1]) for p in old}
+
+    def renamed(target):
+        before, after = models.get(target["provider_id"], (None, None))
+        return {**target, "model": after} if before and target["model"] == before else target
+
+    owners = {p["workspace_id"] for p in old}
+    for r in connection.execute(routes.select().where(routes.c.workspace_id.in_(owners))).mappings().all():
+        values = {"targets": [renamed(t) for t in r["targets"]]}
+        if r["release"]:
+            values["release"] = {**r["release"], "target": renamed(r["release"]["target"])}
+        connection.execute(routes.update().where(routes.c.id == r["id"]).values(**values))
+    for r in connection.execute(replays.select().where(replays.c.workspace_id.in_(owners))).mappings().all():
+        connection.execute(replays.update().where(replays.c.id == r["id"]).values(target=renamed(r["target"])))
+    for p in old:
+        before, after = ("/".join(names[:2]) for names in (OLD_NAMES[p["kind"]], SIMULATED[p["kind"]]))
+        log = requests.c.workspace_id == p["workspace_id"]
+        connection.execute(requests.update().where(log & (requests.c.target == before)).values(target=after))
+        attempts = func.replace(cast(requests.c.attempts, Text), f'"{before}"', f'"{after}"')
+        connection.execute(requests.update().where(log & cast(requests.c.attempts, Text).contains(f'"{before}"'))
+                           .values(attempts=cast(attempts, JSON) if postgres else attempts))
+        # Last, because the old name is the sign that this workspace still has to be done.
+        connection.execute(providers.update().where(providers.c.id == p["id"]).values(name=SIMULATED[p["kind"]][0]))
+
+
 async def create_tables(engine):
     """Several gateways may start together, so only one at a time looks for missing tables."""
     if engine.dialect.name == "postgresql":
@@ -229,6 +268,7 @@ async def create_tables(engine):
             await c.execute(CreateSchema(SCHEMA, if_not_exists=True))
             await c.run_sync(prepare)
             await c.run_sync(move_old_accounts)
+            await c.run_sync(rename_simulated)
         return
     for attempt in range(20):
         try:
@@ -237,6 +277,7 @@ async def create_tables(engine):
             async with engine.begin() as c:
                 await c.run_sync(prepare)
                 await c.run_sync(move_old_accounts)
+                await c.run_sync(rename_simulated)
             return
         except OperationalError:  # another gateway is creating the same tables right now
             if attempt == 19:

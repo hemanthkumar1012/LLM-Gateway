@@ -4,7 +4,6 @@ import useWidth from './useWidth'
 
 const TOP = 26
 const ROW = 58
-const rows = ['Gateway', ...providers.map((p) => p.title)]
 const rowOf = (target) => TOP + ROW * (1 + providers.findIndex((p) => p.target === target))
 // A call that was no longer needed is not a failure, so it gets no cross.
 const SPARE = ['cancelled', 'still_checking']
@@ -15,7 +14,9 @@ const color = (target) => providers.find((p) => p.target === target)?.color ?? '
 // runs: [{ t, attempts }] with t in ms from the left edge
 export default function TrainGraph({ runs, span, rightLabel }) {
   const [box, width] = useWidth(900)
-  const left = 74
+  const small = width < 640
+  const rows = ['Gateway', ...providers.map((p) => (small && p.maker === 'Gemini' ? p.model : p.title))]
+  const left = small ? 104 : 172
   const x = (ms) => left + (Math.min(ms, span) / span) * (width - left - 12)
   const height = TOP + ROW * 3 + 34
   const lost = runs.filter((r) => !winner(r)).length

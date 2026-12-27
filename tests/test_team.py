@@ -76,7 +76,7 @@ async def test_export_is_safe_for_spreadsheets(open_console):
     await me.chat(key)
     await saved(me, 1)
     rows = list(csv.reader(io.StringIO((await me.c.get("/api/requests.csv")).text)))
-    assert rows[1][1:5] == ["main", "'=1+1", "ok", "Alpha/fast"] and len(rows) == 2
+    assert rows[1][1:5] == ["main", "'=1+1", "ok", "Gemini 3.8 Flash/simulated"] and len(rows) == 2
 
 
 async def test_alerts(open_console, api, stack):

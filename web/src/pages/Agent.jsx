@@ -179,7 +179,7 @@ export default function Agent() {
               <option value="smart" disabled={!hasGemini}>{hasGemini ? 'Real Gemini' : 'Real Gemini (not connected)'}</option>
             </select>
             {simulated && (
-              <label className="check"><input type="checkbox" checked={breakAlpha} onChange={(e) => setBreakAlpha(e.target.checked)} /> Break provider Alpha after the first step</label>
+              <label className="check"><input type="checkbox" checked={breakAlpha} onChange={(e) => setBreakAlpha(e.target.checked)} /> Break the first model after the first step</label>
             )}
             <p className="quiet small">The shop, its orders and the refunds are examples. No money moves.</p>
           </div>
@@ -205,7 +205,7 @@ function Working({ title }) {
 }
 
 function LogItem({ item }) {
-  if (item.status === 'provider_broken') return <li className="broken">Provider Alpha stops answering</li>
+  if (item.status === 'provider_broken') return <li className="broken">The first model stops answering</li>
   if (item.status === 'failed') return <li className="broken">{item.text}</li>
   return (
     <li>

@@ -19,7 +19,13 @@ PLAIN = (80, 0, 0)
 # In the demo, the three providers of a workspace differ the way real ones do: good and slow, cheap,
 # and small, fast and not very reliable. (Typical ms, spread, share of failures.) Tests need calm ones.
 CHARACTERS = {"alpha": (260, .35, .004), "beta": (170, .45, .02), "gamma": (90, .7, .05)} if os.getenv("SIM_CHARACTERS") == "true" else {}
+STANDS_FOR = {"alpha": "the stand-in for Gemini 3.8 Flash", "beta": "the stand-in for Gemini 3.5 Flash-Lite", "gamma": "the stand-in for Llama 3.2"}
 MODES = ("ok", "slow", "error", "hang", "ratelimit", "cut", "badrequest", "badjson")
+
+
+def speaker(name):
+    slot = name.split("-")[-1]
+    return STANDS_FOR.get(slot, slot) if CHARACTERS else slot
 
 
 def get(name):
@@ -108,8 +114,8 @@ async def chat(name: str, req: Request):
             return {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": calls},
                                  "finish_reason": "tool_calls"}], "usage": usage}
         return StreamingResponse(call_events(calls, usage), media_type="text/event-stream")
-    answer = text or scripted_reply(body["messages"]) or f"This is a simulated answer from {name.split("-")[-1]}. You asked: {prompt[:300]}"
-    # Gamma is the small local model of the workspaces: now and then it gives up.
+    answer = text or scripted_reply(body["messages"]) or f"This is a simulated answer from {speaker(name)}. You asked: {prompt[:300]}"
+    # "gamma" is the small local model of the workspaces: now and then it gives up.
     if name.endswith("-gamma") and not text and zlib.crc32(prompt.encode()) % 4 == 0:
         answer = "Sorry, I cannot help with that."
     words = answer.split(" ")

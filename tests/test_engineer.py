@@ -47,19 +47,19 @@ async def test_outage_from_alarm_to_recovery(open_console):
             break
         await asyncio.sleep(0.1)
     i, = found
-    assert i["action"] == "Put Beta/cheap first on main and Alpha/fast last" and i["by"] == "rules"
-    assert await order(me) == ["Alpha", "Beta", "Gamma"]  # nothing changes before the yes
+    assert i["action"] == "Put Gemini 3.5 Flash-Lite/simulated first on main and Gemini 3.8 Flash/simulated last" and i["by"] == "rules"
+    assert await order(me) == ["Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite", "Llama 3.2"]  # nothing changes before the yes
     await me("POST", f"/incidents/{i['id']}/decision", {"yes": True})
     await me("POST", f"/incidents/{i['id']}/decision", {"yes": True}, expect=409)
     i = await until(me, f"/incidents/{i['id']}", "fixed")
-    assert await order(me) == ["Beta", "Gamma", "Alpha"]
-    assert (await me.chat(key)).headers["x-gateway-path"] == "Beta/cheap=ok"
+    assert await order(me) == ["Gemini 3.5 Flash-Lite", "Llama 3.2", "Gemini 3.8 Flash"]
+    assert (await me.chat(key)).headers["x-gateway-path"] == "Gemini 3.5 Flash-Lite/simulated=ok"
     await me("PUT", "/lab/alpha", {"mode": "ok"})
     back = await investigate(me, "waiting")
     assert back["action"] == "Restore the old order of main"
     await me("POST", f"/incidents/{back['id']}/decision", {"yes": True})
     await until(me, f"/incidents/{back['id']}", "fixed")
-    assert await order(me) == ["Alpha", "Beta", "Gamma"]
+    assert await order(me) == ["Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite", "Llama 3.2"]
 
 
 async def test_a_fix_that_does_not_help_is_undone(open_console):
@@ -70,7 +70,7 @@ async def test_a_fix_that_does_not_help_is_undone(open_console):
         await me("PUT", f"/lab/{slot}", {"mode": "error"})
     await me("POST", f"/incidents/{i['id']}/decision", {"yes": True})
     i = await until(me, f"/incidents/{i['id']}", "undone")
-    assert await order(me) == ["Alpha", "Beta", "Gamma"]
+    assert await order(me) == ["Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite", "Llama 3.2"]
     await quiet(me)
     assert (await investigate(me, "dismissed"))["title"] == "No line of main answers"
 
@@ -86,7 +86,7 @@ async def test_no_means_no_and_old_plans_do_not_overwrite(open_console):
     await me("PUT", f"/routes/{route['id']}", {**form, "targets": route["targets"][::-1]})
     await me("POST", f"/incidents/{i['id']}/decision", {"yes": True})
     i = await until(me, f"/incidents/{i['id']}", "dismissed")
-    assert "already changed" in i["steps"][-1]["text"] and await order(me) == ["Gamma", "Beta", "Alpha"]
+    assert "already changed" in i["steps"][-1]["text"] and await order(me) == ["Llama 3.2", "Gemini 3.5 Flash-Lite", "Gemini 3.8 Flash"]
 
 
 async def test_a_small_key_is_not_blamed_on_a_provider(open_console):
@@ -109,7 +109,7 @@ async def test_a_model_can_reason_but_only_choose_from_the_list(open_console):
     me = await open_console()
     await me("PUT", "/lab/alpha", {"mode": "error"})
     i = await investigate(me, "waiting", brain="main")
-    assert i["by"] == "Beta/cheap" and i["action"] == "Put Beta/cheap first on main and Alpha/fast last"
+    assert i["by"] == "Gemini 3.5 Flash-Lite/simulated" and i["action"] == "Put Gemini 3.5 Flash-Lite/simulated first on main and Gemini 3.8 Flash/simulated last"
     stranger = await open_console()
     await stranger("GET", f"/incidents/{i['id']}", expect=404)
     await stranger("POST", f"/incidents/{i['id']}/decision", {"yes": True}, expect=404)
@@ -154,7 +154,7 @@ async def test_replay_of_kept_requests_keeps_data_hidden(open_console):
 async def test_a_dead_route_does_not_hide_a_fix_for_another_one(open_console):
     me = await open_console()
     main, = await me("GET", "/routes")
-    await me("POST", "/routes", {"name": "alone", "targets": [t for t in main["targets"] if t["model"] == "fast"]})
+    await me("POST", "/routes", {"name": "alone", "targets": main["targets"][:1]})
     key = await me.key()
     await me("PUT", "/lab/alpha", {"mode": "error"})
     for _ in range(12):
@@ -187,6 +187,6 @@ async def test_an_unanswered_question_does_not_hide_a_new_outage(open_console, s
     await outage("beta", 2)
     second = await until(me, f"/incidents/{(await me('GET', '/incidents'))['incidents'][0]['id']}", "waiting")
     old = await until(me, f"/incidents/{first['id']}", "dismissed")
-    assert first["action"] == "Put Beta/cheap first on main and Alpha/fast last"
-    assert second["action"] == "Put Gamma/local first on main and Alpha/fast last"
+    assert first["action"] == "Put Gemini 3.5 Flash-Lite/simulated first on main and Gemini 3.8 Flash/simulated last"
+    assert second["action"] == "Put Llama 3.2/simulated first on main and Gemini 3.8 Flash/simulated last"
     assert old["steps"][-1]["text"] == "A newer check replaced this suggestion."

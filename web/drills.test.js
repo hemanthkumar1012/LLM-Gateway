@@ -29,7 +29,7 @@ test('a drill fails when users are lost, when they wait, or when a dead provider
 
 test('skipped providers are not counted as calls', () => {
   const s = summary([run({ target: A, outcome: 'breaker_open', at: 0, ms: 0 }, ok(B)), run({ target: A, outcome: 'http_503', at: 0, ms: 2 }, ok(B, 2))])
-  assert.deepEqual([s.sent, s.answered, s.rescued, s.calls, s.by], [2, 2, 1, 3, { Beta: 2 }])
+  assert.deepEqual([s.sent, s.answered, s.rescued, s.calls, s.by], [2, 2, 1, 3, { 'Gemini 3.5 Flash-Lite (simulated)': 2 }])
 })
 
 test('the report never hides a failure', () => {
@@ -38,10 +38,10 @@ test('the report never hides a failure', () => {
 
 test('every step of a request is explained', () => {
   const steps = explain(run({ target: A, outcome: 'overtaken', at: 0, ms: 210 }, ok(B, 130, 80)))
-  assert.match(steps[0].text, /After 130 ms without an answer, Beta was asked too/)
+  assert.match(steps[0].text, /After 130 ms without an answer, Gemini 3\.5 Flash-Lite \(simulated\) was asked too/)
   assert.match(steps[1].text, /waited 210 ms in all/)
   for (const outcome of ['still_checking', 'breaker_open', 'busy', 'timeout', 'cancelled', 'rate_limited', 'http_503', 'something_new']) {
     const [step] = explain(run({ target: A, outcome, at: 0, ms: 3 }))
-    assert.ok(step.title.startsWith('Alpha') && step.text.length > 20, outcome)
+    assert.ok(step.title.startsWith('Gemini 3.8 Flash') && step.text.length > 20, outcome)
   }
 })

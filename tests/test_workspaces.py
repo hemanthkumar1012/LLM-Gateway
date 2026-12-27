@@ -52,10 +52,10 @@ async def saved(console, count, path="/requests"):
 
 async def test_new_workspace_works_at_once(open_console):
     me = await open_console()
-    assert [p["name"] for p in (await me("GET", "/providers"))["providers"]] == ["Alpha", "Beta", "Gamma"]
+    assert [p["name"] for p in (await me("GET", "/providers"))["providers"]] == ["Gemini 3.8 Flash", "Gemini 3.5 Flash-Lite", "Llama 3.2"]
     key = await me.key()
     r = await me.chat(key)
-    assert r.status_code == 200 and r.json()["model"] == "Alpha/fast"
+    assert r.status_code == 200 and r.json()["model"] == "Gemini 3.8 Flash/simulated"
     row, = await saved(me, 1)
     assert row["route"] == "main" and row["key"] == "app" and row["cost_usd"] > 0 and row["question"] is None
     assert row["attempts"][0]["outcome"] == "ok" and row["attempts"][0]["at"] >= 0
@@ -87,10 +87,10 @@ async def test_breaking_a_provider_only_affects_my_workspace(open_console):
     await a("PUT", "/lab/alpha", {"mode": "error"})
     for _ in range(4):
         r = await a.chat(keys[0])
-        assert r.json()["model"] == "Beta/cheap"
-    assert (await b.chat(keys[1])).json()["model"] == "Alpha/fast"
-    assert (await a("GET", "/live"))["lines"]["Alpha/fast"]["breaker"] == "open"
-    assert (await b("GET", "/live"))["lines"]["Alpha/fast"]["breaker"] == "closed"
+        assert r.json()["model"] == "Gemini 3.5 Flash-Lite/simulated"
+    assert (await b.chat(keys[1])).json()["model"] == "Gemini 3.8 Flash/simulated"
+    assert (await a("GET", "/live"))["lines"]["Gemini 3.8 Flash/simulated"]["breaker"] == "open"
+    assert (await b("GET", "/live"))["lines"]["Gemini 3.8 Flash/simulated"]["breaker"] == "closed"
     assert "line_closed" in [e["kind"] for e in await a("GET", "/events")]
 
 
@@ -101,7 +101,7 @@ async def test_route_changes_and_revoked_keys_take_effect(open_console):
     route = (await me("GET", "/routes"))[0]
     form = {k: route[k] for k in ("name", "targets", "hedge", "cache", "learn")}
     await me("PUT", f"/routes/{route['id']}", {**form, "targets": form["targets"][::-1]})
-    assert (await me.chat(key)).json()["model"] == "Gamma/local"
+    assert (await me.chat(key)).json()["model"] == "Llama 3.2/simulated"
     await me("DELETE", f"/keys/{(await me('GET', '/keys'))[0]['id']}")
     assert (await me.chat(key)).status_code == 401
     provider = (await me("GET", "/providers"))["providers"][0]
@@ -168,7 +168,7 @@ async def test_budget_survives_an_emptied_redis(open_console, stack):
 async def test_stats_filters_and_playground(open_console):
     me = await open_console()
     ask = {"model": "main", "messages": [{"role": "user", "content": "hi"}]}
-    assert (await me("POST", "/playground", ask))["model"] == "Alpha/fast"
+    assert (await me("POST", "/playground", ask))["model"] == "Gemini 3.8 Flash/simulated"
     await me("PUT", "/lab/alpha", {"mode": "error"})
     await me("POST", "/playground", ask)
     await saved(me, 2)

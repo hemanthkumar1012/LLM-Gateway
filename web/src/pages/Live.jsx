@@ -78,7 +78,7 @@ export default function Live() {
     <section className="live">
       <div className="intro">
         <h1>Break a provider and follow your request.</h1>
-        <p>Set Alpha to “No answer”, send a request, and watch it still arrive.</p>
+        <p>Set the first model to “No answer”, send a request, and watch it still arrive.</p>
         <p className={status ? 'connection on' : 'connection'} role="status">
           {status ? 'Connected to the live gateway' : 'Waking up the free server. This can take a minute.'}
         </p>
@@ -97,8 +97,8 @@ export default function Live() {
           </div>
           <label htmlFor="route">Who answers?</label>
           <select id="route" value={route} onChange={(e) => setRoute(e.target.value)}>
-            <option value="demo">Simulated providers, Alpha first</option>
-            <option value="demo-auto">Simulated, the router learns from votes</option>
+            <option value="demo">Simulated models, in this order</option>
+            <option value="demo-auto">Simulated models, the router learns from votes</option>
             <option value="smart" disabled={!hasGemini}>{hasGemini ? 'Real Gemini' : 'Real Gemini (not connected)'}</option>
           </select>
           <label className="check"><input type="checkbox" checked={hideData || gemini} disabled={gemini} onChange={(e) => setHideData(e.target.checked)} /> Hide personal data from providers</label>

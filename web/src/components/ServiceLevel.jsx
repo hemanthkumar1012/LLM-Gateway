@@ -51,7 +51,7 @@ export default function ServiceLevel({ runs }) {
       </dl>
       <h3>Your AI requests of the last minute</h3>
       <TrainGraph runs={recent} span={WINDOW_MS} rightLabel="Now" />
-      <p className="graph-note">Time runs to the right. Every line is one AI request, from the gateway to the provider that answered.</p>
+      <p className="graph-note">Time runs to the right. Every line is one AI request, from the gateway to the model that answered. The three models here are simulated.</p>
       <Link className="button primary" to="/live#drills">Run a failure drill</Link>
     </section>
   )

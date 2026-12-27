@@ -33,7 +33,9 @@ function sign(text, wide, high) {
   c.lineWidth = 5
   c.strokeRect(9, 9, canvas.width - 18, 110)
   c.fillStyle = '#f4f2ec'
-  c.font = "800 74px 'Overpass Variable', sans-serif"
+  let size = 74
+  do c.font = `800 ${size}px 'Overpass Variable', sans-serif`
+  while (c.measureText(text).width > canvas.width - 50 && (size -= 3) > 30)
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillText(text, canvas.width / 2, 71)
@@ -163,8 +165,8 @@ export function makeStation(scene, m, { x, z, length, name, tint }) {
   back.material.side = DoubleSide
   add(group, put(box(0.2, FOOT, R * 2), length / 2 - 0.2, FOOT / 2, 0), inside, false)
   if (name) {
-    add(group, put(new PlaneGeometry(4.4, 0.95).rotateY(-Math.PI / 2), -length / 2 - 0.16, FOOT + low + 0.62, 0), sign(name, 4.4, 0.95), false)
-    add(group, put(box(0.1, 1.05, 4.5), -length / 2 - 0.09, FOOT + low + 0.62, 0), m.steel)
+    add(group, put(new PlaneGeometry(6, 0.95).rotateY(-Math.PI / 2), -length / 2 - 0.16, FOOT + low + 0.62, 0), sign(name, 6, 0.95), false)
+    add(group, put(box(0.1, 1.05, 6.1), -length / 2 - 0.09, FOOT + low + 0.62, 0), m.steel)
   }
   return { roof, lamps, inside }
 }

@@ -37,18 +37,18 @@ const GAMMA = 'sim-gamma/local'
 // That test would hang too, and keep the line closed for up to 30 s after the drill.
 export const drills = [
   {
-    id: 'silent', title: 'Alpha goes silent', faults: { alpha: 'hang' }, requests: 28, everyMs: 200,
+    id: 'silent', title: 'The first model goes silent', faults: { alpha: 'hang' }, requests: 28, everyMs: 200,
     risk: 'The worst kind of failure: the connection stays open and no error ever comes, so a simple retry never starts.',
     design: 'A second provider is asked when the first is later than usual. Being overtaken counts as a failure, so the breaker opens without a single timeout.',
     price: 'Up to 10% more calls over time, and more than that in the first seconds of a failure.', proof: 'gateway/router.py',
-    checks: [everyoneAnswered, within(1500), leftAlone([ALPHA], 'Alpha is soon left alone')],
+    checks: [everyoneAnswered, within(1500), leftAlone([ALPHA], 'It is soon left alone')],
   },
   {
-    id: 'limited', title: 'Alpha refuses work', faults: { alpha: 'ratelimit' }, requests: 36, everyMs: 200,
+    id: 'limited', title: 'The first model refuses work', faults: { alpha: 'ratelimit' }, requests: 36, everyMs: 200,
     risk: 'Asking again at once makes a rate limit last longer, and every client that does it adds to the crowd.',
     design: 'The next provider answers. The breaker respects the pause that the provider asks for.',
     price: 'The backup has its own price and quality.', proof: 'gateway/providers.py',
-    checks: [everyoneAnswered, within(1000), leftAlone([ALPHA], 'Alpha gets time to recover')],
+    checks: [everyoneAnswered, within(1000), leftAlone([ALPHA], 'It gets time to recover')],
   },
   {
     id: 'two', title: 'Two providers fail at once', faults: { alpha: 'error', beta: 'hang' }, requests: 28, everyMs: 200,
@@ -70,7 +70,7 @@ export const drills = [
   {
     id: 'crowd', title: 'Thirty people at once', faults: {}, requests: 30, everyMs: 0,
     risk: 'Too many calls at once make a healthy provider slow for everybody.',
-    design: 'Each provider has a number of places that grows and shrinks with its speed. When Alpha is full, the next request goes to Beta.',
+    design: 'Each provider has a number of places that grows and shrinks with its speed. When the first is full, the next request goes to the second.',
     price: 'Some answers come from the second choice.', proof: 'gateway/limiter.py',
     checks: [everyoneAnswered, within(2000)],
   },

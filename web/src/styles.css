@@ -130,8 +130,10 @@ nav .active { box-shadow: inset 0 -2px var(--ink); }
 .signs { position: absolute; left: 0; top: 0; display: flex; gap: 8px; }
 .telegraph .stop { color: var(--bad-text); }
 .telegraph .stop.good { color: var(--good-text); }
-.line-control { display: grid; justify-items: start; gap: 1px; width: 136px; padding: 8px 12px 9px; background: var(--white); border-bottom: 3px solid var(--line); transition: opacity 0.3s; }
-.line-control strong { font-size: 1.1rem; line-height: 1.2; }
+.line-control { display: grid; justify-items: start; gap: 1px; width: 150px; padding: 8px 12px 9px; background: var(--white); border-bottom: 3px solid var(--line); transition: opacity 0.3s; }
+.line-control strong { font-size: 0.92rem; font-weight: 600; line-height: 1.2; }
+.line-control b { display: block; font-size: 1.1rem; font-weight: 800; white-space: nowrap; }
+.tag { font-size: 0.8rem; color: var(--muted); }
 .line-control .state { font-size: 0.86rem; font-weight: 600; color: var(--bad-text); }
 .line-control .state.closed { color: var(--good-text); }
 .line-control .state.half_open { color: var(--wait-text); }
@@ -805,13 +807,11 @@ select:hover:not(:disabled) { border-color: var(--ink); }
 /* questions that open */
 summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
-summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 6px 5px 0; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; rotate: 45deg; transition: rotate 0.25s, margin 0.25s; }
+summary::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 6px 5px 0; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; rotate: 45deg; }
 details[open] > summary::after { margin: 5px 6px 0 0; rotate: 225deg; }
-@supports (interpolate-size: allow-keywords) {
-  :root { interpolate-size: allow-keywords; }
-  details::details-content { height: 0; overflow: clip; opacity: 0; transition: height 0.28s, opacity 0.28s, content-visibility 0.28s allow-discrete; }
-  details[open]::details-content { height: auto; opacity: 1; }
-}
+/* The box opens at once and only its text fades in. Growing it step by step makes the browser arrange and paint
+   the whole page again for every step, which stutters. */
+@media (prefers-reduced-motion: no-preference) { details[open] > :not(summary) { animation: appear 0.16s; } }
 
 /* a request that anybody can send */
 .try-it { overflow: hidden; border: 1px solid var(--edge); border-radius: 14px; background: var(--white); color: var(--ink); box-shadow: 0 16px 44px -22px rgb(0 0 0 / 0.35); }
@@ -994,6 +994,8 @@ footer a { color: var(--ink); font-weight: 700; }
   .opening .telegraph { bottom: 14px; font-size: 0.92rem; }
   .signs { inset: auto var(--gutter) 66px; translate: none !important; }
   .line-control { flex: 1; width: auto; padding: 6px 8px; }
+  .line-control b { font-size: 0.88rem; }
+  .tag { font-size: 0.74rem; }
   .line-control .state { font-size: 0.78rem; }
   .line-control button { font-size: 0.82rem; }
   .chapter > div { padding: 20px 22px; }
@@ -1034,7 +1036,7 @@ footer a { color: var(--ink); font-weight: 700; }
   .agent-desk > * { padding: 20px 16px; }
   .capacity dl, .books dl { gap: 16px; }
   .ledger dl > div { grid-template-columns: minmax(0, 1fr); }
-  .controls label { min-width: 0; flex: 1 1 28%; }
+  .controls label { min-width: 0; flex: 1 1 100%; }
   .junction { grid-template-columns: minmax(0, 1fr); }
   .terminals { grid-template: auto / repeat(3, minmax(0, 1fr)); gap: 8px; }
   .terminals li { align-content: start; margin: 0; padding: 10px 0 0; border-left: 0; border-top: 4px solid var(--line); }

@@ -19,11 +19,12 @@ KINDS = {
                  "keys": "https://platform.deepseek.com/api_keys"},
 }
 
-# Every workspace starts with these three, so that everything can be tried without a key.
+# Every workspace starts with these three, so that everything can be tried without a key. They are stand-ins:
+# they have the name and the price of a real model, and "simulated" is part of the name wherever it is shown.
 SIMULATED = {
-    "alpha": ("Alpha", "fast", 1.50, 7.50),
-    "beta": ("Beta", "cheap", 0.30, 2.50),
-    "gamma": ("Gamma", "local", 0.0, 0.0),
+    "alpha": ("Gemini 3.8 Flash", "simulated", 1.50, 7.50),
+    "beta": ("Gemini 3.5 Flash-Lite", "simulated", 0.30, 2.50),
+    "gamma": ("Llama 3.2", "simulated", 0.0, 0.0),
 }
 
 # USD per 1 million tokens, from Google's price page on 22 Dec 2026. Other prices are typed by the user.

@@ -123,7 +123,8 @@ export default function Home() {
 
   const controls = providers.map((p, i) => (
     <div key={p.name} className="line-control" style={{ '--line': p.color }}>
-      <strong>{p.title}</strong>
+      <strong>{p.maker} <b>{p.model}</b></strong>
+      <span className="tag">Simulated</span>
       <span className={`state ${lines[i].working ? lines[i].breaker ?? '' : 'open'}`}>{lines[i].working ? lineState[lines[i].breaker] ?? 'Connecting' : lines[i].breaker === 'open' ? 'Line closed' : 'Not answering'}</span>
       <button onClick={() => toggle(p.name, lines[i].working)} disabled={!status}>{lines[i].working ? 'Cut the line' : 'Repair'}</button>
     </div>
@@ -156,7 +157,7 @@ export default function Home() {
           <p className="telegraph" role="status">
             {!status ? 'Waking up the free server. This can take a minute.'
               : !moving && !flat ? <span className="starting"><i aria-hidden="true" />Getting the AI requests ready</span>
-              : !last ? 'Each one moving is a real AI request to the gateway. Cut a line and watch it find another way.'
+              : !last ? 'Real AI requests to the gateway. Cut a line and watch them find another way.'
                 : last.error ? last.error
                   : <><Path stops={last.stops} /> <span>{last.ms} ms</span></>}
           </p>
@@ -168,7 +169,7 @@ export default function Home() {
               <h2>{title}</h2>
               <p>{text}</p>
               {links[i] && <Link to={links[i][0]}>{links[i][1]}</Link>}
-              {i === 0 && <button onClick={() => toggle('alpha', lines[0].working)} disabled={!status}>{lines[0].working ? 'Cut the Alpha line' : 'Repair the Alpha line'}</button>}
+              {i === 0 && <button onClick={() => toggle('alpha', lines[0].working)} disabled={!status}>{lines[0].working ? 'Cut the first line' : 'Repair the first line'}</button>}
             </div>
           </section>
         ))}

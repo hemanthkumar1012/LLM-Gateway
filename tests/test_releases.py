@@ -71,7 +71,7 @@ async def test_a_good_line_is_promoted_and_users_keep_their_line(open_console):
     assert len(arms) == 1
     rs = await asyncio.gather(*(me.chat(key) for _ in range(20)))
     new = next(r for r in rs if r.headers["x-gateway-release"] == "new")
-    assert new.json()["model"] == "Beta/cheap"
+    assert new.json()["model"] == "Gemini 3.5 Flash-Lite/simulated"
     vote = {"headers": {"authorization": f"Bearer {key}"}, "json": {"id": new.json()["id"], "good": False}}
     assert (await me.c.post("/v1/feedback", **vote)).status_code == 200
     assert (await me.c.post("/v1/feedback", **vote)).status_code == 404  # one vote for each answer

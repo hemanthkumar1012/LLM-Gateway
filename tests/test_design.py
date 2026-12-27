@@ -73,7 +73,7 @@ async def test_design_studio_measures_and_compares(open_console):
     d = await me("GET", f"/designs/{route['id']}")
     assert all(line["enough"] for line in d["lines"]) and len(d["designs"]) == 27  # 3 + 6 x 2 + 6 x 2
     assert d["designs"][d["current"]]["order"] == [0, 1, 2]
-    dead = await me("GET", f"/designs/{route['id']}?down=Alpha/fast")
+    dead = await me("GET", f"/designs/{route['id']}?down=Gemini%203.8%20Flash/simulated")
     assert next(x for x in dead["designs"] if x["order"] == [0])["answered"] == 0
     assert await me("GET", "/requests") == []  # test calls do not appear among the users' requests
     other = await open_console()

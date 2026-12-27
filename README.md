@@ -8,7 +8,7 @@ One address for every LLM call. It gives each team a budget and a rate limit, mo
 
 ![Your app calls the gateway, which tries three models in order. Redis keeps limits and budgets; Prometheus, Grafana, OpenTelemetry and Jaeger record what happens](docs/how-it-works.png)
 
-![The start page: every train is a real request. Alpha's line is cut, so the train goes to Beta](docs/demo.png)
+![The start page: every train is a request. The first line is cut, so it goes to the second model](docs/demo.png)
 
 ## Failure drills
 
@@ -20,7 +20,7 @@ The result is drawn as a train graph, the diagram that railways plan with. The r
 
 Anyone can open a [workspace](https://llm-gateway-lac.vercel.app/console) with one click and run a gateway of their own.
 
-![A workspace under traffic: Alpha has failed and its line is closed](docs/console.png)
+![A workspace under traffic: the first line has failed and is closed](docs/console.png)
 
 - **Providers.** Connect Gemini, OpenAI, Anthropic, Groq, OpenRouter or DeepSeek with your own key, or use three simulated ones that you can break on purpose.
 - **Routes.** Drag the lines into the order they are tried, set prices, and see who answers and what it costs when each line fails.
@@ -182,7 +182,7 @@ client = OpenAI(base_url="http://localhost:8000/v1", api_key="demo-search")
 client.chat.completions.create(model="smart", messages=[{"role": "user", "content": "Hello"}])
 ```
 
-**Demo:** open the website, set Alpha to "No answer" and send a request. Beta answers instead. Send 30 at once: the breaker opens and Alpha's line closes. "With personal data" shows what is hidden from the provider.
+**Demo:** open the website, set the first model to "No answer" and send a request. The second one answers instead. Send 30 at once: the breaker opens and its line closes. "With personal data" shows what is hidden from the provider.
 
 **Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
 
