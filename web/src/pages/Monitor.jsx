@@ -66,7 +66,7 @@ export default function Monitor() {
     <section className="monitor">
       <h1>What users feel, live</h1>
       <p className="lead">
-        Start the traffic, then set Alpha to “No answer”. The colours change, but the requests keep being answered.
+        Start the traffic, then set Alpha to “No answer”. The bars change shade, but the requests keep being answered.
         This page shows the last 5 minutes, from all visitors.
       </p>
 

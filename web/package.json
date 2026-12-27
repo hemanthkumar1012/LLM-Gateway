@@ -9,6 +9,7 @@
     "test": "node --test"
   },
   "dependencies": {
+    "@fontsource-variable/bodoni-moda": "^6.0.0",
     "@fontsource-variable/overpass": "^5.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

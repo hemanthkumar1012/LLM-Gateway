@@ -72,7 +72,7 @@ function Train({ path, color, reverse, stopAt = 1, fade, duration, onArrive }) {
 
   return (
     <g ref={ref}>
-      <rect x="-15" y="-8" width="30" height="16" rx="5" className="train" style={{ fill: color }} />
+      <rect x="-15" y="-8" width="30" height="16" rx="5" className={color ? 'train' : 'train asking'} style={{ fill: color }} />
     </g>
   )
 }
@@ -122,7 +122,7 @@ export default function TrackMap({ stops, runs = [], sent = 0, row = 134, vertic
 
   async function ride(speed) {
     await leaveApp()
-    removeTrain(await send(inbound.current, { color: 'var(--ink)', duration: 650 * speed }))
+    removeTrain(await send(inbound.current, { duration: 650 * speed }))
   }
 
   async function play(run, speed, arrival) {
@@ -143,7 +143,7 @@ export default function TrackMap({ stops, runs = [], sent = 0, row = 134, vertic
         await pause(800 * speed)
         continue
       }
-      const id = await send(track, { color: 'var(--ink)', duration: 850 * speed })
+      const id = await send(track, { duration: 850 * speed })
       if (attempt.outcome === 'ok') {
         const color = stops[index].color
         removeTrain(id)

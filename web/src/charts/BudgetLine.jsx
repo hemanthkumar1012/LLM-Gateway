@@ -25,8 +25,8 @@ export default function BudgetLine({ line: days, step }) {
         {[1, 0.5, 0].map((v) => <g key={v}><line className={v ? 'grid' : 'limit'} x1={pad.left} x2={width - pad.right} y1={y(v)} y2={y(v)} /><text x={pad.left - 8} y={y(v) + 4} textAnchor="end">{100 * v}%</text></g>)}
         <text x={x(0)} y={height - 6} textAnchor={line.length > 1 ? 'start' : 'middle'}>{name(line[0])}</text>
         {line.length > 1 && <text x={x(line.length - 1)} y={height - 6} textAnchor="end">{name(line.at(-1))}</text>}
-        <path className="line" d={path} style={{ color: 'var(--blue)', strokeWidth: 3 }} />
-        {line.length < 32 && line.map((p, i) => <circle key={p.at} className="dot" cx={x(i)} cy={y(p.left)} r={4.5} style={{ color: p.left <= 0 ? 'var(--red)' : 'var(--blue)' }} />)}
+        <path className="line" d={path} style={{ color: 'var(--accent)', strokeWidth: 3 }} />
+        {line.length < 32 && line.map((p, i) => <circle key={p.at} className="dot" cx={x(i)} cy={y(p.left)} r={4.5} style={{ color: p.left <= 0 ? 'var(--red)' : 'var(--accent)' }} />)}
         {shown && <line className="crosshair" x1={x(at)} x2={x(at)} y1={pad.top} y2={height - pad.bottom} />}
       </svg>
       {shown && (

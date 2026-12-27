@@ -31,8 +31,8 @@ const views = {
 }
 
 const palettes = {
-  light: { ground: '#bccbca', ballast: '#a7b7b8', sleeper: '#6d7a83', rail: '#3b4a63', wall: '#f4f8f8', dark: '#14213a', tree: '#8fa9a4', glass: '#26375a', body: '#ffffff', sky: 2.1, sun: 2.3, lamp: 0.75 },
-  dark: { ground: '#22365a', ballast: '#2c426a', sleeper: '#0f1a2e', rail: '#6d82a8', wall: '#2c3e60', dark: '#0a1222', tree: '#1b3044', glass: '#ffd58a', body: '#dbe5f5', sky: 0.75, sun: 0.55, lamp: 1 },
+  light: { ground: '#c9c9c9', ballast: '#b3b3b3', sleeper: '#7a7a7a', rail: '#474747', wall: '#f7f7f7', dark: '#141414', tree: '#a3a3a3', glass: '#2b2b2b', body: '#ffffff', sky: 2.1, sun: 2.3, lamp: 0.75 },
+  dark: { ground: '#2b2b2b', ballast: '#383838', sleeper: '#161616', rail: '#8a8a8a', wall: '#404040', dark: '#0a0a0a', tree: '#242424', glass: '#f0f0f0', body: '#e6e6e6', sky: 0.75, sun: 0.55, lamp: 1 },
 }
 
 function trackTo(z) {
@@ -66,7 +66,7 @@ function signTexture(text) {
   canvas.width = 512
   canvas.height = 96
   const c = canvas.getContext('2d')
-  c.fillStyle = '#14213a'
+  c.fillStyle = '#141414'
   c.fillRect(0, 0, 512, 96)
   c.fillStyle = '#fff'
   c.font = "800 62px 'Overpass Variable', sans-serif"
@@ -111,8 +111,8 @@ export function createYard(canvas, { onFrame, onArrive }) {
   }
 
   // ---- light and ground
-  const sky = new HemisphereLight('#ffffff', '#93a8b0')
-  const sun = new DirectionalLight('#fff4e0')
+  const sky = new HemisphereLight('#ffffff', '#a3a3a3')
+  const sun = new DirectionalLight('#ffffff')
   sun.position.set(-50, 70, 45)
   sun.castShadow = true
   Object.assign(sun.shadow.camera, { left: -95, right: 75, top: 60, bottom: -60, near: 10, far: 220 })
@@ -233,7 +233,7 @@ export function createYard(canvas, { onFrame, onArrive }) {
   add(new BoxGeometry(8, 1.1, 5), paint.dark, 0, 8.5, 0, box)
   add(new CylinderGeometry(0.1, 0.1, 5, 6), paint.dark, 3.4, 11, 0, box)
   add(new PlaneGeometry(7.4, 1.4), new MeshBasicMaterial({ map: signTexture('LLM Gateway') }), 0, 2.6, 2.74, box).castShadow = false
-  const boxLight = lamp('#ffd58a', 22, box)
+  const boxLight = lamp('#ffffff', 22, box)
   boxLight.position.set(0, 6.4, 3.4)
 
   // ---- poles, wires and trees
@@ -278,7 +278,7 @@ export function createYard(canvas, { onFrame, onArrive }) {
       scene.add(car)
       return car
     })
-    const head = lamp('#fff2c8', 7, cars[0])
+    const head = lamp('#ffffff', 7, cars[0])
     head.position.set(CAR / 2 + 0.3, 1.7, 0)
     return { cars, band, head }
   }
@@ -295,7 +295,7 @@ export function createYard(canvas, { onFrame, onArrive }) {
       car.visible = !hide || (point.x > -70 && point.x < 46)
     })
   }
-  const parked = buildTrain('#2b50d8')
+  const parked = buildTrain('#2b2b2b')
   putTrain(parked, siding, TRAIN + 3)
   parked.head.visible = false
 
@@ -380,23 +380,22 @@ export function createYard(canvas, { onFrame, onArrive }) {
   // ---- look
   let palette = palettes.light
   const inkColor = new Color()
-  const lampOn = new Color('#fff3d6')
-  const lampOff = new Color('#101a2d')
-  const grey = new Color('#6b7787')
+  const lampOn = new Color('#ffffff')
+  const lampOff = new Color('#1a1a1a')
+  const grey = new Color('#777777')
 
   function setTheme(theme) {
     palette = palettes[theme]
     const css = getComputedStyle(document.documentElement)
     for (const name of Object.keys(paint)) paint[name].color.set(palette[name])
-    paint.glass.emissive.set(theme === 'dark' ? '#ffbf5e' : '#000')
+    paint.glass.emissive.set(theme === 'dark' ? '#ffffff' : '#000')
     paint.glass.emissiveIntensity = theme === 'dark' ? 0.75 : 0
     scene.fog.color.set(css.getPropertyValue('--panel').trim())
-    inkColor.set(theme === 'dark' ? '#8ea3c8' : '#14213a')
-    home.color.set(theme === 'dark' ? '#51658c' : '#7f92a3')
+    inkColor.set(theme === 'dark' ? '#a6a6a6' : '#141414')
+    home.color.set(theme === 'dark' ? '#666666' : '#929292')
     wire.color.set(palette.dark)
     sky.intensity = palette.sky
     sun.intensity = palette.sun
-    sun.color.set(theme === 'dark' ? '#9db7ff' : '#fff4e0')
     terminals.forEach((t, i) => t.color.set(css.getPropertyValue(`--line-${i + 1}`).trim()))
     boxLight.material.opacity = theme === 'dark' ? 0.55 : 0
     parked.band.color.set(css.getPropertyValue('--line-4').trim())
