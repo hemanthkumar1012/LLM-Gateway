@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import chaos from '../../../bench/chaos.json'
 import outage from '../../../bench/results.json'
@@ -11,7 +11,7 @@ import ServiceLevel from '../components/ServiceLevel'
 import TrackMap from '../components/TrackMap'
 import { useGateway } from '../gateway'
 import { lineState, providers } from '../providers'
-import Loading from '../components/Loading'
+import { aboveStations, firstView, signPlace } from '../scene/shot'
 
 const Yard = lazy(() => import('../scene/Yard'))
 
@@ -38,6 +38,8 @@ export default function Home() {
   const [runs, setRuns] = useState([])
   const [last, setLast] = useState(null)
   const [flat, setFlat] = useState(false) // true when the device cannot draw the 3D yard
+  const [moving, setMoving] = useState(false) // the yard has arrived, until then its still picture is shown
+  const signs = useRef(null)
   const [story, setStory] = useState(false) // the visitor has scrolled past the first screen
   const place = useRef(0) // how far into the story, read by the yard for every picture it draws
   const [resting, setResting] = useState(false) // below the story the yard is replaced by a still picture
@@ -95,6 +97,19 @@ export default function Home() {
     return () => window.removeEventListener('scroll', follow)
   }, [])
 
+  // Over the still picture the page places the line cards itself, later the yard does it.
+  useLayoutEffect(() => {
+    if (moving || flat) return
+    const hang = () => {
+      const { clientWidth: w, clientHeight: h } = signs.current.parentElement
+      signs.current.style.translate = signPlace(firstView(aboveStations, w, h), signs.current.offsetWidth, w)
+    }
+    hang()
+    document.fonts?.ready.then(() => signs.current && hang())
+    window.addEventListener('resize', hang)
+    return () => window.removeEventListener('resize', hang)
+  }, [moving, flat])
+
   function burst() {
     left.current = PATIENCE
     for (let i = 0; i < 8; i++) setTimeout(send, i * 60)
@@ -120,7 +135,15 @@ export default function Home() {
         <div className={`scene${story ? ' story' : ''}${resting ? ' gone' : ''}`}>
           {flat
             ? <div className="flat"><TrackMap stops={providers.map((p, i) => ({ ...p, breaker: lines[i].breaker }))} runs={runs.map((r) => ({ ...r, attempts: r.stops }))} sent={sent} row={84} fast />{controls}</div>
-            : <Suspense fallback={<Loading>Loading the railway</Loading>}><Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} place={place} resting={resting} onArrive={setLast} onProblem={() => setFlat(true)}>{controls}</Yard></Suspense>}
+            : (
+              <>
+                <div className="still" />
+                <Suspense fallback={null}>
+                  <Yard names={providers.map((p) => p.title)} lines={lines} runs={runs} place={place} resting={resting} signs={signs} onArrive={setLast} onReady={() => setMoving(true)} onProblem={() => setFlat(true)} />
+                </Suspense>
+                <div className="signs" ref={signs}>{controls}</div>
+              </>
+            )}
         </div>
 
         <section className="opening" ref={opening}>
@@ -132,6 +155,7 @@ export default function Home() {
           </div>
           <p className="telegraph" role="status">
             {!status ? 'Waking up the free server. This can take a minute.'
+              : !moving && !flat ? <span className="starting"><i aria-hidden="true" />Starting the trains</span>
               : !last ? 'Every train is a real request to the running gateway. Cut a line and watch.'
                 : last.error ? last.error
                   : <><Path stops={last.stops} /> <span>{last.ms} ms</span></>}

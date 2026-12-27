@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import Loading from '../components/Loading'
+import { aboveStations, signPlace } from './shot'
 import { createYard } from './yard'
 
-const aboveStations = [38, 9.6, -14]
-
+// It lies over a still picture of the same view and appears when it is ready to move.
 // names: what is written on the stations   lines: [{ breaker, working }]   runs: [{ number, attempts: [{ line, outcome }] }]
-export default function Yard({ names, lines, runs, place, resting, onArrive, onProblem, children }) {
+export default function Yard({ names, lines, runs, place, resting, signs, onArrive, onReady, onProblem }) {
   const canvas = useRef(null)
-  const signs = useRef(null)
   const yard = useRef(null)
   const played = useRef(0)
   const arrived = useRef(onArrive)
@@ -27,12 +25,13 @@ export default function Yard({ names, lines, runs, place, resting, onArrive, onP
       onSlow: () => { document.documentElement.dataset.calm = '' }, // glass without blur, see glass.css
       onArrive: (run) => arrived.current(run),
       onFrame: (project) => {
-        const { x, y } = project(...aboveStations)
         if (!labelsWidth) measure()
-        const next = `${Math.round(Math.min(width - labelsWidth - 24, x - labelsWidth / 3))}px calc(${Math.round(y)}px - 100%)`
+        const next = signPlace(project(...aboveStations), labelsWidth, width)
         if (next !== at) labels.style.translate = at = next
       },
-    }).then((scene) => {
+    }).then(async (scene) => {
+      scene.setTheme(document.documentElement.dataset.theme)
+      await scene.warmUp()
       if (gone) return scene.dispose()
       yard.current = scene
       let sleep
@@ -59,6 +58,7 @@ export default function Yard({ names, lines, runs, place, resting, onArrive, onP
         scene.dispose()
       }
       setReady(true)
+      onReady()
     }).catch((problem) => {
       console.warn('The railway cannot be drawn here:', problem) // no WebGL on this device, or the pictures did not arrive
       if (!gone) onProblem()
@@ -73,15 +73,12 @@ export default function Yard({ names, lines, runs, place, resting, onArrive, onP
   useEffect(() => { rests.current = resting; wake.current() }, [resting, ready])
   useEffect(() => {
     if (!yard.current) return
+    if (!played.current) played.current = Math.max(0, (runs.at(-1)?.number ?? 0) - 1) // what was answered during loading is over, except the last one
     for (const run of runs) if (run.number > played.current) yard.current.send(run)
     played.current = runs.at(-1)?.number ?? played.current
   }, [runs, ready])
 
   return (
-    <>
-      {!ready && <Loading>Loading the railway</Loading>}
-      <canvas ref={canvas} className={ready ? 'ready' : ''} role="img" aria-label="A railway yard. Trains are requests. They leave your app, pass the gateway and arrive at one of three providers." />
-      <div className="signs" ref={signs} hidden={!ready}>{children}</div>
-    </>
+    <canvas ref={canvas} className={ready ? 'ready' : ''} role="img" aria-label="A railway yard. Trains are requests. They leave your app, pass the gateway and arrive at one of three providers." />
   )
 }

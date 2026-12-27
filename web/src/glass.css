@@ -10,6 +10,7 @@
   --pane: rgb(255 255 255 / 0.72); /* for whole parts of a page */
   --night: rgb(16 18 23 / 0.8);
   --yard: url('./yard-day.webp');
+  --first-view: url('./scene/first/day-wide.webp');
 }
 :root[data-theme='dark'] {
   --clear: rgb(22 26 34 / 0.42);
@@ -21,6 +22,16 @@
   --pane: rgb(18 21 28 / 0.7);
   --night: rgb(12 14 19 / 0.76);
   --yard: url('./yard-night.webp');
+  --first-view: url('./scene/first/night-wide.webp');
+}
+
+@media (max-aspect-ratio: 7/4) {
+  :root { --first-view: url('./scene/first/day-middle.webp'); }
+  :root[data-theme='dark'] { --first-view: url('./scene/first/night-middle.webp'); }
+}
+@media (max-aspect-ratio: 17/20) {
+  :root { --first-view: url('./scene/first/day-tall.webp'); }
+  :root[data-theme='dark'] { --first-view: url('./scene/first/night-tall.webp'); }
 }
 
 /* the railway yard, a little out of focus, behind every page */
@@ -173,3 +184,4 @@ main:has(.film) + footer { position: relative; margin-top: -84px; } /* the live 
 @media (prefers-reduced-transparency: reduce) {
   :root, :root[data-theme='dark'] { --clear: var(--solid); --night: #14161b; --frost: var(--solid); --white: var(--solid); --pane: var(--solid); }
 }
+@media (min-width: 701px) and (max-width: 1100px) { .opening > p { max-width: 44ch; } } /* keeps clear of the line cards */

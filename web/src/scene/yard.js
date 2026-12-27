@@ -7,6 +7,7 @@ import {
 import { makePoles, makeSignal, makeSignalBox, makeStation } from './buildings'
 import { makeForest, makeSky, makeTracks, makeTufts, RAIL_TOP } from './land'
 import { loadPictures, makeMaterials } from './materials'
+import { ANGLE, NARROW, stepBack, views } from './shot'
 import { BOGIE, CAR, forgetCar, makeCar, makeLamp } from './train'
 
 const START = -90 // the track begins out of sight, behind the first station
@@ -23,12 +24,6 @@ const SPEED = 27
 const TO_JUNCTION = 1.6 // seconds from the first station to the junction
 const MOST_PIXELS = 1.4e6 // about a laptop screen; more is hardly visible behind the glass, but costs a lot
 const LONGEST_QUEUE = 10 // what is shown should not be much older than the traffic
-
-// Camera places: [position, point it looks at]. Wide screens see the yard from the side, phones along the track.
-const views = {
-  wide: [[[-22, 12, 84], [4, 18.6, 0]], [[-40, 7, 24], [2, 4.4, -3]], [[-47, 8, 23], [-24, 6, -8]], [[-68, 7, 33], [-36, 2.6, 2]]],
-  tall: [[[-104, 23, 8], [6, 14.5, 0]], [[-52, 17, 14], [6, 3, 0]], [[-52, 11, 23], [-22, 3, -7]], [[-80, 13, 28], [-42, 1, 2]]],
-}
 
 // The same place by day and by night. `haze` is the colour of the far distance, `sky` dims the photograph of the sky.
 const times = {
@@ -76,7 +71,7 @@ export async function createYard(canvas, names, { onFrame, onArrive, onSlow, pla
   const scene = new Scene()
   scene.environment = pictures.light
   scene.fog = new Fog('#fff', 90, 800)
-  const camera = new PerspectiveCamera(34, 1, 1, 900)
+  const camera = new PerspectiveCamera(ANGLE, 1, 1, 900)
   const material = makeMaterials(pictures)
   material.trainGlass = material.glass.clone()
   material.trainGlass.emissive.set('#ffd9a0')
@@ -324,26 +319,17 @@ export async function createYard(canvas, names, { onFrame, onArrive, onSlow, pla
   // ---- camera
   let chapter = 0
   let seen = 0
-  let opening = still ? 1 : 0
-  let flownSince = 0
   const from = new Vector3()
   const to = new Vector3()
   const other = new Vector3()
   function aim(dt) {
-    const set = camera.aspect < 0.85 ? views.tall : views.wide
+    const set = camera.aspect < NARROW ? views.tall : views.wide
     seen = still ? chapter : MathUtils.damp(seen, chapter, 5, dt)
     const i = Math.min(set.length - 2, Math.floor(seen))
     const t = MathUtils.smoothstep(seen - i, 0, 1)
     from.fromArray(set[i][0]).lerp(other.fromArray(set[i + 1][0]), t)
     to.fromArray(set[i][1]).lerp(other.fromArray(set[i + 1][1]), t)
-    if (camera.aspect >= 0.85 && camera.aspect < 1.75) from.sub(to).multiplyScalar(Math.min(1.7, 1.75 / camera.aspect)).add(to)
-    if (!still) {
-      opening = flownSince ? Math.min(1, Math.max(0, performance.now() - flownSince) / 2600) : 0 // by the clock, so it is over in time on a slow computer too
-      const rise = (1 - opening) ** 3
-      from.x -= 34 * rise
-      from.y -= from.y * 0.72 * rise
-      from.z -= 38 * rise * (camera.aspect < 0.85 ? 0 : 1)
-    }
+    from.sub(to).multiplyScalar(stepBack(camera.aspect)).add(to)
     camera.position.copy(from)
     camera.lookAt(to)
     sky.position.set(from.x, 0, from.z)
@@ -435,8 +421,7 @@ export async function createYard(canvas, names, { onFrame, onArrive, onSlow, pla
     if (drew && !document.hidden) ease(now - last)
     last = now
     chapter = place()
-    const whole = dirty || seen !== chapter || (!still && opening < 1) || terminals.some((t) => Math.abs(t.power - t.wanted) > 0.01)
-    flownSince ||= now
+    const whole = dirty || seen !== chapter || terminals.some((t) => Math.abs(t.power - t.wanted) > 0.01)
     drew = whole || trains.length + queue.length + pulses.length > 0
     if (!drew) return
     if (dirty || (trains.length && ++turn % 3 === 0)) renderer.shadowMap.needsUpdate = true
@@ -471,7 +456,17 @@ export async function createYard(canvas, names, { onFrame, onArrive, onSlow, pla
     dirty = true
   }
 
+  // Prepares everything for the first picture, so that nothing stutters once the yard is shown.
+  async function warmUp() {
+    resize()
+    advance(0)
+    await renderer.compileAsync(scene, camera)
+    renderer.shadowMap.needsUpdate = true
+    renderer.render(scene, camera)
+  }
+
   return {
+    warmUp,
     setTheme,
     setLines,
     resize,

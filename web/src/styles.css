@@ -112,6 +112,11 @@ nav .active { box-shadow: inset 0 -2px var(--ink); }
 /* start page */
 .film { position: relative; --screen: 100svh; }
 .scene { position: sticky; top: 0; height: var(--screen); overflow: hidden; }
+/* a still picture of the first view, so that the page is complete at once */
+.still { position: absolute; inset: 0; background: var(--first-view) center / auto 100%; }
+@media (min-aspect-ratio: 17/20) and (max-aspect-ratio: 7/4) { .still { background-size: cover; } }
+.starting { display: inline-flex; align-items: center; gap: 10px; }
+.starting i { width: 15px; height: 15px; border: 2px solid var(--rule); border-top-color: var(--ink); border-radius: 50%; animation: turn 0.8s linear infinite; }
 .scene canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 0.8s; }
 .scene canvas.ready { opacity: 1; }
 .film > section { position: relative; height: var(--screen); padding: clamp(28px, 6vh, 64px) var(--gutter); pointer-events: none; }
@@ -864,7 +869,6 @@ details[open] > summary::after { margin: 5px 6px 0 0; rotate: 225deg; }
 .loading small { max-width: 36ch; color: var(--muted); font-size: 0.9rem; }
 .small-loading { gap: 12px; min-height: 190px; }
 .small-loading i { width: 34px; height: 34px; border-width: 3px; }
-.scene .loading { width: 60%; margin-left: auto; height: 100%; }
 @keyframes turn { to { rotate: 360deg; } }
 @keyframes appear { from { opacity: 0; } }
 
@@ -982,7 +986,6 @@ footer a { color: var(--ink); font-weight: 700; }
   .name { gap: 7px; font-size: 1rem; }
   .top nav { order: 3; width: 100%; margin: 0; }
   .theme { margin-left: auto; }
-  .scene .loading { width: auto; place-content: end center; padding-bottom: 90px; }
   .film > section { padding-block: 24px 20px; }
   .opening h1 { font-size: 2rem; }
   .opening > p { margin-top: 10px; font-size: 1rem; }
