@@ -4,11 +4,13 @@ import { FcGoogle } from 'react-icons/fc'
 import { FiEye, FiEyeOff } from 'react-icons/fi'
 import { Link } from 'react-router'
 import { post } from './api'
+import { rememberPlace, useSession } from '../session'
 import { goToGoogle, useGoogle } from './google'
+import Sunlight from './Sunlight'
 
 // Sign in and sign up. The menu and the footer of the site are hidden while this page is open, see styles.css.
-// earlier: the workspace of somebody who looked around without an account.
-export default function Entrance({ onOpen, earlier, note }) {
+export default function Entrance() {
+  const { workspace: earlier, setWorkspace, enterAsGuest, note } = useSession() // earlier: built by a guest
   const google = useGoogle()
   const [fresh, setFresh] = useState(false) // true while somebody creates an account
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -29,7 +31,7 @@ export default function Entrance({ onOpen, earlier, note }) {
     }
   }
 
-  const open = (what, path, body) => act(what, async () => onOpen(await post(path, body)))
+  const open = (what, path, body) => act(what, async () => setWorkspace(await post(path, body)))
 
   function submit(e) {
     e.preventDefault()
@@ -49,8 +51,9 @@ export default function Entrance({ onOpen, earlier, note }) {
 
   return (
     <section className="auth">
+      <Sunlight />
       <div className="auth-box">
-        <Link to="/" className="auth-logo" aria-label="LLM Gateway, start page"><img src="/icon.svg" alt="" width="44" height="44" /></Link>
+        <img className="auth-logo" src="/icon.svg" alt="" width="44" height="44" />
         <h1>{fresh ? 'Create your account' : 'Sign in to LLM Gateway'}</h1>
 
         {problem && <p className="auth-error" role="alert">{problem}</p>}
@@ -76,7 +79,7 @@ export default function Entrance({ onOpen, earlier, note }) {
         {google && (
           <>
             <p className="auth-or">or</p>
-            <button type="button" className="auth-other" disabled={Boolean(busy)} onClick={() => act('google', () => goToGoogle(fresh && earlier ? 'keep' : 'enter'))}>
+            <button type="button" className="auth-other" disabled={Boolean(busy)} onClick={() => act('google', () => { if (!(fresh && earlier)) rememberPlace(); return goToGoogle(fresh && earlier ? 'keep' : 'enter') })}>
               <FcGoogle aria-hidden="true" /> Continue with Google
             </button>
           </>
@@ -88,9 +91,9 @@ export default function Entrance({ onOpen, earlier, note }) {
       </div>
 
       <div className="auth-foot">
-        <button type="button" disabled={Boolean(busy)} onClick={() => (earlier ? onOpen(earlier) : open('guest', '/guest'))}>{earlier ? 'Continue as guest' : 'Explore as guest'}</button>
+        <button type="button" disabled={Boolean(busy)} onClick={enterAsGuest}>Continue as guest</button>
         <Link to="/privacy">Privacy</Link>
-        <Link to="/">Back to website</Link>
+        <a href="https://github.com/hemanthkumar1012/LLM-Gateway">GitHub</a>
       </div>
     </section>
   )

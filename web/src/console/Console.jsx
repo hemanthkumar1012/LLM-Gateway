@@ -1,49 +1,32 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
-import { get, post } from './api'
+import { useSession } from '../session'
+import { post } from './api'
 import Avatar from './Avatar'
-import Entrance from './Entrance'
-import { readGoogleNote } from './google'
 
 export const groups = [
   ['Watch', [['/console', 'Overview'], ['/console/reliability', 'Reliability'], ['/console/requests', 'Requests'], ['/console/alerts', 'Alerts']]],
   ['Improve', [['/console/design', 'Design studio'], ['/console/engineer', 'AI engineer'], ['/console/replays', 'Replays'], ['/console/playground', 'Playground']]],
   ['Set up', [['/console/routes', 'Routes'], ['/console/providers', 'Providers'], ['/console/keys', 'Keys']]],
-  ['Workspace', [['/console/team', 'Team'], ['/console/activity', 'Activity'], ['/console/account', 'Account'], ['/console/settings', 'Settings']]],
+  ['Workspace', [['/console/account', 'Account'], ['/console/team', 'Team'], ['/console/activity', 'Activity'], ['/console/settings', 'Settings']]],
 ]
 
 export const useWorkspace = () => useOutletContext()
 
 export default function Console() {
-  const [workspace, setWorkspace] = useState(undefined) // undefined = not known yet, null = signed out
-  const [note] = useState(readGoogleNote)
-  const [waking, setWaking] = useState(false)
-  // Without an account people see the sign-in page first, once in every visit.
-  const [asked, setAsked] = useState(() => sessionStorage.getItem('without-account') === 'yes')
+  const { workspace, setWorkspace, guest, waking, note } = useSession()
+  const [error, setError] = useState('')
+  const opening = useRef(false)
 
+  // A guest gets a workspace on the first visit to the console, not earlier.
   useEffect(() => {
-    if (note) history.replaceState(history.state, '', location.pathname) // a reload should not show it again
-    let timer
-    const look = () =>
-      get('/me').then(setWorkspace).catch((error) => {
-        if (error.status === 401) return setWorkspace(null)
-        setWaking(true)
-        timer = setTimeout(look, 3000)
-      })
-    look()
-    return () => clearTimeout(timer)
-  }, [note])
+    if (workspace !== null || !guest || opening.current) return
+    opening.current = true
+    post('/guest').then(setWorkspace).catch((e) => setError(e.message)).finally(() => { opening.current = false })
+  }, [workspace, guest])
 
-  if (workspace === undefined) {
-    return <section className="page"><p role="status">{waking ? 'Waking up the free server. This can take a minute.' : 'Opening the console.'}</p></section>
-  }
-  if (!workspace || (!workspace.email && !asked)) {
-    const enter = (opened) => {
-      if (!opened.email) sessionStorage.setItem('without-account', 'yes')
-      setAsked(true)
-      setWorkspace(opened)
-    }
-    return <Entrance onOpen={enter} earlier={workspace} note={note} />
+  if (!workspace) {
+    return <section className="page"><p role="status">{error || (waking ? 'Waking up the free server. This can take a minute.' : 'Opening the console.')}</p></section>
   }
 
   return (

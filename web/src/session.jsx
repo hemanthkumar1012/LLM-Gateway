@@ -1,0 +1,76 @@
+import { createContext, useContext, useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { get } from './console/api'
+import Entrance from './console/Entrance'
+import { readGoogleNote } from './console/google'
+
+const Session = createContext(null)
+export const useSession = () => useContext(Session)
+
+const GUEST = 'without-account' // for this visit
+const HINT = 'signed-in' // only says what to show while the server is asked; the cookie decides
+const RETURN = 'return-to' // the page to open after Google
+
+export const rememberPlace = () => sessionStorage.setItem(RETURN, location.pathname)
+
+// Who is here. Shared by the website, the console and the bar at the top.
+export function SessionProvider({ children }) {
+  const navigate = useNavigate()
+  const [workspace, set] = useState(undefined) // undefined = not known yet, null = none
+  const [guest, setGuest] = useState(() => sessionStorage.getItem(GUEST) === 'yes')
+  const [hint, setHint] = useState(() => localStorage.getItem(HINT) === 'yes')
+  const [waking, setWaking] = useState(false)
+  const [note] = useState(readGoogleNote)
+
+  function setWorkspace(next) {
+    set(next)
+    if (typeof next === 'function' || (next === null && guest)) return
+    const known = Boolean(next?.email)
+    setHint(known)
+    if (known) localStorage.setItem(HINT, 'yes')
+    else localStorage.removeItem(HINT)
+  }
+
+  function leave() {
+    sessionStorage.removeItem(GUEST)
+    setGuest(false)
+    localStorage.removeItem(HINT)
+    setHint(false)
+    set(null)
+  }
+
+  function enterAsGuest() {
+    sessionStorage.setItem(GUEST, 'yes')
+    setGuest(true)
+  }
+
+  useEffect(() => {
+    if (note) history.replaceState(history.state, '', location.pathname) // a reload should not show it again
+    let timer
+    const look = () =>
+      get('/me').then((found) => {
+        setWorkspace(found)
+        const place = sessionStorage.getItem(RETURN)
+        sessionStorage.removeItem(RETURN)
+        if (found.email && place && !note) navigate(place, { replace: true })
+      }).catch((error) => {
+        if (error.status === 401) return setWorkspace(null)
+        setWaking(true)
+        timer = setTimeout(look, 3000)
+      })
+    look()
+    return () => clearTimeout(timer)
+  }, [note])
+
+  const inside = Boolean(workspace?.email) || guest || (hint && workspace === undefined)
+  return <Session value={{ workspace, setWorkspace, inside, guest, enterAsGuest, leave, waking, note }}>{children}</Session>
+}
+
+// These open without signing in: Google and new members need to read them first.
+const open = ['/privacy', '/console/join']
+
+export function Door({ children }) {
+  const { inside } = useSession()
+  const { pathname } = useLocation()
+  return inside || open.includes(pathname) ? children : <Entrance />
+}

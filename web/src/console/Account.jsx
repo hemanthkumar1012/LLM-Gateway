@@ -6,6 +6,7 @@ import { useWorkspace } from './Console'
 import Contact from './Contact'
 import { goToGoogle, useGoogle } from './google'
 import { squarePhoto } from './photo'
+import { useSession } from '../session'
 import useData from './useData'
 
 const about = [
@@ -39,6 +40,7 @@ export default function Account() {
 function Page() {
   const { workspace, setWorkspace } = useWorkspace()
   const navigate = useNavigate()
+  const session = useSession()
   const google = useGoogle()
   const { data: account, setData: setAccount, error: loading } = useData('/account')
   const [form, setForm] = useState(null)
@@ -80,8 +82,8 @@ function Page() {
     if (question && !window.confirm(question)) return
     act(async () => {
       await method(path)
-      setWorkspace(null)
-      navigate('/console')
+      session.leave()
+      navigate('/', { replace: true })
     })
   }
 

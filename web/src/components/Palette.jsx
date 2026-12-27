@@ -11,9 +11,11 @@ export default function Palette({ pages, actions }) {
   const [text, setText] = useState('')
   const [index, setIndex] = useState(0)
 
+  const account = { title: 'Account', where: 'Console', run: () => navigate('/console/account') }
   const all = [
+    account,
     ...pages.map(([path, title]) => ({ title, where: 'Website', run: () => navigate(path) })),
-    ...groups.flatMap(([, places]) => places.map(([path, title]) => ({ title, where: 'Console', run: () => navigate(path) }))),
+    ...groups.flatMap(([, places]) => places.filter(([, title]) => title !== account.title).map(([path, title]) => ({ title, where: 'Console', run: () => navigate(path) }))),
     ...actions.map(([title, run]) => ({ title, where: 'Action', run })),
   ]
   const words = text.toLowerCase().split(/\s+/)

@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { post, put, remove } from './api'
+import { useSession } from '../session'
 import { useWorkspace } from './Console'
 import { goToGoogle, useGoogle } from './google'
 
 export default function Settings() {
   const { workspace, setWorkspace } = useWorkspace()
   const navigate = useNavigate()
+  const session = useSession()
   const google = useGoogle()
   const [form, setForm] = useState({ name: workspace.name, keep_text: workspace.keep_text })
   const [account, setAccount] = useState({ email: '', password: '' })
@@ -28,8 +30,8 @@ export default function Settings() {
     if (question && !window.confirm(question)) return
     await act(async () => {
       await method(path)
-      setWorkspace(null)
-      navigate('/console')
+      session.leave()
+      navigate('/', { replace: true })
     }, '')
   }
 

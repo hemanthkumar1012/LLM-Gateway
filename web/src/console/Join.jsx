@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useSession } from '../session'
 import { post } from './api'
 import { goToGoogle, useGoogle } from './google'
 
 // Opened from an invitation link. The token stands after the # of the address.
 export default function Join() {
   const navigate = useNavigate()
+  const { setWorkspace } = useSession()
   const google = useGoogle()
   const [token] = useState(() => location.hash.slice(1))
   const [invitation, setInvitation] = useState(null)
@@ -21,7 +23,7 @@ export default function Join() {
     setBusy(true)
     setError('')
     try {
-      await post('/join', { token, ...form, new: isNew })
+      setWorkspace(await post('/join', { token, ...form, new: isNew }))
       navigate('/console', { replace: true })
     } catch (e) {
       setError(e.message)

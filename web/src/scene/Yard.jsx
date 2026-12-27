@@ -14,14 +14,15 @@ export default function Yard({ lines, runs, chapter, onArrive, onProblem, childr
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
+    const [view, labels] = [canvas.current, signs.current] // the last frame can come after React has emptied the refs
     let scene
     try {
-      scene = createYard(canvas.current, {
+      scene = createYard(view, {
         onArrive: (run) => arrived.current(run),
         onFrame: (project) => {
           const { x, y } = project(...aboveStations)
-          const room = canvas.current.clientWidth - signs.current.offsetWidth - 24
-          signs.current.style.translate = `${Math.min(room, x - signs.current.offsetWidth / 3)}px calc(${y}px - 100%)`
+          const room = view.clientWidth - labels.offsetWidth - 24
+          labels.style.translate = `${Math.min(room, x - labels.offsetWidth / 3)}px calc(${y}px - 100%)`
         },
       })
     } catch {
@@ -34,9 +35,9 @@ export default function Yard({ lines, runs, chapter, onArrive, onProblem, childr
     const themes = new MutationObserver(theme)
     themes.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     const sizes = new ResizeObserver(() => scene.resize())
-    sizes.observe(canvas.current)
+    sizes.observe(view)
     const sight = new IntersectionObserver(([entry]) => (entry.isIntersecting ? scene.start() : scene.stop()))
-    sight.observe(canvas.current)
+    sight.observe(view)
     const move = (e) => scene.point((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1)
     if (matchMedia('(hover: hover)').matches) window.addEventListener('pointermove', move)
     setReady(true)

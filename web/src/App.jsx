@@ -19,6 +19,8 @@ import RoutesPage from './console/Routes'
 import Settings from './console/Settings'
 import Team from './console/Team'
 import { GatewayProvider } from './gateway'
+import Avatar from './console/Avatar'
+import { Door, SessionProvider, useSession } from './session'
 import Agent from './pages/Agent'
 import Architecture from './pages/Architecture'
 import Home from './pages/Home'
@@ -54,15 +56,20 @@ function useTheme() {
 
 function Header() {
   const [theme, toggle] = useTheme()
+  const { workspace, leave } = useSession()
+  const person = workspace?.email && (workspace.person.name || workspace.email)
   return (
     <header className="top">
       <Link className="name" to="/"><img src="/icon.svg" alt="" width="30" height="30" /> LLM Gateway</Link>
       <nav>
         {pages.slice(1, 6).map(([path, title]) => <NavLink key={path} to={path} end>{title}</NavLink>)}
       </nav>
-      <Link className="button primary" to="/console">Open console</Link>
+      <Link className="button primary" to="/console"><span>Open </span>console</Link>
       <Palette pages={pages} actions={[[theme === 'dark' ? 'Light mode' : 'Dark mode', toggle]]} />
       <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light' : 'Dark'}<span> mode</span></button>
+      {person
+        ? <Link className="my-account" to="/console/account" title={`Account of ${person}`} aria-label="Account"><Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={person} /></Link>
+        : <button className="theme" onClick={leave}>Sign in</button>}
     </header>
   )
 }
@@ -83,10 +90,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <GatewayProvider>
+        <SessionProvider>
         <PageTitle />
         <Header />
         <main>
-          <Routes>
+          <Door><Routes>
             {pages.map(([path, , Page]) => <Route key={path} path={path} element={<Page />} />)}
             <Route path="/console/join" element={<Join />} />
             <Route path="/console" element={<Console />}>
@@ -109,12 +117,13 @@ export default function App() {
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<section className="how"><h1>This page does not exist</h1><p><Link to="/">Go to the start page</Link></p></section>} />
-          </Routes>
+          </Routes></Door>
         </main>
         <footer>
           <p>Built by <a href="https://hemanthkumar1012.github.io/Hemanth-kumar-portfolio/portfolio-v3.html">V. Hemanth Kumar</a>. <a href={repo}>Code on GitHub</a>. <Link to="/privacy">Privacy</Link></p>
           <p>Python, FastAPI, Redis, LangGraph, React, OpenTelemetry, Prometheus, Kubernetes and TLA+</p>
         </footer>
+        </SessionProvider>
       </GatewayProvider>
     </BrowserRouter>
   )
