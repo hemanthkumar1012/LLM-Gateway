@@ -1,0 +1,21 @@
+# Asks the deployed gateway real questions with the public visitor key. Starts only by hand.
+name: real gateway
+on:
+  workflow_dispatch:
+    inputs:
+      max_usd: {description: "Stop at this many US dollars", default: "0.25", required: true}
+permissions: {contents: read}
+concurrency: real-gateway
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAX_USD: ${{ inputs.max_usd }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt
+      - run: python bench/real.py --max-usd "$MAX_USD"
+      - run: cat bench/real.json

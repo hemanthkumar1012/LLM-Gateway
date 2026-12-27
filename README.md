@@ -299,6 +299,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |
 | `workspaces/google.py` | Sign in with Google |
+| `workspaces/second.py` | Two-step sign-in with codes from a phone |
 | `workspaces/profile.py` | The account page: photo, name and contact details |
 | `gateway/idempotency.py` | One answer and one bill for a repeated request |
 | `gateway/predictor.py` | The trained router: shadow, canary, drift |
@@ -320,8 +321,12 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `web/` | React website, with the console in `web/src/console` |
 | `web/src/scene/` | The 3D railway yard, driven by real requests |
 | `simulator/` | Fake providers that can be broken on purpose |
-| `bench/` | Load tests |
+| `bench/` | Load tests, and `bench/real.py`, which asks the deployed gateway real questions |
 | `evals/` | Compares routing policies on graded tasks, with a hard budget for real calls |
+
+## Licence
+
+[MIT](LICENSE): you may use, change and share this code, also in products, if you keep the copyright notice. It comes without any warranty.
 
 ## Author
 
