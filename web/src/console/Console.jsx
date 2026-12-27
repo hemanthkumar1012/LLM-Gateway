@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useOutletContext } from 'react-rout
 import { useSession } from '../session'
 import { post } from './api'
 import Avatar from './Avatar'
+import { icons } from '../components/icons'
 import Loading from '../components/Loading'
 
 export const groups = [
@@ -66,7 +67,10 @@ export default function Console() {
         {groups.map(([name, places]) => (
           <div key={name} role="group" aria-label={name}>
             <span>{name}</span>
-            {places.map(([path, title]) => <NavLink key={path} to={path} end={path === '/console'}>{title}</NavLink>)}
+            {places.map(([path, title]) => {
+              const Icon = icons[path]
+              return <NavLink key={path} to={path} end={path === '/console'}><Icon aria-hidden="true" />{title}</NavLink>
+            })}
           </div>
         ))}
       </nav>
