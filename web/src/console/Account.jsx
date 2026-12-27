@@ -5,7 +5,8 @@ import Avatar from './Avatar'
 import { useWorkspace } from './Console'
 import Contact from './Contact'
 import { goToGoogle, useGoogle } from './google'
-import { squarePhoto } from './photo'
+import CropPhoto from './CropPhoto'
+import { openPhoto } from './photo'
 import { useSession } from '../session'
 import useData from './useData'
 import Loading from '../components/Loading'
@@ -49,6 +50,7 @@ function Page() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const file = useRef(null)
+  const [picture, setPicture] = useState(null) // the chosen file, while it is being adjusted
 
   useEffect(() => { if (account && !form) setForm(onlyFields(account)) }, [account, form])
 
@@ -77,7 +79,18 @@ function Page() {
     setForm(onlyFields(next))
   }, 'Your details are saved.')
 
-  const choose = (chosen) => chosen && act(async () => show(await put('/account/photo', { image: await squarePhoto(chosen) })), 'Your photo is saved.')
+  const choose = (chosen) => chosen && act(async () => setPicture(await openPhoto(chosen)))
+
+  function closeCrop() {
+    picture.close()
+    setPicture(null)
+    setError('')
+  }
+
+  const savePhoto = (image) => act(async () => {
+    show(await put('/account/photo', { image }))
+    closeCrop()
+  }, 'Your photo is saved.')
 
   const leave = (path, method, question) => {
     if (question && !window.confirm(question)) return
@@ -110,6 +123,7 @@ function Page() {
       <div className="account">
         <aside className="card">
           <Avatar large src={account.photo && `/api/account/photo?${account.photo}`} name={form.name || account.email} />
+          {picture && <CropPhoto picture={picture} busy={busy} error={error} onSave={savePhoto} onCancel={closeCrop} />}
           <div className="photo-actions">
             <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { choose(e.target.files[0]); e.target.value = '' }} />
             <button type="button" className="small-button" disabled={busy} onClick={() => file.current.click()}>{account.photo ? 'Change photo' : 'Add a photo'}</button>
@@ -132,7 +146,7 @@ function Page() {
           <div className="actions">
             <button className="primary" disabled={busy || !changed}>{busy ? 'Please wait' : 'Save details'}</button>
             {message && <span className="success" role="status">{message}</span>}
-            {error && <span className="problem" role="alert">{error}</span>}
+            {error && !picture && <span className="problem" role="alert">{error}</span>}
           </div>
         </form>
       </div>

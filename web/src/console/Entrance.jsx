@@ -1,12 +1,13 @@
 import '@fontsource-variable/inter'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { FcGoogle } from 'react-icons/fc'
 import { FiEye, FiEyeOff } from 'react-icons/fi'
 import { Link } from 'react-router'
 import { post } from './api'
 import { rememberPlace, useSession } from '../session'
 import { goToGoogle, useGoogle } from './google'
-import Sunlight from './Sunlight'
+
+const Lab = lazy(() => import('../scene/Lab'))
 
 // Sign in and sign up. The menu and the footer of the site are hidden while this page is open, see styles.css.
 export default function Entrance() {
@@ -51,7 +52,7 @@ export default function Entrance() {
 
   return (
     <section className="auth">
-      <Sunlight />
+      <Suspense fallback={null}><Lab /></Suspense>
       <div className="auth-box">
         <img className="auth-logo" src="/icon.svg" alt="" width="44" height="44" />
         <h1>{fresh ? 'Create your account' : 'Sign in to LLM Gateway'}</h1>

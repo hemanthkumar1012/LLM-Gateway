@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { get } from './console/api'
+import Loading from './components/Loading'
 import Entrance from './console/Entrance'
 import { readGoogleNote } from './console/google'
 
@@ -9,6 +10,7 @@ export const useSession = () => useContext(Session)
 
 const GUEST = 'without-account' // for this visit
 const HINT = 'signed-in' // only says what to show while the server is asked; the cookie decides
+const PATIENCE_MS = 2500
 const RETURN = 'return-to' // the page to open after Google
 
 export const rememberPlace = () => sessionStorage.setItem(RETURN, location.pathname)
@@ -21,6 +23,7 @@ export function SessionProvider({ children }) {
   const [hint, setHint] = useState(() => localStorage.getItem(HINT) === 'yes')
   const [waking, setWaking] = useState(false)
   const [note] = useState(readGoogleNote)
+  const [patient, setPatient] = useState(true)
 
   function setWorkspace(next) {
     set(next)
@@ -62,15 +65,23 @@ export function SessionProvider({ children }) {
     return () => clearTimeout(timer)
   }, [note])
 
+  // Usually the server answers at once. If it sleeps, a visitor should not wait for it to see the sign-in page.
+  useEffect(() => {
+    const timer = setTimeout(() => setPatient(false), PATIENCE_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
+  const checking = workspace === undefined && patient
   const inside = Boolean(workspace?.email) || guest || (hint && workspace === undefined)
-  return <Session value={{ workspace, setWorkspace, inside, guest, enterAsGuest, leave, waking, note }}>{children}</Session>
+  return <Session value={{ workspace, setWorkspace, inside, checking, hint, guest, enterAsGuest, leave, waking, note }}>{children}</Session>
 }
 
 // These open without signing in: Google and new members need to read them first.
 const open = ['/privacy', '/console/join']
 
 export function Door({ children }) {
-  const { inside } = useSession()
+  const { inside, checking } = useSession()
   const { pathname } = useLocation()
-  return inside || open.includes(pathname) ? children : <Entrance />
+  if (inside || open.includes(pathname)) return children
+  return checking ? <div className="auth"><Loading>Opening LLM Gateway</Loading></div> : <Entrance />
 }

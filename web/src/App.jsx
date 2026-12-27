@@ -56,7 +56,7 @@ function useTheme() {
 
 function Header() {
   const [theme, toggle] = useTheme()
-  const { workspace, leave } = useSession()
+  const { workspace, leave, hint } = useSession()
   const person = workspace?.email && (workspace.person.name || workspace.email)
   return (
     <header className="top">
@@ -69,7 +69,9 @@ function Header() {
       <button className="theme" onClick={toggle}>{theme === 'dark' ? 'Light' : 'Dark'}<span> mode</span></button>
       {person
         ? <Link className="my-account" to="/console/account" title={`Account of ${person}`} aria-label="Account"><Avatar src={workspace.person.photo && `/api/account/photo?${workspace.person.photo}`} name={person} /></Link>
-        : <button className="theme" onClick={leave}>Sign in</button>}
+        : hint && workspace === undefined
+          ? <span className="my-account" aria-hidden="true"><span className="avatar empty" /></span>
+          : <button className="theme" onClick={leave}>Sign in</button>}
     </header>
   )
 }
