@@ -46,6 +46,11 @@ people = table(
     Column("email", String(200), nullable=False, unique=True),
     Column("password", String(200), nullable=False))
 
+google_accounts = table(
+    "google_accounts",
+    Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, unique=True),
+    Column("subject", String(255), nullable=False, unique=True))  # Google's number for the account; it never changes
+
 members = table(
     "members", workspace_column(),
     Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True),

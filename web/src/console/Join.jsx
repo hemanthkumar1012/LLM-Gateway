@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { post } from './api'
+import { goToGoogle, useGoogle } from './google'
 
 // Opened from an invitation link. The token stands after the # of the address.
 export default function Join() {
   const navigate = useNavigate()
+  const google = useGoogle()
   const [token] = useState(() => location.hash.slice(1))
   const [invitation, setInvitation] = useState(null)
   const [form, setForm] = useState({ email: '', password: '' })
@@ -27,6 +29,17 @@ export default function Join() {
     }
   }
 
+  async function withGoogle() {
+    setBusy(true)
+    setError('')
+    try {
+      await goToGoogle('join', token)
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+
   return (
     <section className="page join">
       <h1>{invitation ? `Join ${invitation.workspace}` : 'Invitation'}</h1>
@@ -35,6 +48,12 @@ export default function Join() {
       {invitation && (
         <form onSubmit={join}>
           <p>You will join as {invitation.role}.</p>
+          {google && (
+            <>
+              <button type="button" className="primary" disabled={busy} onClick={withGoogle}>Join with Google</button>
+              <p className="or">or with a password</p>
+            </>
+          )}
           <div className="choices" role="group" aria-label="Account">
             <button type="button" aria-pressed={isNew} onClick={() => setIsNew(true)}>I am new here</button>
             <button type="button" aria-pressed={!isNew} onClick={() => setIsNew(false)}>I have an account</button>

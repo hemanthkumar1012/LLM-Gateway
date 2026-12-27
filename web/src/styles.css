@@ -720,6 +720,8 @@ summary { cursor: pointer; font-weight: 600; }
 .alerts button { align-self: center; }
 .with-unit { display: flex; align-items: center; gap: 10px; font-weight: 400 !important; }
 .with-unit input { width: 100px; flex: none; }
+.or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .9rem; }
+.or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--rule); }
 .join form { max-width: 460px; justify-items: stretch; margin-top: 18px; }
 .join form > button { justify-self: start; margin-top: 12px; }
 .room .actions { row-gap: 10px; }

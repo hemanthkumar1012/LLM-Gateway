@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { post, put, remove } from './api'
 import { useWorkspace } from './Console'
+import { goToGoogle, useGoogle } from './google'
 
 export default function Settings() {
   const { workspace, setWorkspace } = useWorkspace()
   const navigate = useNavigate()
+  const google = useGoogle()
   const [form, setForm] = useState({ name: workspace.name, keep_text: workspace.keep_text })
   const [account, setAccount] = useState({ email: '', password: '' })
   const [message, setMessage] = useState('')
@@ -47,10 +49,24 @@ export default function Settings() {
         </form>
 
         {workspace.email
-          ? <div><h2>Account</h2><p>You are signed in as {workspace.email}.</p><button onClick={() => leave('/logout', post)}>Sign out</button></div>
+          ? (
+            <div>
+              <h2>Account</h2>
+              <p>You are signed in as {workspace.email}.</p>
+              {workspace.google && <p>Google is connected.</p>}
+              {google && !workspace.google && <button onClick={() => act(() => goToGoogle('keep'), '')}>Connect Google</button>}
+              <button onClick={() => leave('/logout', post)}>Sign out</button>
+            </div>
+          )
           : (
             <form onSubmit={(e) => { e.preventDefault(); act(async () => setWorkspace(await post('/account', account)), 'Account added. You can now sign in from any browser.') }}>
               <h2>Keep this workspace</h2>
+              {google && (
+                <>
+                  <button type="button" className="primary" onClick={() => act(() => goToGoogle('keep'), '')}>Keep it with Google</button>
+                  <p className="or">or with a password</p>
+                </>
+              )}
               <label htmlFor="new-email">E-mail address</label>
               <input id="new-email" type="email" autoComplete="email" required value={account.email} onChange={(e) => setAccount({ ...account, email: e.target.value })} />
               <label htmlFor="new-password">New password, at least 10 characters</label>

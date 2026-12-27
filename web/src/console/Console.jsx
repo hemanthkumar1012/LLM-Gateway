@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useOutletContext } from 'react-router'
 import { get, post } from './api'
 import Entrance from './Entrance'
+import { readGoogleNote } from './google'
 
 export const groups = [
   ['Watch', [['/console', 'Overview'], ['/console/reliability', 'Reliability'], ['/console/requests', 'Requests'], ['/console/alerts', 'Alerts']]],
@@ -14,9 +15,11 @@ export const useWorkspace = () => useOutletContext()
 
 export default function Console() {
   const [workspace, setWorkspace] = useState(undefined) // undefined = not known yet, null = signed out
+  const [note] = useState(readGoogleNote)
   const [waking, setWaking] = useState(false)
 
   useEffect(() => {
+    if (note) history.replaceState(history.state, '', location.pathname) // a reload should not show it again
     let timer
     const look = () =>
       get('/me').then(setWorkspace).catch((error) => {
@@ -26,12 +29,12 @@ export default function Console() {
       })
     look()
     return () => clearTimeout(timer)
-  }, [])
+  }, [note])
 
   if (workspace === undefined) {
     return <section className="page"><p role="status">{waking ? 'Waking up the free server. This can take a minute.' : 'Opening the console.'}</p></section>
   }
-  if (!workspace) return <Entrance onOpen={setWorkspace} />
+  if (!workspace) return <Entrance onOpen={setWorkspace} note={note} />
 
   return (
     <div className="console">
@@ -51,6 +54,7 @@ export default function Console() {
         ))}
       </nav>
       <div className="room">
+        {note && <p className={note[0]} role="status">{note[1]}</p>}
         {!workspace.email && (
           <p className="notice">
             {workspace.temporary

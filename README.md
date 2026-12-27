@@ -185,6 +185,8 @@ client.chat.completions.create(model="smart", messages=[{"role": "user", "conten
 
 **Hosting the demo.** `Dockerfile.demo` puts Redis, the simulator and the gateway in one container, which is enough for a free Render service. `vercel.json` builds the website on Vercel and forwards its calls to Render.
 
+**Sign in with Google.** Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `PUBLIC_URL`, and the console shows "Continue with Google" for signing in, keeping a guest workspace and accepting an invitation. It uses the authorization code flow with PKCE, a state that works once and only in the browser that started, and a nonce. Only the e-mail address and Google's account number are read, and no Google token is stored. A password account is never joined to Google by its address alone, because password accounts do not prove that the address is theirs: whoever registered it first could otherwise share the account. Its owner signs in with the password once and presses "Connect Google".
+
 **Keeping workspaces.** Set `WORKSPACES=true` to turn on the console. Data goes to Postgres if `DATABASE_URL` is set (tables live in their own schema, `llm_gateway`), otherwise to a local SQLite file. Set `MASTER_KEY` to a long random text and keep it outside the database: it encrypts the provider keys, and saved keys cannot be opened without it.
 
 **Real Gemini on the public demo.** Set `GEMINI_API_KEY` in the hosting dashboard. Only the `visitor` team in `config.demo.yaml` can reach it. All visitors share 10 requests a minute and a small monthly budget, answers are capped in length, and personal data is masked.
@@ -256,7 +258,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 
 `pip install -r requirements-dev.txt && pytest` (needs `redis-server` installed)
 
-270 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
+290 tests use a real Redis, a provider simulator and two gateways. They check that 60 requests at once across both gateways allow exactly 5 when the limit is 5, that 200 at once never cross a budget, that only one recovery probe goes out, that the provider never receives masked data, that a client leaving mid-stream is still charged, and that one workspace cannot read, change or delete anything in another. The workspace tests also run on Postgres in CI.
 
 ## Known limits
 
@@ -295,6 +297,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `gateway/privacy.py` | Hides and restores personal data |
 | `gateway/cache.py` | Shared cache |
 | `gateway/learner.py` | Learns which model is good enough |
+| `workspaces/google.py` | Sign in with Google |
 | `gateway/idempotency.py` | One answer and one bill for a repeated request |
 | `gateway/predictor.py` | The trained router: shadow, canary, drift |
 | `gateway/local.py` | Watches the queue of your own vLLM servers |

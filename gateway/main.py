@@ -166,7 +166,7 @@ def create_app() -> FastAPI:
     # Workspaces need the simulator, because every new one starts with simulated providers.
     service_wanted = os.getenv("WORKSPACES") == "true"
     if service_wanted:
-        from workspaces import alerts, api as console_api, design, engineer, objectives, people, replay
+        from workspaces import alerts, api as console_api, design, engineer, google, objectives, people, replay
         from workspaces.common import Problem, show_problem
         from workspaces.service import Service
 
@@ -766,7 +766,7 @@ def create_app() -> FastAPI:
         return {"ok": True}
 
     if service_wanted:
-        for part in (people, console_api, replay, engineer, alerts, design, objectives):
+        for part in (people, google, console_api, replay, engineer, alerts, design, objectives):
             app.include_router(part.router)
         app.add_exception_handler(Problem, show_problem)
 

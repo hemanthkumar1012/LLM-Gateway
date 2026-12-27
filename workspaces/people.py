@@ -51,6 +51,7 @@ async def describe(service, workspace):
     person = workspace["person_id"]
     return {"id": workspace["id"], "name": workspace["name"], "keep_text": workspace["keep_text"], "role": workspace["role"],
             "email": workspace["who"] if person else None, "temporary": service.temporary,
+            "google": bool(person and await service.one(select(db.google_accounts.c.id).where(db.google_accounts.c.person_id == person))),
             "workspaces": await workspaces_of(service, person) if person else []}
 
 
@@ -231,10 +232,10 @@ async def cancel_invite(invite_id: str, workspace: Workspace, service: Service):
     return {"ok": True}
 
 
-async def open_invite(service, token):
+async def open_invite(service, token_hash):
     i = db.invites.c
     row = await service.one(select(db.invites, db.workspaces.c.name).join(db.workspaces, db.workspaces.c.id == i.workspace_id)
-                            .where((i.token_hash == secrets.fingerprint(token)) & i.used_at.is_(None) & (i.expires_at > db.now())))
+                            .where((i.token_hash == token_hash) & i.used_at.is_(None) & (i.expires_at > db.now())))
     if not row:
         raise Problem(404, "This invitation was already used or is too old. Ask for a new one.")
     return row
@@ -247,7 +248,7 @@ class Token(Form):
 @router.post("/invitation")
 async def look_at_invite(body: Token, request: Request, service: Service):
     await slow_down(request, service, "invite", 30, 3600)
-    row = await open_invite(service, body.token)
+    row = await open_invite(service, secrets.fingerprint(body.token))
     return {"workspace": row["name"], "role": row["role"]}
 
 
@@ -257,11 +258,7 @@ class Join(Token):
     new: bool  # True creates an account, False signs in
 
 
-@router.post("/join")
-async def join(body: Join, request: Request, response: Response, service: Service):
-    await slow_down(request, service, "login", 10, 900)
-    invitation = await open_invite(service, body.token)
-    person = await (new_person if body.new else known_person)(service, body)
+async def accept(service, invitation, person):
     # Only one of two people who open the same link at the same moment may use it.
     used, = await service.write(update(db.invites).where((db.invites.c.id == invitation["id"]) & db.invites.c.used_at.is_(None))
                                 .values(used_at=db.now()))
@@ -272,5 +269,13 @@ async def join(body: Join, request: Request, response: Response, service: Servic
         await service.add_event(invitation["workspace_id"], "members", f"{person['email']} joined as {invitation['role']}", person["email"])
     except IntegrityError:
         pass  # already a member, and an invitation never changes a role
+
+
+@router.post("/join")
+async def join(body: Join, request: Request, response: Response, service: Service):
+    await slow_down(request, service, "login", 10, 900)
+    invitation = await open_invite(service, secrets.fingerprint(body.token))
+    person = await (new_person if body.new else known_person)(service, body)
+    await accept(service, invitation, person)
     await sign_in(request, response, service, invitation["workspace_id"], person["id"])
     return await as_member(service, invitation["workspace_id"], person)

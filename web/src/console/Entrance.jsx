@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import TrackMap from '../components/TrackMap'
 import { post } from './api'
+import { goToGoogle, useGoogle } from './google'
 
 // Three small stories for the picture: a normal answer, a slow line, and a closed line.
 const stories = [
@@ -20,7 +21,8 @@ function Picture() {
   return <TrackMap stops={stops} runs={runs} row={92} />
 }
 
-export default function Entrance({ onOpen }) {
+export default function Entrance({ onOpen, note }) {
+  const google = useGoogle()
   const [form, setForm] = useState({ email: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -30,6 +32,17 @@ export default function Entrance({ onOpen }) {
     setError('')
     try {
       onOpen(await post(path, body))
+    } catch (e) {
+      setError(e.message)
+      setBusy(false)
+    }
+  }
+
+  async function withGoogle() {
+    setBusy(true)
+    setError('')
+    try {
+      await goToGoogle('enter')
     } catch (e) {
       setError(e.message)
       setBusy(false)
@@ -46,10 +59,17 @@ export default function Entrance({ onOpen }) {
         </p>
         <button className="primary large" disabled={busy} onClick={() => open('/guest')}>{busy ? 'Opening' : 'Open a workspace'}</button>
         <p className="quiet small">No sign-up. You can add an account later to keep it.</p>
+        {!error && note && <p className={note[0]} role="alert">{note[1]}</p>}
         {error && <p className="problem" role="alert">{error}</p>}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); open('/login', form) }}>
         <h2>Sign in</h2>
+        {google && (
+          <>
+            <button type="button" className="primary" disabled={busy} onClick={withGoogle}>Continue with Google</button>
+            <p className="or">or with a password</p>
+          </>
+        )}
         <label htmlFor="email">E-mail address</label>
         <input id="email" type="email" autoComplete="email" required value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <label htmlFor="password">Password</label>
