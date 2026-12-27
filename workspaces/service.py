@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from gateway.config import Provider, Space, Target, Team
 from gateway.releases import Release, reason
 
-from . import alerts, catalog, company, db, engineer, replay
+from . import alerts, catalog, company, db, engineer, notify, replay
 from .engineer import Engineer
 from .secrets import Safe, fingerprint
 
@@ -278,6 +278,9 @@ class Service:
             await self.store.set_spending(team, int(spent["cost"] or 0))
         except RedisError:
             log.warning("could not restore the budget of %s", team.name)
+
+    async def signed_in(self, person_id):
+        await notify.signed_in(self, person_id)
 
     # ---- history
     def record(self, team, **request):

@@ -5,7 +5,7 @@ import Loading from '../components/Loading'
 import Avatar from '../console/Avatar'
 import Contact from '../console/Contact'
 import { ago, dollars } from '../console/format'
-import { put, remove } from '../console/api'
+import { post, put, remove } from '../console/api'
 import People from '../console/People'
 import useData from '../console/useData'
 import { useSession } from '../session'
@@ -65,7 +65,50 @@ function Everyone({ page }) {
         {tabs.map(([key, path, title]) => <Link key={key} className="tab" to={path} preventScrollReset aria-current={page === key ? 'page' : undefined}>{title}</Link>)}
       </nav>
       {page === 'accounts' ? <Accounts /> : <Companies />}
+      <Mail />
     </>
+  )
+}
+
+const mails = [['accounts', 'Somebody makes an account'], ['logins', 'Somebody signs in'], ['plans', 'A company asks for the Business plan']]
+
+// Which e-mails the host wants, and a button to see whether they arrive.
+function Mail() {
+  const { data: mail, setData } = useData('/host/mail')
+  const [said, setSaid] = useState(null)
+  const [busy, setBusy] = useState(false)
+  if (!mail) return null
+
+  async function act(work) {
+    setBusy(true)
+    setSaid(null)
+    try {
+      await work()
+    } catch (e) {
+      setSaid(['problem', e.message])
+    }
+    setBusy(false)
+  }
+  const wants = Object.fromEntries(mails.map(([key]) => [key, mail[key]]))
+  const choose = (next) => {
+    setData({ ...mail, ...next }) // at once; if it cannot be saved, it goes back
+    act(() => put('/host/mail', next).catch((e) => { setData(mail); throw e }))
+  }
+
+  return (
+    <section className="delete-customer host-mail">
+      <h2>E-mails to you</h2>
+      {!mail.ready && <p className="notice">Not switched on yet. The server still needs the key of the mail service, RESEND_API_KEY.</p>}
+      <p>{mail.ready ? <>Sent to <strong>{mail.to}</strong> when:</> : 'When it is on, you get a mail when:'}</p>
+      {mails.map(([key, title]) => (
+        <label key={key} className="check"><input type="checkbox" checked={mail[key]} disabled={busy} onChange={(e) => choose({ ...wants, [key]: e.target.checked })} /> {title}</label>
+      ))}
+      <div className="actions">
+        <button type="button" disabled={busy || !mail.ready} onClick={() => act(async () => { const { to } = await post('/host/mail/test'); setSaid(['success', `Sent. Look in the inbox of ${to}, and in the spam folder too.`]) })}>Send me a test mail</button>
+        {said && <span className={said[0]} role="status">{said[1]}</span>}
+      </div>
+      <p className="quiet small">Your own sign-ins are left out. Several sign-ins of one person within ten minutes make one mail, and there are at most 90 mails a day.</p>
+    </section>
   )
 }
 

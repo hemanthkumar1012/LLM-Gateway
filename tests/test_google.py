@@ -24,7 +24,15 @@ RUN = uuid.uuid4().hex[:8]
 class PretendGoogle(BaseHTTPRequestHandler):
     codes, seen = {}, []  # code -> what the user agreed to
 
+    mails, mail_answer = [], (200, {"id": "1"})
+
     def do_POST(self):
+        if self.path == "/emails":
+            self.mails.append({"key": self.headers["authorization"], **json.loads(self.rfile.read(int(self.headers["content-length"])))})
+            status, body = PretendGoogle.mail_answer
+            self.send_response(status)
+            self.end_headers()
+            return self.wfile.write(json.dumps(body).encode())
         form = {k: v[0] for k, v in parse_qs(self.rfile.read(int(self.headers["content-length"])).decode()).items()}
         self.seen.append(form)
         ask = self.codes.pop(form["code"], None)
@@ -52,7 +60,7 @@ def door(stack):
            "MASTER_KEY": "test", "DATABASE_URL": os.getenv("TEST_DATABASE_URL", ""), "SQLITE_PATH": os.path.join(tempfile.mkdtemp(), "g.db"),
            "SIM_ALPHA_URL": f"{stack['sim']}/alpha", "SIM_BETA_URL": f"{stack['sim']}/beta", "SIMULATOR_URL": stack["sim"], "K_BIG": "big", "K_SLOW": "slow",
            "K_SMALL": "small", "K_MASK": "masked", "GOOGLE_CLIENT_ID": "me", "GOOGLE_CLIENT_SECRET": "shh", "HOST_EMAILS": f"the.host-{RUN}@gmail.com", "PUBLIC_URL": f"{HOME}, http://localhost:8000",
-           "GOOGLE_TOKEN_URL": f"http://127.0.0.1:{google.server_port}/token", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
+           "RESEND_API_KEY": "re_test", "RESEND_URL": f"http://127.0.0.1:{google.server_port}/emails", "GOOGLE_TOKEN_URL": f"http://127.0.0.1:{google.server_port}/token", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "--log-level", "warning", "--port", str(port), "--factory", "gateway.main:create_app"], cwd=ROOT, env=env)
     try:
         wait(f"http://127.0.0.1:{port}/readyz")

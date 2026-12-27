@@ -80,6 +80,11 @@ recovery_codes = table(  # for somebody who lost the phone
     Column("code_hash", String(64), nullable=False),
     Column("used_at", BigInteger))
 
+settings = table(  # of the whole site, see notify.py
+    "settings",
+    Column("name", String(40), nullable=False, unique=True),
+    Column("value", JSON, nullable=False))
+
 members = table(
     "members", workspace_column(),
     Column("person_id", ForeignKey("people.id", ondelete="CASCADE"), nullable=False, index=True),

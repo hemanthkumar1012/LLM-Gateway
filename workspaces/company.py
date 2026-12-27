@@ -12,7 +12,7 @@ from pydantic import Field
 from sqlalchemy import case, delete, func, insert, or_, select, update
 from sqlalchemy.exc import IntegrityError
 
-from . import db, profile, secrets
+from . import db, notify, profile, secrets
 from .common import Form, Problem, Service, Workspace, find, mine, same_site
 from .host import host_only, is_host
 
@@ -232,6 +232,7 @@ async def ask_for_business(workspace: Workspace, service: Service):
     if plan_of(workspace)["id"] == "free" and not workspace["wants_plan_at"]:
         await service.write(update(db.workspaces).where(db.workspaces.c.id == workspace["id"]).values(wants_plan_at=db.now()))
         await service.add_event(workspace["id"], "settings", "Asked for the Business plan", workspace["who"])
+        service.later(notify.wants_business(service, workspace))
     return {"ok": True}
 
 

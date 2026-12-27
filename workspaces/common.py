@@ -100,6 +100,8 @@ async def sign_in(request, response, service, workspace_id, person_id=None):
         workspace_id=workspace_id, person_id=person_id, token_hash=secrets.fingerprint(token), expires_at=db.now() + SESSION_S))
     secure = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
     response.set_cookie(COOKIE, token, max_age=SESSION_S, httponly=True, secure=secure, samesite="lax", path="/api")
+    if person_id:
+        service.later(service.signed_in(person_id))  # nobody waits for the mail
 
 
 def mine(table, workspace, id_=None):

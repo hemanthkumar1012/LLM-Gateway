@@ -32,6 +32,8 @@ export default function Privacy() {
       <h2>What the person who runs the site can see</h2>
       <p>V. Hemanth Kumar has a page that lists the accounts: name, e-mail address, photo and contact details, when the account was made and last used, how it signs in, the names of its workspaces and providers, the latest entries of its activity log, and how many requests it sent. He can also change the plan of a company, its people and their limits, and pause or delete an account or a company. That page does not show passwords, provider keys, questions or answers.</p>
 
+      <p>He also gets an e-mail when somebody makes an account, signs in or asks for the Business plan. It holds the name, the e-mail address and the time, and it is sent through Resend.</p>
+
       <h2>Where your text goes</h2>
       <p>The text you send goes to the provider that answers. Simulated providers run on this server. If you choose Google Gemini or connect your own provider, that company receives the text under its own rules. Hiding personal data replaces what it recognises, but it can miss something, so do not send secrets.</p>
 

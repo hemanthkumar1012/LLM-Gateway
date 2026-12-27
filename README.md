@@ -301,6 +301,7 @@ Schemas come from strangers, so the checker ignores regular expressions (one bad
 | `workspaces/google.py` | Sign in with Google |
 | `workspaces/company.py` | Companies: people, their own keys and budgets, plans, and what the host may change |
 | `workspaces/host.py` | The host's page: all accounts and their use. Set `HOST_EMAILS` to the Google address of the host |
+| `workspaces/notify.py` | E-mails to the host about new accounts and sign-ins. Needs `RESEND_API_KEY` |
 | `workspaces/second.py` | Two-step sign-in with codes from a phone |
 | `workspaces/profile.py` | The account page: photo, name and contact details |
 | `gateway/idempotency.py` | One answer and one bill for a repeated request |
