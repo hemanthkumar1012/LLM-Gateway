@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from 'react'
 import { FcGoogle } from 'react-icons/fc'
 import { FiEye, FiEyeOff } from 'react-icons/fi'
 import { Link } from 'react-router'
-import { post } from './api'
+import { post, useStarting } from './api'
 import { rememberPlace, useSession } from '../session'
 import Safe from '../components/Safe'
 import CodeStep from './CodeStep'
@@ -15,6 +15,7 @@ const Lab = lazy(() => import('../scene/Lab'))
 export default function Entrance() {
   const { workspace: earlier, setWorkspace, note, second, setSecond, finish } = useSession() // earlier: built before there was an account
   const google = useGoogle()
+  const starting = useStarting()
   const [fresh, setFresh] = useState(false) // true while somebody creates an account
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [visible, setVisible] = useState(false)
@@ -111,12 +112,19 @@ export default function Entrance() {
         </p>
       </div>
 
+      {busy && starting && (
+        <div className="auth-starting" role="status">
+          <i aria-hidden="true" />
+          <p><strong>Starting the server</strong> It sleeps when nobody visits, and needs about a minute. Stay here, you go in by itself.</p>
+        </div>
+      )}
+
       <aside className="auth-recruiter">
         <div>
           <h2>Are you a recruiter?</h2>
           <p>See the whole project without an account.</p>
         </div>
-        <button type="button" disabled={Boolean(busy)} onClick={() => open('recruiter', '/recruiter')}>{busy === 'recruiter' ? 'Opening…' : 'View the project'}</button>
+        <button type="button" disabled={Boolean(busy)} onClick={() => open('recruiter', '/recruiter')}>{busy === 'recruiter' ? (starting ? 'Starting…' : 'Opening…') : 'View the project'}</button>
       </aside>
 
       <div className="auth-foot">

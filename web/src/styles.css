@@ -1162,6 +1162,10 @@ body:has(.auth) .top, body:has(.auth) footer { display: none; }
 .auth-recruiter h2 { margin: 0; font: 600 0.9375rem/1.4 'Inter Variable', system-ui, sans-serif; letter-spacing: 0; }
 .auth-recruiter p { margin: 0; color: var(--muted); font-size: 0.8125rem; }
 .auth-recruiter button { flex: none; height: 38px; padding: 0 16px; border: 1px solid var(--line-soft); border-radius: 12px; background: transparent; font-weight: 500; font-size: 0.875rem; }
+.auth-starting { display: flex; align-items: center; gap: 16px; width: 100%; max-width: 432px; margin-top: 14px; padding: 16px 24px; border-radius: 24px; background: var(--shine), var(--frost); box-shadow: 0 10px 30px -14px rgb(0 0 0 / 0.25); }
+.auth-starting i { flex: none; width: 26px; height: 26px; border: 3px solid var(--rule); border-top-color: var(--ink); border-radius: 50%; animation: turn 0.8s linear infinite; }
+.auth-starting p { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.auth-starting strong { display: block; color: var(--ink); font-weight: 600; }
 .auth-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; margin-top: auto; padding-top: 32px; font-size: 0.8125rem; }
 .auth-foot button, .auth-foot a { color: var(--ink); font-weight: 500; text-decoration: none; }
 .auth-error { margin-bottom: 20px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--red) 8%, transparent); color: var(--bad-text); font-size: 0.875rem; }
