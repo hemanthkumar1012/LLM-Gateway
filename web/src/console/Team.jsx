@@ -46,7 +46,7 @@ export default function Team() {
 
       {isOwner && workspace.email && (
         <>
-          <div className="plan">
+          <div className="seats">
             <p><strong>{plan.name} plan</strong> <span>{taken} of {plan.people} places used{data.invites.length > 0 && ', open invitations included'}</span></p>
             {plan.id === 'free' && (data.asked_for_business
               ? <p className="success" role="status">You asked for the Business plan. The host of this site will get in touch.</p>
